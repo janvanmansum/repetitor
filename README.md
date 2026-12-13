@@ -111,8 +111,10 @@ mix:
   beatDb: -3.0
 ```
 
-De metronoom van MuseScore is hiervoor niet geschikt: die accentueert alleen de 1, en komt alleen in de export als
-hij in het programma MuseScore aan staat.
+De metronoom van MuseScore is hiervoor niet geschikt: die accentueert alleen de 1. Staat hij aan in MuseScore, dan
+zou hij in elke export meeklinken (het is een instelling van het programma, niet van de partituur). Op Linux start
+repetitor MuseScore daarom met een tijdelijke kopie van de MuseScore-instellingen waarin de metronoom uit staat; je
+eigen instellingen blijven ongewijzigd. Op Windows en macOS waarschuwt repetitor alleen.
 
 ## Structuur
 

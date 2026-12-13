@@ -36,9 +36,14 @@ class MuseScore(val executable: Path) {
         }
         val log = workDir.resolve("musescore.log")
         val process = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile())
-        if (os == Os.LINUX && System.getenv("QT_QPA_PLATFORM") == null) {
-            // Lets MuseScore run without a window, also over ssh or without a desktop.
-            process.environment()["QT_QPA_PLATFORM"] = "offscreen"
+        if (os == Os.LINUX) {
+            if (System.getenv("QT_QPA_PLATFORM") == null) {
+                // Lets MuseScore run without a window, also over ssh or without a desktop.
+                process.environment()["QT_QPA_PLATFORM"] = "offscreen"
+            }
+            // MuseScore's own metronome ends up in every export when it is on in MuseScore. Give this MuseScore a copy
+            // of the settings with the metronome off, so the MuseScore you use yourself keeps its settings.
+            process.environment()["XDG_CONFIG_HOME"] = MuseScoreSettings.copyWithMetronomeOff(workDir.resolve("musescore-config")).toString()
         }
         val exitCode = process.start().waitFor()
 
@@ -52,10 +57,22 @@ class MuseScore(val executable: Path) {
         }
     }
 
-    companion object {
-        private enum class Os { WINDOWS, MAC, LINUX }
+    /**
+     * A warning if MuseScore's metronome is on and repetitor cannot switch it off for the export (on Windows and
+     * macOS; on Linux it is switched off in a copy of the settings).
+     */
+    fun metronomeWarning(): String? {
+        if (os == Os.LINUX) return null
+        val ini = MuseScoreSettings.iniFile() ?: return null
+        return if (MuseScoreSettings.metronomeEnabled(ini)) {
+            "MuseScore's metronome is on; it will be heard in every file. Switch it off in MuseScore's playback toolbar."
+        } else null
+    }
 
-        private val os = System.getProperty("os.name").lowercase().let {
+    companion object {
+        internal enum class Os { WINDOWS, MAC, LINUX }
+
+        internal val os = System.getProperty("os.name").lowercase().let {
             when {
                 it.contains("win") -> Os.WINDOWS
                 it.contains("mac") -> Os.MAC

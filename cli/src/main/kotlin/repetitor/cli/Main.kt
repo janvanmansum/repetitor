@@ -169,6 +169,7 @@ class RenderCommand : CliktCommand(name = "render") {
 
         val museScore = MuseScore.locate(config.musescore)
 
+        museScore.metronomeWarning()?.let { echo("Warning: $it", err = true) }
         echo("Exporting ${variants.size} files with ${museScore.executable} ...")
         val start = System.nanoTime()
         Renderer(museScore).render(score, variants, out, config.soundProfile, config.bitrate, workDir)
