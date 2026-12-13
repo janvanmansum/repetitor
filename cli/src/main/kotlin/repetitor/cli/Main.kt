@@ -1,0 +1,223 @@
+package repetitor.cli
+
+import repetitor.core.RepetitorException
+import repetitor.core.Config
+import repetitor.core.MixConfig
+import repetitor.core.MuseScore
+import repetitor.core.PracticePlanner
+import repetitor.core.Renderer
+import repetitor.core.Role
+import repetitor.core.Score
+import com.github.ajalt.clikt.core.CliktCommand
+import com.github.ajalt.clikt.core.CliktError
+import com.github.ajalt.clikt.core.Context
+import com.github.ajalt.clikt.core.parse
+import com.github.ajalt.clikt.core.subcommands
+import com.github.ajalt.clikt.parameters.arguments.argument
+import com.github.ajalt.clikt.parameters.arguments.optional
+import com.github.ajalt.clikt.parameters.options.default
+import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.options.split
+import com.github.ajalt.clikt.parameters.types.double
+import com.github.ajalt.clikt.parameters.types.int
+import com.github.ajalt.clikt.parameters.types.path
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.Path
+import kotlin.io.path.exists
+import kotlin.io.path.name
+import kotlin.system.exitProcess
+
+class RepetitorCommand : CliktCommand(name = "repetitor") {
+    override fun help(context: Context) = "Makes practice tracks for every voice of a choir piece from a MuseScore 4 score."
+    override fun run() = Unit
+}
+
+class InfoCommand : CliktCommand(name = "info") {
+    override fun help(context: Context) = "Show the parts of a score and how they will be treated."
+    private val scorePath by argument("SCORE").path(mustExist = true, canBeDir = false)
+
+    override fun run() {
+        val score = Score.open(scorePath)
+        val configFile = Config.scoreConfigPath(scorePath)
+        val planner = PracticePlanner(Config.forScore(scorePath))
+        val tracks = score.mixerTracks.groupBy { it.partId }
+
+        echo("Score:          ${scorePath.name}")
+        echo("Sound profile:  ${score.soundProfile ?: "(none; no audiosettings.json)"}")
+        echo("Score settings: $configFile${if (configFile.exists()) "" else " (not present)"}")
+        echo()
+        echo("%-4s  %-20s  %-13s  %-6s  %8s  %7s  %s".format("Id", "Name", "Role", "Label", "Volume", "Balance", "Mixer"))
+        for (part in score.parts) {
+            val role = planner.role(part)
+            val track = tracks[part.id]?.firstOrNull()
+            val flags = listOfNotNull(
+                "mute".takeIf { track?.mute == true },
+                "solo (ignored)".takeIf { track?.solo == true },
+                "NO MIXER CHANNEL".takeIf { track == null },
+            ).joinToString(", ")
+            echo(
+                "%-4s  %-20s  %-13s  %-6s  %5.1f dB  %7.2f  %s".format(
+                    part.id, part.name, role.name.lowercase(),
+                    if (role == Role.VOICE) planner.label(part) else "",
+                    track?.volumeDb ?: 0.0, track?.balance ?: 0.0, flags,
+                )
+            )
+        }
+    }
+}
+
+class RenderCommand : CliktCommand(name = "render") {
+    override fun help(context: Context) = """
+        Export an MP3 for every voice (that voice louder than the others) and one with all voices.
+
+        Levels are relative to the mix saved in the score, so balance the voices in MuseScore's mixer first.
+    """.trimIndent()
+
+    private val scorePath by argument("SCORE").path(mustExist = true, canBeDir = false)
+    private val outputDir by argument("OUTPUT_DIR", help = "Default: the current directory").path().optional()
+    private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A").split(",").default(emptyList())
+    private val minusOne by option("--minus-one", help = "Also make a file without each voice").flag()
+    private val noTutti by option("--no-tutti", help = "Don't make the file with all voices").flag()
+    private val tutti by option("--tutti", help = "Make the file with all voices also when using --parts").flag()
+    private val pan by option("--pan", help = "0..1: put the voice left and the other voices right").double()
+    private val focusDb by option("--focus-db", help = "Gain of the practised voice in dB").double()
+    private val othersDb by option("--others-db", help = "Gain of the other voices in dB").double()
+    private val accompanimentDb by option("--accompaniment-db", help = "Gain of piano, wood blocks etc. in dB").double()
+    private val soundProfile by option("--sound-profile", help = "\"MuseScore Basic\" or \"MuseSounds\"")
+    private val bitrate by option("-b", "--bitrate", help = "MP3 bitrate in kbps").int()
+    private val museScorePath by option("--musescore", help = "MuseScore executable")
+    private val workDir by option("--keep-temp", help = "Keep the temporary scores and MuseScore's log in this directory").path()
+    private val dryRun by option("-n", "--dry-run", help = "Only show what would be made").flag()
+
+    override fun run() {
+        val fromCommandLine = Config(
+            musescore = museScorePath,
+            soundProfile = soundProfile,
+            bitrate = bitrate,
+            mix = MixConfig(focusDb = focusDb, otherVoicesDb = othersDb, accompanimentDb = accompanimentDb, pan = pan),
+        )
+        val config = Config.forScore(scorePath).overriddenBy(fromCommandLine)
+        val score = Score.open(scorePath)
+        val variants = PracticePlanner(config).plan(
+            score, only = parts, tutti = !noTutti && (parts.isEmpty() || tutti), minusOne = minusOne,
+        )
+        val out = outputDir ?: Path("")
+        val levels = config.levels
+        echo("Levels: voice %+.1f dB, other voices %+.1f dB, accompaniment %+.1f dB, pan %.2f".format(
+            levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan))
+
+        for (v in variants) echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
+        if (dryRun) return
+
+        val museScore = MuseScore.locate(config.musescore)
+
+        echo("Exporting ${variants.size} files with ${museScore.executable} ...")
+        val start = System.nanoTime()
+        Renderer(museScore).render(score, variants, out, config.soundProfile, config.bitrate, workDir)
+        echo("Done in %.1f s.".format((System.nanoTime() - start) / 1e9))
+    }
+}
+
+class InitCommand : CliktCommand(name = "init") {
+    override fun help(context: Context) = "Write a settings file next to the score (Name.repetitor.yml) with the parts found."
+    private val scorePath by argument("SCORE").path(mustExist = true, canBeDir = false)
+    private val force by option("-f", "--force", help = "Overwrite an existing settings file").flag()
+
+    override fun run() {
+        val target = Config.scoreConfigPath(scorePath)
+        if (target.exists() && !force) throw RepetitorException("$target already exists; use --force to overwrite it")
+        val score = Score.open(scorePath)
+        val planner = PracticePlanner(Config.forScore(scorePath))
+        val voices = planner.voices(score)
+        val others = score.parts.filter { planner.role(it) != Role.VOICE }
+
+        val text = buildString {
+            appendLine("# repetitor settings for ${scorePath.name}. These override ${Config.globalConfigPath()}.")
+            appendLine()
+            appendLine("# Parts that get their own practice file.")
+            appendLine("voices:")
+            voices.forEach { appendLine("  - ${quote(it.name)}") }
+            appendLine()
+            appendLine("# Label per voice, used in the file names. Labels must be unique.")
+            appendLine("labels:")
+            voices.forEach { appendLine("  ${quote(it.name)}: ${quote(planner.label(it))}") }
+            appendLine()
+            appendLine("# Parts to mute in every file. Other parts: ${others.joinToString { it.name }.ifEmpty { "none" }}")
+            appendLine("skip: []")
+            appendLine()
+            appendLine("# Levels in dB, relative to the score's own mixer. Uncomment to change.")
+            appendLine("# mix:")
+            Config.DEFAULT_MIX.let {
+                appendLine("#   focusDb: ${it.focusDb}")
+                appendLine("#   otherVoicesDb: ${it.otherVoicesDb}")
+                appendLine("#   accompanimentDb: ${it.accompanimentDb}")
+                appendLine("#   pan: ${it.pan}")
+            }
+        }
+        Files.writeString(target, text)
+        echo("Wrote $target")
+    }
+}
+
+class ConfigCommand : CliktCommand(name = "config") {
+    override fun help(context: Context) = "Show where the global settings are, and which MuseScore will be used."
+    private val init by option("--init", help = "Write a global settings file with the defaults").flag()
+
+    override fun run() {
+        val path = Config.globalConfigPath()
+        if (init) {
+            if (path.exists()) throw RepetitorException("$path already exists")
+            Files.createDirectories(path.parent)
+            Files.writeString(path, defaultGlobalConfig())
+            echo("Wrote $path")
+        }
+        echo("Global settings: $path${if (path.exists()) "" else " (not present; using defaults)"}")
+        val config = Config.DEFAULTS.overriddenBy(Config.load(path))
+        val museScore = runCatching { MuseScore.locate(config.musescore).executable.toString() }
+        echo("MuseScore:       ${museScore.getOrElse { it.message }}")
+        MuseScore.candidates().drop(1).forEach { echo("                 (also found: $it)") }
+    }
+
+    private fun defaultGlobalConfig(): String = buildString {
+        appendLine("# Global repetitor settings. A Name.repetitor.yml next to a score overrides these for that score.")
+        appendLine()
+        appendLine("# MuseScore executable; found automatically when not set.")
+        appendLine("# musescore: /opt/musescore/MuseScore-Studio.AppImage")
+        appendLine()
+        appendLine("# \"MuseScore Basic\" or \"MuseSounds\"; the score's own sound profile when not set.")
+        appendLine("# soundProfile: MuseSounds")
+        appendLine()
+        appendLine("# MP3 bitrate in kbps (MuseScore's default is 128).")
+        appendLine("# bitrate: 192")
+        appendLine()
+        appendLine("# Levels in dB, relative to the mixer settings saved in the score.")
+        appendLine("mix:")
+        Config.DEFAULT_MIX.let {
+            appendLine("  focusDb: ${it.focusDb}           # the voice the file is for")
+            appendLine("  otherVoicesDb: ${it.otherVoicesDb}   # the other voices")
+            appendLine("  accompanimentDb: ${it.accompanimentDb} # piano, wood blocks, ...")
+            appendLine("  pan: ${it.pan}               # 0..1: voice to the left, the others to the right")
+        }
+        appendLine()
+        appendLine("# Labels used in file names; parts not listed are abbreviated (\"Soprano 2\" -> \"S2\").")
+        appendLine("labels:")
+        Config.DEFAULT_LABELS.forEach { (name, label) -> appendLine("  ${quote(name)}: ${quote(label)}") }
+    }
+}
+
+private fun quote(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+fun main(args: Array<String>) {
+    val command = RepetitorCommand().subcommands(InfoCommand(), RenderCommand(), InitCommand(), ConfigCommand())
+    try {
+        command.parse(args)
+    } catch (e: CliktError) {
+        command.echoFormattedHelp(e)
+        exitProcess(e.statusCode)
+    } catch (e: RepetitorException) {
+        System.err.println("Error: ${e.message}")
+        exitProcess(1)
+    }
+}

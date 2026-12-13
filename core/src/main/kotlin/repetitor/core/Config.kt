@@ -1,0 +1,120 @@
+package repetitor.core
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
+import com.fasterxml.jackson.module.kotlin.KotlinFeature
+import com.fasterxml.jackson.module.kotlin.KotlinModule
+import com.fasterxml.jackson.module.kotlin.readValue
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.Path
+import kotlin.io.path.name
+
+/** Levels in dB, relative to the mix saved in the score. Null means "not set here". */
+data class MixConfig(
+    /** Gain of the voice the practice file is for. */
+    val focusDb: Double? = null,
+    /** Gain of the other voices. */
+    val otherVoicesDb: Double? = null,
+    /** Gain of the parts that are not voices (piano, wood blocks, ...). */
+    val accompanimentDb: Double? = null,
+    /** 0.0 = no panning; 1.0 = focus voice fully left, other voices fully right. */
+    val pan: Double? = null,
+) {
+    fun overriddenBy(other: MixConfig?): MixConfig = if (other == null) this else MixConfig(
+        focusDb = other.focusDb ?: focusDb,
+        otherVoicesDb = other.otherVoicesDb ?: otherVoicesDb,
+        accompanimentDb = other.accompanimentDb ?: accompanimentDb,
+        pan = other.pan ?: pan,
+    )
+}
+
+/** Levels with every value filled in. */
+data class Levels(val focusDb: Double, val otherVoicesDb: Double, val accompanimentDb: Double, val pan: Double)
+
+/**
+ * Settings, read from three layers that override each other in this order:
+ * built-in defaults, the global config file, the file next to the score (Name.repetitor.yml), and command-line options.
+ */
+data class Config(
+    /** Path to the MuseScore executable; found automatically when not set. */
+    val musescore: String? = null,
+    /** "MuseScore Basic" or "Muse Sounds"; the score's own profile when not set. */
+    val soundProfile: String? = null,
+    /** MP3 bitrate in kbps; MuseScore's default (128) when not set. */
+    val bitrate: Int? = null,
+    val mix: MixConfig? = null,
+    /** Part name -> label used in the file name, e.g. "Soprano" -> "S1". */
+    val labels: Map<String, String> = emptyMap(),
+    /** Names of the parts that get a practice file; when not set, every part with a voice instrument. */
+    val voices: List<String>? = null,
+    /** Names of the parts that are muted in every file. */
+    val skip: List<String> = emptyList(),
+) {
+    fun overriddenBy(other: Config?): Config = if (other == null) this else Config(
+        musescore = other.musescore ?: musescore,
+        soundProfile = other.soundProfile ?: soundProfile,
+        bitrate = other.bitrate ?: bitrate,
+        mix =(mix ?: MixConfig()).overriddenBy(other.mix),
+        labels = labels + other.labels,
+        voices = other.voices ?: voices,
+        skip = (skip + other.skip).distinct(),
+    )
+
+    val levels: Levels
+        get() {
+            val m = DEFAULT_MIX.overriddenBy(mix)
+            return Levels(m.focusDb!!, m.otherVoicesDb!!, m.accompanimentDb!!, m.pan!!)
+        }
+
+    companion object {
+        /**
+         * The old Python version used MIDI volumes 127 / 50 / 110 (out of 127) for part / other voices / piano.
+         * As a MIDI volume of v sounds about 40*log10(v/127) dB, that is about 0 / -16 / -3 dB.
+         */
+        val DEFAULT_MIX = MixConfig(focusDb = 0.0, otherVoicesDb = -16.0, accompanimentDb = -3.0, pan = 0.0)
+
+        val DEFAULT_LABELS = mapOf(
+            "Soprano" to "S1",
+            "Mezzo-soprano" to "S2",
+            "Alto" to "A",
+            "Alto 1" to "A1",
+            "Alto 2" to "A2",
+            "Tenor" to "T",
+            "Tenor 1" to "T1",
+            "Tenor 2" to "T2",
+            "Baritone" to "Bar",
+            "Bass" to "B",
+        )
+
+        val DEFAULTS = Config(mix = DEFAULT_MIX, labels = DEFAULT_LABELS)
+
+        private val yaml = ObjectMapper(YAMLFactory())
+            .registerModule(KotlinModule.Builder().enable(KotlinFeature.NullIsSameAsDefault).build())
+
+        fun load(path: Path): Config? {
+            if (!Files.isRegularFile(path)) return null
+            return try {
+                yaml.readValue<Config>(path.toFile()) // an empty file reads as null
+            } catch (e: Exception) {
+                throw RepetitorException("Error in $path: ${e.message?.lineSequence()?.first()}", e)
+            }
+        }
+
+        fun globalConfigPath(): Path {
+            val home = System.getProperty("user.home")
+            val os = System.getProperty("os.name").lowercase()
+            return when {
+                os.contains("win") -> Path(System.getenv("APPDATA") ?: home, "repetitor", "config.yml")
+                os.contains("mac") -> Path(home, "Library", "Application Support", "repetitor", "config.yml")
+                else -> Path(System.getenv("XDG_CONFIG_HOME") ?: "$home/.config", "repetitor", "config.yml")
+            }
+        }
+
+        /** Stuk.mscz -> Stuk.repetitor.yml in the same directory. */
+        fun scoreConfigPath(score: Path): Path = score.resolveSibling(score.name.removeSuffix(".mscz") + ".repetitor.yml")
+
+        fun forScore(score: Path): Config =
+            DEFAULTS.overriddenBy(load(globalConfigPath())).overriddenBy(load(scoreConfigPath(score)))
+    }
+}
