@@ -90,6 +90,16 @@ data class BeatConfig(
     )
 }
 
+/**
+ * A section of the choir: the voices (part names) that sing in it, and its size. Only the ratio of the sizes counts,
+ * so it can be the number of singers or a percentage. A section with several voices (e.g. Soprano and
+ * Mezzo-soprano) is shared out among them, so a split does not make the section louder.
+ */
+data class SectionConfig(
+    val size: Double? = null,
+    val voices: List<String> = emptyList(),
+)
+
 /** Levels with every value filled in. */
 data class Levels(val focusDb: Double, val otherVoicesDb: Double, val accompanimentDb: Double, val pan: Double, val beatDb: Double, val pianoDb: Double)
 
@@ -118,6 +128,8 @@ data class Config(
     /** Use the sounds chosen in the score and ignore [sounds]. */
     val scoreSounds: Boolean? = null,
     val dynamics: DynamicsConfig? = null,
+    /** Section name -> section. Every voice must be in exactly one section. Replaced as a whole by a later layer. */
+    val sections: Map<String, SectionConfig>? = null,
 ) {
     fun overriddenBy(other: Config?): Config = if (other == null) this else Config(
         musescore = other.musescore ?: musescore,
@@ -132,6 +144,7 @@ data class Config(
         sounds = sounds + other.sounds,
         scoreSounds = other.scoreSounds ?: scoreSounds,
         dynamics = (dynamics ?: DynamicsConfig()).overriddenBy(other.dynamics),
+        sections = other.sections ?: sections,
     )
 
     val beatEnabled: Boolean get() = beat?.enabled ?: false
@@ -177,7 +190,15 @@ data class Config(
             "Bass" to "Choir Aahs",
         )
 
-        val DEFAULTS = Config(mix = DEFAULT_MIX, labels = DEFAULT_LABELS, sounds = DEFAULT_SOUNDS)
+        /** All sections the same size, so by default only a split section is corrected. */
+        val DEFAULT_SECTIONS = linkedMapOf(
+            "sopranos" to SectionConfig(1.0, listOf("Soprano", "Soprano 1", "Soprano 2", "Soprano 3", "Soprano 4", "Mezzo-soprano")),
+            "altos" to SectionConfig(1.0, listOf("Alto", "Alto 1", "Alto 2", "Contralto")),
+            "tenors" to SectionConfig(1.0, listOf("Tenor", "Tenor 1", "Tenor 2")),
+            "basses" to SectionConfig(1.0, listOf("Baritone", "Bass", "Bass 1", "Bass 2")),
+        )
+
+        val DEFAULTS = Config(mix = DEFAULT_MIX, labels = DEFAULT_LABELS, sounds = DEFAULT_SOUNDS, sections = DEFAULT_SECTIONS)
 
         private val yaml = ObjectMapper(YAMLFactory())
             .registerModule(KotlinModule.Builder().enable(KotlinFeature.NullIsSameAsDefault).build())

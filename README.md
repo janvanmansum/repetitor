@@ -57,6 +57,35 @@ Met `repetitor render --score-sounds` gebruik je voor één run alle klanken uit
 partij zien welke klank wordt gebruikt en wat er in de partituur staat. Dit werkt alleen met het klankprofiel
 "MuseScore Basic"; sporen die Muse Sounds gebruiken blijven zoals ze zijn.
 
+## Secties
+
+Zijn de sopranen gesplitst (Soprano en Mezzo-soprano), dan klinkt de sopraansectie samen harder dan een ongesplitste
+sectie: gemeten in MuseScore +4,4 dB voor twee partijen die grotendeels unisono zingen (+5,3 dB bij volledig unisono,
+theoretisch +3 dB bij verschillende noten). Daarom deelt elke stem in een sectie, en heeft elke sectie een grootte:
+
+```yaml
+sections:
+  sopranos:
+    size: 12          # aantal zangers of percentage; alleen de verhouding telt
+    voices:
+      - "Soprano"
+      - "Mezzo-soprano"
+  altos:
+    size: 8
+    voices:
+      - "Alto"
+```
+
+- Een stem krijgt 10·log10(grootte / aantal stemmen in de sectie) dB, ten opzichte van de gemiddelde grootte van de
+  secties in het stuk. Met gelijke groottes krijgen twee stemmen in één sectie elk −3 dB.
+- De geoefende stem zelf blijft op `focusDb`; de secties bepalen de balans van de andere stemmen en van het bestand met
+  alle stemmen. Ze komen bovenop het volume in de mixer van de partituur.
+- Elke stem moet in precies één sectie staan, en `size` is verplicht; anders stopt `render` met een melding.
+  Standaard zijn er vier secties van grootte 1 (sopranos, altos, tenors, basses) met de gebruikelijke namen.
+- `sections` in `Stuk.repetitor.yml` vervangt de globale lijst helemaal. `repetitor init` zet de secties van de
+  partituur in het bestand, en maakt voor een stem die nog nergens in staat een eigen sectie.
+- `repetitor info` toont per stem de sectie en het volume dat daaruit volgt.
+
 ## Dynamiek
 
 MuseScore speelt de dynamiek van de partituur (pp ... ff) gewoon mee, ook in de oefenbestanden. Gemeten met

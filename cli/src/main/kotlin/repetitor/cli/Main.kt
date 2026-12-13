@@ -12,6 +12,7 @@ import repetitor.core.PracticePlanner
 import repetitor.core.Renderer
 import repetitor.core.Role
 import repetitor.core.Score
+import repetitor.core.Section
 import repetitor.core.Sound
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
@@ -51,12 +52,14 @@ class InfoCommand : CliktCommand(name = "info") {
         val config = Config.forScore(scorePath)
         val planner = PracticePlanner(config)
         val tracks = score.mixerTracks.groupBy { it.partId }
+        val sections = runCatching { planner.sections(score) }
+        val sectionOf = sections.getOrNull().orEmpty().flatMap { s -> s.voices.map { it to s } }.toMap()
 
         echo("Score:          ${scorePath.name}")
         echo("Sound profile:  ${score.soundProfile ?: "(none; no audiosettings.json)"}")
         echo("Score settings: $configFile${if (configFile.exists()) "" else " (not present)"}")
         echo()
-        echo("%-4s  %-20s  %-13s  %-6s  %8s  %7s  %-36s  %s".format("Id", "Name", "Role", "Label", "Volume", "Balance", "Sound", "Mixer"))
+        echo("%-4s  %-20s  %-13s  %-6s  %-18s  %8s  %7s  %-36s  %s".format("Id", "Name", "Role", "Label", "Section", "Volume", "Balance", "Sound", "Mixer"))
         for (part in score.parts) {
             val role = planner.role(part)
             val track = tracks[part.id]?.firstOrNull()
@@ -75,14 +78,16 @@ class InfoCommand : CliktCommand(name = "info") {
                 }
             }
             echo(
-                "%-4s  %-20s  %-13s  %-6s  %5.1f dB  %7.2f  %-36s  %s".format(
+                "%-4s  %-20s  %-13s  %-6s  %-18s  %5.1f dB  %7.2f  %-36s  %s".format(
                     part.id, part.name, role.name.lowercase(),
                     if (role == Role.VOICE) planner.label(part) else "",
+                    sectionOf[part]?.let { "%s %+.1f dB".format(it.name, it.gainDb) } ?: "",
                     track?.volumeDb ?: 0.0, track?.balance ?: 0.0, sound, flags,
                 )
             )
         }
         echo()
+        echo("Sections:       ${sections.fold({ describeSections(it) }, { "ERROR: ${it.message}" })}")
         val pianoSkipReason = planner.pianoSkipReason(score)
         echo("Piano:          ${if (pianoSkipReason == null) "added for ${planner.voices(score).joinToString { it.name }}" else "not added: $pianoSkipReason"}")
         echo("Dynamics:       ${describeConflicts(planner, score, planner.voices(score)).ifEmpty { "no voice is 2 or more levels softer than another" }}")
@@ -155,6 +160,7 @@ class RenderCommand : CliktCommand(name = "render") {
         val levels = config.levels
         echo("Levels: voice %+.1f dB, other voices %+.1f dB, accompaniment %+.1f dB, pan %.2f".format(
             levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan))
+        echo("Sections: ${describeSections(planner.sections(score))}")
         val pianoSkipReason = planner.pianoSkipReason(original)
         echo(if (pianoSkipReason == null) "Piano: plays along, %+.1f dB".format(levels.pianoDb) else "Piano: not added ($pianoSkipReason)")
         val beatSkipReason = planner.beatSkipReason(original)
@@ -201,6 +207,7 @@ class InitCommand : CliktCommand(name = "init") {
             appendLine("labels:")
             voices.forEach { appendLine("  ${quote(it.name)}: ${quote(planner.label(it))}") }
             appendLine()
+            appendSections(planner.sectionsForInit(score))
             appendLine("# Sound per part: a General MIDI name (\"Voice Oohs\", \"Choir Aahs\", ...), a number from 0 to 127,")
             appendLine("# or \"score\" for the sound chosen in the score. Only for the \"MuseScore Basic\" sound profile.")
             appendLine("# These are the current values; uncomment to change them for this score only.")
@@ -316,10 +323,42 @@ class ConfigCommand : CliktCommand(name = "config") {
         appendLine("sounds:")
         Config.DEFAULT_SOUNDS.forEach { (name, sound) -> appendLine("  ${quote(name)}: ${quote(sound)}") }
         appendLine()
+        appendLine("# Sections of the choir: the voices that sing in each, and its size (number of singers or a percentage;")
+        appendLine("# only the ratio counts). A section with several voices is shared out among them, so a split section is")
+        appendLine("# not louder. Every voice must be in exactly one section. The practised voice itself is not changed.")
+        appendLine("sections:")
+        Config.DEFAULT_SECTIONS.forEach { (name, section) ->
+            appendLine("  $name:")
+            appendLine("    size: ${sizeText(section.size!!)}")
+            appendLine("    voices:")
+            section.voices.forEach { appendLine("      - ${quote(it)}") }
+        }
+        appendLine()
         appendLine("# Labels used in file names; parts not listed are abbreviated (\"Soprano 2\" -> \"S2\").")
         appendLine("labels:")
         Config.DEFAULT_LABELS.forEach { (name, label) -> appendLine("  ${quote(name)}: ${quote(label)}") }
     }
+}
+
+/**
+ * The sections for the settings file of a score: written as comments when every voice is in a section already
+ * (so the global sizes keep counting), else written out, with a section of its own for each missing voice.
+ */
+private fun StringBuilder.appendSections(sections: Pair<Map<String, repetitor.core.SectionConfig>, Boolean>) {
+    val (byName, complete) = sections
+    val c = if (complete) "# " else ""
+    appendLine("# Sections of the choir: the voices in each and its size (only the ratio of the sizes counts). A section")
+    appendLine("# with several voices is shared out among them. Every voice must be in exactly one section.")
+    if (complete) appendLine("# These are the current values; uncomment to change them for this score only.")
+    else appendLine("# Some voices were in no section; each got a section of its own below. Check the sizes.")
+    appendLine("${c}sections:")
+    byName.forEach { (name, section) ->
+        appendLine("$c  $name:")
+        appendLine("$c    size: ${sizeText(section.size ?: 1.0)}")
+        appendLine("$c    voices:")
+        section.voices.forEach { appendLine("$c      - ${quote(it)}") }
+    }
+    appendLine()
 }
 
 /** Asks [question] until the answer is yes or no. No input (end of input, e.g. when not run from a terminal) counts as no. */
@@ -337,6 +376,13 @@ private fun CliktCommand.confirm(question: String): Boolean {
 /** "Soprano: measures 3-5 (p against Bass f); Alto: ..." for the voices that may be drowned out. */
 private fun describeConflicts(planner: PracticePlanner, score: Score, voices: List<repetitor.core.Part>): String =
     voices.flatMap { planner.conflicts(score, it) }.joinToString("\n                ")
+
+/** "sopranos 12 (Soprano -0.6 dB, Mezzo-soprano -0.6 dB), altos 8 (Alto -2.0 dB)". */
+private fun describeSections(sections: List<Section>): String = sections.joinToString { s ->
+    "%s %s (%s)".format(s.name, sizeText(s.size), s.voices.joinToString { "%s %+.1f dB".format(it.name, s.gainDb) })
+}
+
+private fun sizeText(size: Double): String = if (size == Math.floor(size)) size.toLong().toString() else size.toString()
 
 private fun quote(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 

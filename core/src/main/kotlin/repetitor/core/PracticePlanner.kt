@@ -1,5 +1,7 @@
 package repetitor.core
 
+import kotlin.math.log10
+
 /**
  * One practice file to make: [label] ends up in the file name, e.g. "Stuk-S1.mp3".
  *
@@ -9,6 +11,12 @@ package repetitor.core
 data class Variant(val label: String, val description: String, val mix: Mix, val score: Score? = null, val voice: Part? = null)
 
 enum class Role { VOICE, ACCOMPANIMENT, BEAT, PIANO, SKIPPED }
+
+/**
+ * A section as found in a score: its voices, and the gain each of them gets so that the sections relate as their
+ * sizes and a split section is as loud as an unsplit one.
+ */
+data class Section(val name: String, val size: Double, val voices: List<Part>, val gainDb: Double)
 
 /** Decides which practice files to make for a score, and with which mix. */
 class PracticePlanner(private val config: Config) {
@@ -59,6 +67,54 @@ class PracticePlanner(private val config: Config) {
     fun conflicts(score: Score, voice: Part): List<Conflict> =
         Dynamics.conflicts(score, voice, voices(score).filter { it != voice })
 
+    /**
+     * The sections of [score] that have voices in it. Fails when a voice is in no section or in two, or a section
+     * has no valid size.
+     *
+     * A section of size n with k voices gets 10*log10(n/k) dB per voice (voices add up as independent sources),
+     * relative to the average size of these sections; with equal sizes that is -3 dB for each of 2 voices.
+     */
+    fun sections(score: Score): List<Section> {
+        val configured = config.sections.orEmpty()
+        val where = "'sections' in ${Config.scoreConfigPath(score.path).fileName} or ${Config.globalConfigPath()}"
+        configured.forEach { (name, section) ->
+            val size = section.size ?: throw RepetitorException("Section '$name' has no size; set it in $where")
+            if (!(size > 0)) throw RepetitorException("Section '$name' has size $size; it must be more than 0")
+        }
+        val inSections = configured.flatMap { (name, s) -> s.voices.map { it to name } }.groupBy({ it.first }, { it.second })
+        inSections.filterValues { it.size > 1 }.entries.firstOrNull()?.let { (voice, names) ->
+            throw RepetitorException("'$voice' is in several sections (${names.joinToString()}); fix $where")
+        }
+        val voices = voices(score)
+        val missing = voices.filter { it.name !in inSections }
+        if (missing.isNotEmpty()) {
+            throw RepetitorException(
+                "Not in a section: ${missing.joinToString { it.name }}. Add to $where (see 'repetitor init')."
+            )
+        }
+        val found = configured.mapNotNull { (name, section) ->
+            voices.filter { it.name in section.voices }.takeIf { it.isNotEmpty() }?.let { Triple(name, section.size!!, it) }
+        }
+        val average = found.map { it.second }.average()
+        return found.map { (name, size, parts) ->
+            Section(name, size, parts, 10 * log10(size / average) - 10 * log10(parts.size.toDouble()))
+        }
+    }
+
+    /**
+     * For `repetitor init`: the configured sections that have voices in [score], with only those voices, plus a
+     * section of its own for each voice that is in none; and whether every voice was in a section already.
+     */
+    fun sectionsForInit(score: Score): Pair<Map<String, SectionConfig>, Boolean> {
+        val voices = voices(score).map { it.name }
+        val configured = config.sections.orEmpty()
+            .mapValues { (_, s) -> s.copy(voices = s.voices.filter { it in voices }) }
+            .filterValues { it.voices.isNotEmpty() }
+        val missing = voices.filter { v -> configured.values.none { v in it.voices } }
+        val own = missing.associate { v -> v.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-') to SectionConfig(1.0, listOf(v)) }
+        return (configured + own) to missing.isEmpty()
+    }
+
     fun label(part: Part): String = config.labels[part.name] ?: abbreviate(part.name)
 
     /**
@@ -85,6 +141,7 @@ class PracticePlanner(private val config: Config) {
         if (unknown.isNotEmpty()) {
             throw RepetitorException("Unknown voice(s): ${unknown.joinToString()}. Known: ${labels.values.joinToString()}")
         }
+        val sectionDb = sections(score).flatMap { s -> s.voices.map { it to s.gainDb } }.toMap()
         val selected = if (only.isEmpty()) voices else voices.filter { v ->
             only.any { v.name.equals(it, true) || labels[v].equals(it, true) }
         }
@@ -93,11 +150,11 @@ class PracticePlanner(private val config: Config) {
         return buildList {
             for (voice in selected) {
                 val label = labels.getValue(voice)
-                add(Variant(label, "${voice.name} prominent", focusMix(score, voice),
+                add(Variant(label, "${voice.name} prominent", focusMix(score, voice, sectionDb),
                     if (dynamics.changesVoiceFiles) Dynamics.apply(score, dynamics, voice, ::role) else null, voice))
-                if (minusOne) add(Variant("$label-minus", "without ${voice.name}", minusOneMix(score, voice), allVoicesScore))
+                if (minusOne) add(Variant("$label-minus", "without ${voice.name}", minusOneMix(score, voice, sectionDb), allVoicesScore))
             }
-            if (tutti && voices.size > 1) add(Variant(tuttiLabel(labels.values), "all voices", tuttiMix(score), allVoicesScore))
+            if (tutti && voices.size > 1) add(Variant(tuttiLabel(labels.values), "all voices", tuttiMix(score, sectionDb), allVoicesScore))
         }
     }
 
@@ -118,21 +175,23 @@ class PracticePlanner(private val config: Config) {
             }
         }
 
-    private fun focusMix(score: Score, focus: Part): Mix {
+    /** @param sectionDb the gain of each voice from its section; see [sections] */
+    private fun focusMix(score: Score, focus: Part, sectionDb: Map<Part, Double>): Mix {
         val pan = levels.pan.takeIf { it != 0.0 }
         return mix(score, { part ->
             if (part == focus) TrackSetting(levels.focusDb, pan?.let { -it })
-            else TrackSetting(levels.otherVoicesDb, pan)
+            else TrackSetting(levels.otherVoicesDb + sectionDb.getValue(part), pan)
         }, TrackSetting(levels.accompanimentDb), { piano ->
             if (PianoTrack.voiceOf(piano) == focus.name) TrackSetting(levels.pianoDb, pan?.let { -it })
             else TrackSetting(mute = true)
         })
     }
 
-    private fun minusOneMix(score: Score, left: Part): Mix =
-        mix(score, { part -> TrackSetting(mute = part == left) }, TrackSetting())
+    private fun minusOneMix(score: Score, left: Part, sectionDb: Map<Part, Double>): Mix =
+        mix(score, { part -> if (part == left) TrackSetting(mute = true) else TrackSetting(sectionDb.getValue(part)) }, TrackSetting())
 
-    private fun tuttiMix(score: Score): Mix = mix(score, { TrackSetting() }, TrackSetting())
+    private fun tuttiMix(score: Score, sectionDb: Map<Part, Double>): Mix =
+        mix(score, { TrackSetting(sectionDb.getValue(it)) }, TrackSetting())
 
     companion object {
         /** "Soprano 2" -> "S2", "Mezzo Soprano" -> "MS". */

@@ -66,6 +66,62 @@ class PracticePlannerTest {
         assertFailsWith<RepetitorException> { PracticePlanner(noSounds).plan(score, only = listOf("Tenor")) }
     }
 
+    private val splitScore by lazy {
+        Score.open(testScore(dir, "Split.mscz", listOf("Soprano" to "voice.soprano", "Mezzo-soprano" to "voice.mezzo-soprano", "Alto" to "voice.alto")))
+    }
+
+    private fun gain(v: Variant, partId: String) = v.mix.getValue(partId).gainDb
+
+    @Test
+    fun `a split section is shared out, but the practised voice keeps its level`() {
+        val variants = PracticePlanner(noSounds).plan(splitScore)
+        assertEquals(listOf("S1", "S2", "A", "SA"), variants.map { it.label })
+        val (soprano, mezzo, _, tutti) = variants
+        assertEquals(0.0, gain(soprano, "1"))
+        assertEquals(-16 - 3.0103, gain(soprano, "2"), 0.001)
+        assertEquals(-16.0, gain(soprano, "3"), 0.001)
+        assertEquals(0.0, gain(mezzo, "2"))
+        assertEquals(-3.0103, gain(tutti, "1"), 0.001)
+        assertEquals(-3.0103, gain(tutti, "2"), 0.001)
+        assertEquals(0.0, gain(tutti, "3"), 0.001)
+    }
+
+    @Test
+    fun `section sizes set the balance between sections`() {
+        val config = noSounds.copy(sections = mapOf(
+            "sopranos" to SectionConfig(12.0, listOf("Soprano", "Mezzo-soprano")),
+            "altos" to SectionConfig(4.0, listOf("Alto")),
+        ))
+        val sections = PracticePlanner(config).sections(splitScore)
+        assertEquals(listOf("sopranos", "altos"), sections.map { it.name })
+        assertEquals(10 * kotlin.math.log10(12.0 / 8) - 3.0103, sections[0].gainDb, 0.001)
+        assertEquals(10 * kotlin.math.log10(4.0 / 8), sections[1].gainDb, 0.001)
+        val minus = PracticePlanner(config).plan(splitScore, only = listOf("A"), tutti = false, minusOne = true)[1]
+        assertEquals(sections[0].gainDb, gain(minus, "1"), 0.001)
+        assertTrue(minus.mix.getValue("3").mute)
+    }
+
+    @Test
+    fun `sections are validated`() {
+        fun fails(sections: Map<String, SectionConfig>, text: String) {
+            val e = assertFailsWith<RepetitorException> { PracticePlanner(noSounds.copy(sections = sections)).plan(splitScore) }
+            assertTrue(text in e.message!!, e.message)
+        }
+        fails(mapOf("sopranos" to SectionConfig(1.0, listOf("Soprano", "Mezzo-soprano"))), "Not in a section: Alto")
+        fails(mapOf("all" to SectionConfig(1.0, listOf("Soprano", "Mezzo-soprano", "Alto")), "altos" to SectionConfig(1.0, listOf("Alto"))),
+            "'Alto' is in several sections")
+        fails(mapOf("all" to SectionConfig(null, listOf("Soprano", "Mezzo-soprano", "Alto"))), "Section 'all' has no size")
+        fails(mapOf("all" to SectionConfig(0.0, listOf("Soprano", "Mezzo-soprano", "Alto"))), "must be more than 0")
+    }
+
+    @Test
+    fun `sections are read from yaml and replace the ones before`() {
+        val file = dir.resolve("s.yml")
+        Files.writeString(file, "sections:\n  women:\n    size: 60\n    voices:\n      - \"Soprano\"\n      - \"Alto\"\n")
+        val config = Config.DEFAULTS.overriddenBy(Config.load(file))
+        assertEquals(mapOf("women" to SectionConfig(60.0, listOf("Soprano", "Alto"))), config.sections)
+    }
+
     @Test
     fun abbreviations() {
         assertEquals("S2", PracticePlanner.abbreviate("Soprano 2"))
