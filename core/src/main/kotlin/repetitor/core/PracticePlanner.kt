@@ -42,6 +42,13 @@ class PracticePlanner(private val config: Config) {
         return prepared
     }
 
+    /** The sound the settings choose for [part], or null to keep the one in the score. */
+    fun sound(part: Part): Sound? {
+        if (config.scoreSounds == true) return null
+        val setting = config.sounds[part.name] ?: return null
+        return if (setting.equals(Sound.SCORE, ignoreCase = true)) null else Sound.parse(setting)
+    }
+
     fun label(part: Part): String = config.labels[part.name] ?: abbreviate(part.name)
 
     /**
@@ -51,6 +58,7 @@ class PracticePlanner(private val config: Config) {
      */
     fun plan(score: Score, only: Collection<String> = emptyList(), tutti: Boolean = true, minusOne: Boolean = false): List<Variant> {
         val voices = voices(score)
+        score.parts.forEach(::sound) // fails early on a sound name that does not exist
         if (voices.isEmpty()) {
             throw RepetitorException("No voices found in ${score.path.fileName}. Use 'voices:' in the score's settings file.")
         }
@@ -91,8 +99,8 @@ class PracticePlanner(private val config: Config) {
         score.parts.associate { part ->
             part.id to when (role(part)) {
                 Role.SKIPPED -> TrackSetting(mute = true)
-                Role.VOICE -> voiceSetting(part)
-                Role.ACCOMPANIMENT -> accompaniment
+                Role.VOICE -> voiceSetting(part).copy(sound = sound(part))
+                Role.ACCOMPANIMENT -> accompaniment.copy(sound = sound(part))
                 Role.BEAT -> TrackSetting(levels.beatDb)
                 Role.PIANO -> piano(part)
             }

@@ -34,10 +34,27 @@ repetitor render Stuk.mscz uit/ -p S1,A --pan 0.6 --minus-one -b 192
 repetitor render -n Stuk.mscz uit/    # alleen tonen wat er gemaakt zou worden
 repetitor render --beat Stuk.mscz uit/  # met een beatspoor (zie hieronder)
 repetitor render --piano Stuk.mscz uit/ # met een piano die de eigen stem meespeelt
+repetitor render --score-sounds Stuk.mscz uit/  # klanken uit de partituur, niet uit de instellingen
 ```
 
 Instellingen worden gelaagd: ingebouwde standaardwaarden < globale config (`~/.config/repetitor/config.yml`) <
 `Stuk.repetitor.yml` naast de partituur < opties op de commandoregel.
+
+## Klank per stem
+
+Per partij kun je een klank kiezen: een General MIDI-naam ("Voice Oohs", "Choir Aahs", "Cello", ...) of een nummer
+van 0 tot 127. Standaard krijgen de vrouwenstemmen "Voice Oohs" en de mannenstemmen "Choir Aahs", zoals in de oude
+Python-versie. Een instelling gaat boven de klank die in de mixer van MuseScore gekozen is.
+
+```yaml
+sounds:
+  Tenor: score      # de klank uit de partituur houden
+  Bass: Cello
+```
+
+Met `repetitor render --score-sounds` gebruik je voor één run alle klanken uit de partituur. `repetitor info` laat per
+partij zien welke klank wordt gebruikt en wat er in de partituur staat. Dit werkt alleen met het klankprofiel
+"MuseScore Basic"; sporen die Muse Sounds gebruiken blijven zoals ze zijn.
 
 ## Meespelende piano
 

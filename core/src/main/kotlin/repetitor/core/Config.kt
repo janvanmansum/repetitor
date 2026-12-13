@@ -80,6 +80,10 @@ data class Config(
     val skip: List<String> = emptyList(),
     val beat: BeatConfig? = null,
     val piano: PianoConfig? = null,
+    /** Part name -> sound ("Voice Oohs", a number 0-127, or "score" for the sound chosen in the score). */
+    val sounds: Map<String, String> = emptyMap(),
+    /** Use the sounds chosen in the score and ignore [sounds]. */
+    val scoreSounds: Boolean? = null,
 ) {
     fun overriddenBy(other: Config?): Config = if (other == null) this else Config(
         musescore = other.musescore ?: musescore,
@@ -91,6 +95,8 @@ data class Config(
         skip = (skip + other.skip).distinct(),
         beat = (beat ?: BeatConfig()).overriddenBy(other.beat),
         piano = (piano ?: PianoConfig()).overriddenBy(other.piano),
+        sounds = sounds + other.sounds,
+        scoreSounds = other.scoreSounds ?: scoreSounds,
     )
 
     val beatEnabled: Boolean get() = beat?.enabled ?: false
@@ -122,7 +128,21 @@ data class Config(
             "Bass" to "B",
         )
 
-        val DEFAULTS = Config(mix = DEFAULT_MIX, labels = DEFAULT_LABELS)
+        /** As in the old Python version: "oohs" for the women's voices, "aahs" for the men's. */
+        val DEFAULT_SOUNDS = mapOf(
+            "Soprano" to "Voice Oohs",
+            "Mezzo-soprano" to "Voice Oohs",
+            "Alto" to "Voice Oohs",
+            "Alto 1" to "Voice Oohs",
+            "Alto 2" to "Voice Oohs",
+            "Tenor" to "Choir Aahs",
+            "Tenor 1" to "Choir Aahs",
+            "Tenor 2" to "Choir Aahs",
+            "Baritone" to "Choir Aahs",
+            "Bass" to "Choir Aahs",
+        )
+
+        val DEFAULTS = Config(mix = DEFAULT_MIX, labels = DEFAULT_LABELS, sounds = DEFAULT_SOUNDS)
 
         private val yaml = ObjectMapper(YAMLFactory())
             .registerModule(KotlinModule.Builder().enable(KotlinFeature.NullIsSameAsDefault).build())

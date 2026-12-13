@@ -29,6 +29,8 @@ fun testScore(dir: Path, name: String = "Test.mscz", partNames: List<Pair<String
             "partId" to "${i + 1}", "instrumentId" to "x",
             "out" to mapOf("volumeDb" to if (i == 0) -2.0 else 0.0, "balance" to 0.0),
             "soloMuteState" to mapOf("mute" to false, "solo" to (i == 1)),
+            "in" to mapOf("resourceMeta" to if (i == 1) mapOf("id" to "Choir", "type" to "muse_sampler")
+                else mapOf("id" to "MS Basic", "type" to "fluid_soundfont", "attributes" to mapOf("soundFontName" to "MS Basic"))),
         )
     } + mapOf("partId" to "999", "instrumentId" to "metronome", "out" to mapOf("volumeDb" to 0.0),
         "soloMuteState" to mapOf("mute" to true, "solo" to false))
@@ -85,6 +87,35 @@ class ScoreTest {
             ZipFile(copy.toFile()).use { z -> z.entries().toList().map { it.name } },
             "all other files are copied",
         )
+    }
+
+    @Test
+    fun `withMix chooses SoundFont sounds, but leaves other sound libraries alone`() {
+        val score = Score.open(testScore(dir))
+        val copy = dir.resolve("copy.mscz")
+        Files.write(copy, score.withMix(mapOf(
+            "1" to TrackSetting(sound = Sound.parse("Choir Aahs")),
+            "2" to TrackSetting(sound = Sound.parse("Choir Aahs")),
+        )))
+        val tracks = Score.open(copy).mixerTracks.associateBy { it.partId }
+        assertEquals(Sound(52), tracks.getValue("1").sound)
+        assertTrue(tracks.getValue("1").isSoundFont)
+        assertEquals(null, tracks.getValue("2").sound)
+        assertFalse(tracks.getValue("2").isSoundFont)
+        val json = jacksonObjectMapper().readTree(java.util.zip.ZipFile(copy.toFile()).use { z ->
+            z.getInputStream(z.getEntry("audiosettings.json")).readBytes()
+        })
+        val meta = json["tracks"].first { it["partId"].asText() == "1" }["in"]["resourceMeta"]
+        assertEquals("MS Basic\\0\\52", meta["id"].asText())
+        assertEquals("Choir Aahs", meta["attributes"]["presetName"].asText())
+    }
+
+    @Test
+    fun `sounds by name or number`() {
+        assertEquals(Sound(53), Sound.parse("voice oohs"))
+        assertEquals(Sound(19), Sound.parse("19"))
+        val e = assertFailsWith<RepetitorException> { Sound.parse("Voice Ohs") }
+        assertTrue("Voice Oohs" in e.message!!, e.message)
     }
 
     @Test

@@ -33,6 +33,10 @@ data class MixerTrack(
     val balance: Double,
     val mute: Boolean,
     val solo: Boolean,
+    /** The SoundFont sound chosen in the mixer; null if none is chosen (the instrument's default) or the track is not a SoundFont. */
+    val sound: Sound?,
+    /** False for Muse Sounds and other sound libraries, whose sound repetitor cannot change. */
+    val isSoundFont: Boolean,
 )
 
 /**
@@ -41,7 +45,7 @@ data class MixerTrack(
  *
  * @param balance -1.0 (left) to 1.0 (right); null keeps the balance saved in the score
  */
-data class TrackSetting(val gainDb: Double = 0.0, val balance: Double? = null, val mute: Boolean = false)
+data class TrackSetting(val gainDb: Double = 0.0, val balance: Double? = null, val mute: Boolean = false, val sound: Sound? = null)
 
 /** Mixer changes, keyed by part id. Parts that are not in the map are left as they are. */
 typealias Mix = Map<String, TrackSetting>
@@ -69,6 +73,10 @@ class Score private constructor(
                 balance = t.path("out").path("balance").asDouble(0.0),
                 mute = t.path("soloMuteState").path("mute").asBoolean(false),
                 solo = t.path("soloMuteState").path("solo").asBoolean(false),
+                sound = t.path("in").path("resourceMeta").path("attributes").let { a ->
+                    a.path("presetProgram").asText().toIntOrNull()?.let { Sound(it, a.path("presetBank").asText().toIntOrNull() ?: 0) }
+                },
+                isSoundFont = t.path("in").path("resourceMeta").path("type").asText("fluid_soundfont") == SOUND_FONT_TYPE,
             )
         } ?: emptyList()
 
@@ -101,13 +109,27 @@ class Score private constructor(
             out.put("volumeDb", volume.coerceIn(MIN_VOLUME_DB, MAX_VOLUME_DB))
             setting.balance?.let { out.put("balance", it.coerceIn(-1.0, 1.0)) }
             soloMute.put("mute", setting.mute)
+            setting.sound?.let { setSound(track, it) }
         }
         val json = mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(settings)
         return zip(entries + (AUDIO_SETTINGS to json))
     }
 
+    /** Chooses a SoundFont sound for a track, as MuseScore's mixer does. Tracks that use Muse Sounds are left alone. */
+    private fun setSound(track: ObjectNode, sound: Sound) {
+        val meta = track.path("in").path("resourceMeta") as? ObjectNode ?: return
+        if (meta.path("type").asText() != SOUND_FONT_TYPE) return
+        val attributes = meta.objectProperty("attributes")
+        val soundFont = attributes.path("soundFontName").asText().ifEmpty { meta.path("id").asText().substringBefore('\\') }
+        attributes.put("presetBank", "${sound.bank}")
+        attributes.put("presetProgram", "${sound.program}")
+        attributes.put("presetName", sound.name)
+        meta.put("id", "$soundFont\\${sound.bank}\\${sound.program}")
+    }
+
     companion object {
         const val AUDIO_SETTINGS = "audiosettings.json"
+        private const val SOUND_FONT_TYPE = "fluid_soundfont"
 
         /** The range of MuseScore's mixer faders. */
         const val MIN_VOLUME_DB = -60.0

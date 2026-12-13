@@ -11,6 +11,7 @@ import repetitor.core.PracticePlanner
 import repetitor.core.Renderer
 import repetitor.core.Role
 import repetitor.core.Score
+import repetitor.core.Sound
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
@@ -53,7 +54,7 @@ class InfoCommand : CliktCommand(name = "info") {
         echo("Sound profile:  ${score.soundProfile ?: "(none; no audiosettings.json)"}")
         echo("Score settings: $configFile${if (configFile.exists()) "" else " (not present)"}")
         echo()
-        echo("%-4s  %-20s  %-13s  %-6s  %8s  %7s  %s".format("Id", "Name", "Role", "Label", "Volume", "Balance", "Mixer"))
+        echo("%-4s  %-20s  %-13s  %-6s  %8s  %7s  %-36s  %s".format("Id", "Name", "Role", "Label", "Volume", "Balance", "Sound", "Mixer"))
         for (part in score.parts) {
             val role = planner.role(part)
             val track = tracks[part.id]?.firstOrNull()
@@ -62,11 +63,20 @@ class InfoCommand : CliktCommand(name = "info") {
                 "solo (ignored)".takeIf { track?.solo == true },
                 "NO MIXER CHANNEL".takeIf { track == null },
             ).joinToString(", ")
+            val sound = when {
+                track == null -> ""
+                !track.isSoundFont -> "(not a SoundFont; not changed)"
+                else -> {
+                    val inScore = track.sound?.name ?: "default"
+                    val wanted = planner.sound(part)?.takeIf { role == Role.VOICE || role == Role.ACCOMPANIMENT }
+                    if (wanted == null || wanted == track.sound) inScore else "$wanted (score: $inScore)"
+                }
+            }
             echo(
-                "%-4s  %-20s  %-13s  %-6s  %5.1f dB  %7.2f  %s".format(
+                "%-4s  %-20s  %-13s  %-6s  %5.1f dB  %7.2f  %-36s  %s".format(
                     part.id, part.name, role.name.lowercase(),
                     if (role == Role.VOICE) planner.label(part) else "",
-                    track?.volumeDb ?: 0.0, track?.balance ?: 0.0, flags,
+                    track?.volumeDb ?: 0.0, track?.balance ?: 0.0, sound, flags,
                 )
             )
         }
@@ -105,6 +115,7 @@ class RenderCommand : CliktCommand(name = "render") {
     private val beatDb by option("--beat-db", help = "Gain of the beat track in dB").double()
     private val piano by option(help = "Add a piano that plays along with the practised voice, or not").switch("--piano" to true, "--no-piano" to false)
     private val pianoDb by option("--piano-db", help = "Gain of the play-along piano in dB").double()
+    private val scoreSounds by option("--score-sounds", help = "Use the sounds chosen in the score; ignore 'sounds' in the settings").flag()
     private val soundProfile by option("--sound-profile", help = "\"MuseScore Basic\" or \"MuseSounds\"")
     private val bitrate by option("-b", "--bitrate", help = "MP3 bitrate in kbps").int()
     private val museScorePath by option("--musescore", help = "MuseScore executable")
@@ -119,6 +130,7 @@ class RenderCommand : CliktCommand(name = "render") {
             mix = MixConfig(focusDb = focusDb, otherVoicesDb = othersDb, accompanimentDb = accompanimentDb, pan = pan, beatDb = beatDb, pianoDb = pianoDb),
             beat = BeatConfig(enabled = beat),
             piano = PianoConfig(enabled = piano),
+            scoreSounds = scoreSounds.takeIf { it },
         )
         val config = Config.forScore(scorePath).overriddenBy(fromCommandLine)
         val planner = PracticePlanner(config)
@@ -172,6 +184,14 @@ class InitCommand : CliktCommand(name = "init") {
             appendLine("labels:")
             voices.forEach { appendLine("  ${quote(it.name)}: ${quote(planner.label(it))}") }
             appendLine()
+            appendLine("# Sound per part: a General MIDI name (\"Voice Oohs\", \"Choir Aahs\", ...), a number from 0 to 127,")
+            appendLine("# or \"score\" for the sound chosen in the score. Only for the \"MuseScore Basic\" sound profile.")
+            appendLine("# These are the current values; uncomment to change them for this score only.")
+            appendLine("# sounds:")
+            score.parts.filter { planner.role(it) == Role.VOICE || planner.role(it) == Role.ACCOMPANIMENT }.forEach { part ->
+                appendLine("#   ${quote(part.name)}: ${quote(planner.sound(part)?.name ?: Sound.SCORE)}")
+            }
+            appendLine()
             appendLine("# Parts to mute in every file. Other parts: ${others.joinToString { it.name }.ifEmpty { "none" }}")
             appendLine("skip: []")
             appendLine()
@@ -203,15 +223,18 @@ class InitCommand : CliktCommand(name = "init") {
 
 class ConfigCommand : CliktCommand(name = "config") {
     override fun help(context: Context) = "Show where the global settings are, and which MuseScore will be used."
-    private val init by option("--init", help = "Write a global settings file with the defaults").flag()
+    private val init by option("--init", help = "Write a global settings file with the defaults (asks before overwriting an existing one)").flag()
 
     override fun run() {
         val path = Config.globalConfigPath()
         if (init) {
-            if (path.exists()) throw RepetitorException("$path already exists")
-            Files.createDirectories(path.parent)
-            Files.writeString(path, defaultGlobalConfig())
-            echo("Wrote $path")
+            if (path.exists() && !confirm("This will overwrite the existing configuration file $path. Is this okay?")) {
+                echo("Not changed: $path")
+            } else {
+                Files.createDirectories(path.parent)
+                Files.writeString(path, defaultGlobalConfig())
+                echo("Wrote $path")
+            }
         }
         echo("Global settings: $path${if (path.exists()) "" else " (not present; using defaults)"}")
         val config = Config.DEFAULTS.overriddenBy(Config.load(path))
@@ -254,9 +277,26 @@ class ConfigCommand : CliktCommand(name = "config") {
         appendLine("  groups:              # how beats are grouped; defaults: 4/4 = 2+2, 6/8 = 3+3, 5/8 = 3+2, 7/8 = 2+2+3")
         appendLine("    # \"7/8\": \"3+2+2\"")
         appendLine()
+        appendLine("# Sound per part: a General MIDI name, a number from 0 to 127, or \"score\" for the sound chosen in the")
+        appendLine("# score. Only for the \"MuseScore Basic\" sound profile. Use --score-sounds to ignore these for one run.")
+        appendLine("sounds:")
+        Config.DEFAULT_SOUNDS.forEach { (name, sound) -> appendLine("  ${quote(name)}: ${quote(sound)}") }
+        appendLine()
         appendLine("# Labels used in file names; parts not listed are abbreviated (\"Soprano 2\" -> \"S2\").")
         appendLine("labels:")
         Config.DEFAULT_LABELS.forEach { (name, label) -> appendLine("  ${quote(name)}: ${quote(label)}") }
+    }
+}
+
+/** Asks [question] until the answer is yes or no. No input (end of input, e.g. when not run from a terminal) counts as no. */
+private fun CliktCommand.confirm(question: String): Boolean {
+    while (true) {
+        echo("$question [yes/no] ", trailingNewline = false)
+        when (readlnOrNull()?.trim()?.lowercase()) {
+            "yes", "y" -> return true
+            "no", "n", null -> return false
+            else -> echo("Please answer yes or no.")
+        }
     }
 }
 
