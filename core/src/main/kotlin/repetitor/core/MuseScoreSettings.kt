@@ -42,7 +42,10 @@ object MuseScoreSettings {
         }
         val section = lines.indexOfFirst { it.trim() == "[application]" }
         return if (section >= 0) {
-            (lines.subList(0, section + 1) + "$METRONOME=false" + lines.subList(section + 1, lines.size)).joinToString("\n")
+            (lines.subList(0, section + 1) + "$METRONOME=false" + lines.subList(
+                section + 1,
+                lines.size
+            )).joinToString("\n")
         } else {
             ini.trimEnd() + (if (ini.isBlank()) "" else "\n\n") + "[application]\n$METRONOME=false\n"
         }
@@ -60,7 +63,11 @@ object MuseScoreSettings {
             Files.walk(source).use { paths ->
                 paths.forEach { p ->
                     val dest = target.resolve(source.relativize(p).toString())
-                    if (Files.isDirectory(p)) Files.createDirectories(dest) else Files.copy(p, dest, StandardCopyOption.REPLACE_EXISTING)
+                    if (Files.isDirectory(p)) Files.createDirectories(dest) else Files.copy(
+                        p,
+                        dest,
+                        StandardCopyOption.REPLACE_EXISTING
+                    )
                 }
             }
         }
