@@ -2,11 +2,6 @@ package repetitor.core
 
 import org.w3c.dom.Document
 import org.w3c.dom.Element
-import java.io.ByteArrayOutputStream
-import javax.xml.transform.OutputKeys
-import javax.xml.transform.TransformerFactory
-import javax.xml.transform.dom.DOMSource
-import javax.xml.transform.stream.StreamResult
 
 /** A time signature, e.g. 6/8. */
 data class Meter(val numerator: Int, val denominator: Int) {
@@ -18,7 +13,7 @@ data class Meter(val numerator: Int, val denominator: Int) {
     }
 }
 
-enum class Click { HIGH_ACCENT, LOW_ACCENT, LOW }
+enum class Tick { HIGH_ACCENT, LOW_ACCENT, LOW }
 
 /**
  * Adds a wood block part that ticks every beat, made from the measures and time signatures of the score:
@@ -26,8 +21,8 @@ enum class Click { HIGH_ACCENT, LOW_ACCENT, LOW }
  * (beat 3 in 4/4, beat 4 in 6/8) and a low tick on the other beats. A pickup measure ticks its last beats.
  * MuseScore then takes care of repeats, tempo changes and the sound.
  */
-object ClickTrack {
-    const val PART_NAME = "Click"
+object BeatTrack {
+    const val PART_NAME = "Beat"
     const val INSTRUMENT_ID = "wood.wood-block"
     private const val HIGH = 76
     private const val LOW = 77
@@ -42,7 +37,7 @@ object ClickTrack {
         overrides[meter.toString()]?.let { spec ->
             val groups = spec.split('+').map { it.trim().toIntOrNull() ?: 0 }
             if (groups.any { it <= 0 } || groups.sum() != meter.numerator) {
-                throw RepetitorException("Click groups \"$spec\" for $meter must be numbers that add up to ${meter.numerator}, e.g. \"3+2\"")
+                throw RepetitorException("Beat groups \"$spec\" for $meter must be numbers that add up to ${meter.numerator}, e.g. \"3+2\"")
             }
             return groups
         }
@@ -57,45 +52,36 @@ object ClickTrack {
     }
 
     /** The ticks of one full measure. */
-    fun pattern(meter: Meter, overrides: Map<String, String> = emptyMap()): List<Click> {
+    fun pattern(meter: Meter, overrides: Map<String, String> = emptyMap()): List<Tick> {
         val starts = groups(meter, overrides).runningFold(0, Int::plus).dropLast(1).toSet()
         return List(meter.numerator) { beat ->
             when {
-                beat == 0 -> Click.HIGH_ACCENT
-                beat in starts -> Click.LOW_ACCENT
-                else -> Click.LOW
+                beat == 0 -> Tick.HIGH_ACCENT
+                beat in starts -> Tick.LOW_ACCENT
+                else -> Tick.LOW
             }
         }
     }
 
     /** "H> L L L> L L", as shown by the info command. */
-    fun describe(pattern: List<Click>): String = pattern.joinToString(" ") {
+    fun describe(pattern: List<Tick>): String = pattern.joinToString(" ") {
         when (it) {
-            Click.HIGH_ACCENT -> "H>"
-            Click.LOW_ACCENT -> "L>"
-            Click.LOW -> "L"
+            Tick.HIGH_ACCENT -> "H>"
+            Tick.LOW_ACCENT -> "L>"
+            Tick.LOW -> "L"
         }
     }
 
     /** The time signatures used in the score, in order of appearance. */
     fun meters(score: Score): List<Meter> = measures(parseXml(score.scoreXml).scoreElement()).map { it.meter }.distinct()
 
-    /** A copy of [score] with a click part added as the last part. */
+    /** A copy of [score] with a beat part added as the last part. */
     fun addTo(score: Score, overrides: Map<String, String> = emptyMap()): Score {
-        val doc = parseXml(score.scoreXml)
-        val scoreElement = doc.scoreElement()
-        val division = scoreElement.childText("Division")?.toIntOrNull() ?: 480
-        val parts = scoreElement.children("Part")
-        val staves = scoreElement.children("Staff")
-        if (parts.isEmpty() || staves.isEmpty()) throw RepetitorException("${score.path} has no parts")
-        val partId = (parts.mapNotNull { it.getAttribute("id").toIntOrNull() }.maxOrNull() ?: parts.size) + 1
-
-        val part = doc.importNode(parseXml(partXml(partId).toByteArray()).documentElement, true)
-        scoreElement.insertBefore(part, parts.last().nextSibling)
-
-        val staff = doc.createElement("Staff").apply { setAttribute("id", "${staves.size + 1}") }
-        val measures = measures(scoreElement)
-        val starts = starts(measures, 4 * division)
+        val edit = ScoreEdit(score)
+        val doc = edit.doc
+        val staff = doc.createElement("Staff")
+        val measures = measures(edit.scoreElement)
+        val starts = starts(measures, 4 * edit.division)
         var previousMeter: Meter? = null
         measures.forEachIndexed { index, m ->
             val measure = doc.element("Measure")
@@ -107,21 +93,12 @@ object ClickTrack {
                     doc.element("sigD", text = "${m.meter.denominator}")))
             }
             previousMeter = m.meter
-            events(m, starts[index], division, overrides).forEach { voice.appendChild(it.toXml(doc)) }
+            events(m, starts[index], edit.division, overrides).forEach { voice.appendChild(it.toXml(doc)) }
             measure.appendChild(voice)
             staff.appendChild(measure)
         }
-        scoreElement.insertBefore(staff, staves.last().nextSibling)
-
-        val audio = score.audioSettingsCopy?.also { settings ->
-            (settings.get("tracks") as? com.fasterxml.jackson.databind.node.ArrayNode)?.addObject()?.apply {
-                put("partId", "$partId")
-                put("instrumentId", "wood-blocks")
-                putObject("out").put("volumeDb", 0.0).put("balance", 0.0)
-                putObject("soloMuteState").put("mute", false).put("solo", false)
-            }
-        }
-        return score.with(serialize(doc), audio)
+        edit.addPart(edit.importXml(PART_XML), listOf(staff), "wood-blocks")
+        return edit.result()
     }
 
     internal data class MeasureInfo(val meter: Meter, val len: String?)
@@ -144,16 +121,16 @@ object ClickTrack {
         fun toXml(doc: Document): Element
     }
 
-    internal data class Note(val click: Click, val duration: String) : Event {
+    internal data class Note(val tick: Tick, val duration: String) : Event {
         override fun toXml(doc: Document) = doc.element("Chord",
             doc.element("durationType", text = duration),
             *listOfNotNull(
-                if (click != Click.LOW) doc.element("Articulation", doc.element("subtype", text = "articAccentBelow")) else null,
+                if (tick != Tick.LOW) doc.element("Articulation", doc.element("subtype", text = "articAccentBelow")) else null,
             ).toTypedArray(),
             doc.element("StemDirection", text = "up"),
             doc.element("Note",
-                doc.element("pitch", text = if (click == Click.HIGH_ACCENT) "$HIGH" else "$LOW"),
-                doc.element("tpc", text = if (click == Click.HIGH_ACCENT) "18" else "13")),
+                doc.element("pitch", text = if (tick == Tick.HIGH_ACCENT) "$HIGH" else "$LOW"),
+                doc.element("tpc", text = if (tick == Tick.HIGH_ACCENT) "18" else "13")),
         )
     }
 
@@ -243,8 +220,8 @@ object ClickTrack {
         return if (d > 0 && (n * whole) % d == 0) n * whole / d else null
     }
 
-    private fun partXml(id: Int) = """
-        <Part id="$id">
+    private val PART_XML = """
+        <Part>
           <Staff>
             <StaffType group="percussion"><name>perc1Line</name><lines>1</lines><keysig>0</keysig></StaffType>
             <defaultClef>PERC</defaultClef>
@@ -263,18 +240,4 @@ object ClickTrack {
           </Instrument>
         </Part>
     """.trimIndent()
-
-    private fun serialize(doc: Document): ByteArray {
-        val out = ByteArrayOutputStream()
-        TransformerFactory.newInstance().newTransformer().apply {
-            setOutputProperty(OutputKeys.ENCODING, "UTF-8")
-        }.transform(DOMSource(doc), StreamResult(out))
-        return out.toByteArray()
-    }
 }
-
-private fun Document.element(name: String, vararg children: Element, text: String? = null): Element =
-    createElement(name).also { e ->
-        text?.let { e.textContent = it }
-        children.forEach { e.appendChild(it) }
-    }

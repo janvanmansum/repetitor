@@ -3,7 +3,7 @@ package repetitor.core
 /** One practice file to make: [label] ends up in the file name, e.g. "Stuk-S1.mp3". */
 data class Variant(val label: String, val description: String, val mix: Mix)
 
-enum class Role { VOICE, ACCOMPANIMENT, CLICK, SKIPPED }
+enum class Role { VOICE, ACCOMPANIMENT, BEAT, PIANO, SKIPPED }
 
 /** Decides which practice files to make for a score, and with which mix. */
 class PracticePlanner(private val config: Config) {
@@ -11,24 +11,36 @@ class PracticePlanner(private val config: Config) {
 
     fun role(part: Part): Role = when {
         part.name in config.skip -> Role.SKIPPED
-        part.isGeneratedClick -> Role.CLICK
+        part.isGeneratedBeat -> Role.BEAT
+        PianoTrack.voiceOf(part) != null -> Role.PIANO
         config.voices?.contains(part.name) ?: part.isVoice -> Role.VOICE
         else -> Role.ACCOMPANIMENT
     }
 
     fun voices(score: Score): List<Part> = score.parts.filter { role(it) == Role.VOICE }
 
-    /** Why no click track is added, or null if it is. */
-    fun clickSkipReason(score: Score): String? = when {
-        !config.clickEnabled -> "off"
-        score.parts.any { it.isGeneratedClick } -> "already added"
-        else -> score.parts.firstOrNull { it.instrumentId == ClickTrack.INSTRUMENT_ID && role(it) != Role.SKIPPED }
-            ?.let { "the score has its own wood blocks (${it.name}); add \"${it.name}\" to 'skip' to use the click track instead" }
+    /** Why no beat track is added, or null if it is. */
+    fun beatSkipReason(score: Score): String? = when {
+        !config.beatEnabled -> "off"
+        score.parts.any { it.isGeneratedBeat } -> "already added"
+        else -> score.parts.firstOrNull { it.instrumentId == BeatTrack.INSTRUMENT_ID && role(it) != Role.SKIPPED }
+            ?.let { "the score has its own wood blocks (${it.name}); add \"${it.name}\" to 'skip' to use the beat track instead" }
     }
 
-    /** The score with a click track added, if the settings ask for one; see [clickSkipReason]. */
-    fun prepare(score: Score): Score =
-        if (clickSkipReason(score) == null) ClickTrack.addTo(score, config.click?.groups.orEmpty()) else score
+    /** Why no piano parts are added, or null if they are. */
+    fun pianoSkipReason(score: Score): String? = when {
+        !config.pianoEnabled -> "off"
+        score.parts.any { role(it) == Role.PIANO } -> "already added"
+        else -> null
+    }
+
+    /** The score with a beat track and play-along pianos added, as far as the settings ask for them. */
+    fun prepare(score: Score): Score {
+        var prepared = score
+        if (pianoSkipReason(score) == null) prepared = PianoTrack.addTo(prepared, voices(prepared))
+        if (beatSkipReason(score) == null) prepared = BeatTrack.addTo(prepared, config.beat?.groups.orEmpty())
+        return prepared
+    }
 
     fun label(part: Part): String = config.labels[part.name] ?: abbreviate(part.name)
 
@@ -69,13 +81,20 @@ class PracticePlanner(private val config: Config) {
         }
     }
 
-    private fun mix(score: Score, voiceSetting: (Part) -> TrackSetting, accompaniment: TrackSetting): Mix =
+    /** @param piano the setting of a play-along piano part; muted unless given */
+    private fun mix(
+        score: Score,
+        voiceSetting: (Part) -> TrackSetting,
+        accompaniment: TrackSetting,
+        piano: (Part) -> TrackSetting = { TrackSetting(mute = true) },
+    ): Mix =
         score.parts.associate { part ->
             part.id to when (role(part)) {
                 Role.SKIPPED -> TrackSetting(mute = true)
                 Role.VOICE -> voiceSetting(part)
                 Role.ACCOMPANIMENT -> accompaniment
-                Role.CLICK -> TrackSetting(levels.clickDb)
+                Role.BEAT -> TrackSetting(levels.beatDb)
+                Role.PIANO -> piano(part)
             }
         }
 
@@ -84,7 +103,10 @@ class PracticePlanner(private val config: Config) {
         return mix(score, { part ->
             if (part == focus) TrackSetting(levels.focusDb, pan?.let { -it })
             else TrackSetting(levels.otherVoicesDb, pan)
-        }, TrackSetting(levels.accompanimentDb))
+        }, TrackSetting(levels.accompanimentDb), { piano ->
+            if (PianoTrack.voiceOf(piano) == focus.name) TrackSetting(levels.pianoDb, pan?.let { -it })
+            else TrackSetting(mute = true)
+        })
     }
 
     private fun minusOneMix(score: Score, left: Part): Mix =

@@ -1,11 +1,12 @@
 package repetitor.cli
 
 import repetitor.core.RepetitorException
-import repetitor.core.ClickConfig
-import repetitor.core.ClickTrack
+import repetitor.core.BeatConfig
+import repetitor.core.BeatTrack
 import repetitor.core.Config
 import repetitor.core.MixConfig
 import repetitor.core.MuseScore
+import repetitor.core.PianoConfig
 import repetitor.core.PracticePlanner
 import repetitor.core.Renderer
 import repetitor.core.Role
@@ -70,12 +71,14 @@ class InfoCommand : CliktCommand(name = "info") {
             )
         }
         echo()
-        val skipReason = planner.clickSkipReason(score)
-        echo("Click track:    ${if (skipReason == null) "added (H = high, L = low, > = accent)" else "not added: $skipReason"}")
+        val pianoSkipReason = planner.pianoSkipReason(score)
+        echo("Piano:          ${if (pianoSkipReason == null) "added for ${planner.voices(score).joinToString { it.name }}" else "not added: $pianoSkipReason"}")
+        val skipReason = planner.beatSkipReason(score)
+        echo("Beat track:     ${if (skipReason == null) "added (H = high, L = low, > = accent)" else "not added: $skipReason"}")
         if (skipReason == null) {
-            val groups = config.click?.groups.orEmpty()
-            for (meter in ClickTrack.meters(score)) {
-                echo("  %-6s %s".format(meter, ClickTrack.describe(ClickTrack.pattern(meter, groups))))
+            val groups = config.beat?.groups.orEmpty()
+            for (meter in BeatTrack.meters(score)) {
+                echo("  %-6s %s".format(meter, BeatTrack.describe(BeatTrack.pattern(meter, groups))))
             }
         }
     }
@@ -98,8 +101,10 @@ class RenderCommand : CliktCommand(name = "render") {
     private val focusDb by option("--focus-db", help = "Gain of the practised voice in dB").double()
     private val othersDb by option("--others-db", help = "Gain of the other voices in dB").double()
     private val accompanimentDb by option("--accompaniment-db", help = "Gain of piano, wood blocks etc. in dB").double()
-    private val click by option(help = "Add a click track (wood blocks on every beat), or not").switch("--click" to true, "--no-click" to false)
-    private val clickDb by option("--click-db", help = "Gain of the click track in dB").double()
+    private val beat by option(help = "Add a beat track (wood blocks on every beat), or not").switch("--beat" to true, "--no-beat" to false)
+    private val beatDb by option("--beat-db", help = "Gain of the beat track in dB").double()
+    private val piano by option(help = "Add a piano that plays along with the practised voice, or not").switch("--piano" to true, "--no-piano" to false)
+    private val pianoDb by option("--piano-db", help = "Gain of the play-along piano in dB").double()
     private val soundProfile by option("--sound-profile", help = "\"MuseScore Basic\" or \"MuseSounds\"")
     private val bitrate by option("-b", "--bitrate", help = "MP3 bitrate in kbps").int()
     private val museScorePath by option("--musescore", help = "MuseScore executable")
@@ -111,8 +116,9 @@ class RenderCommand : CliktCommand(name = "render") {
             musescore = museScorePath,
             soundProfile = soundProfile,
             bitrate = bitrate,
-            mix = MixConfig(focusDb = focusDb, otherVoicesDb = othersDb, accompanimentDb = accompanimentDb, pan = pan, clickDb = clickDb),
-            click = ClickConfig(enabled = click),
+            mix = MixConfig(focusDb = focusDb, otherVoicesDb = othersDb, accompanimentDb = accompanimentDb, pan = pan, beatDb = beatDb, pianoDb = pianoDb),
+            beat = BeatConfig(enabled = beat),
+            piano = PianoConfig(enabled = piano),
         )
         val config = Config.forScore(scorePath).overriddenBy(fromCommandLine)
         val planner = PracticePlanner(config)
@@ -125,8 +131,10 @@ class RenderCommand : CliktCommand(name = "render") {
         val levels = config.levels
         echo("Levels: voice %+.1f dB, other voices %+.1f dB, accompaniment %+.1f dB, pan %.2f".format(
             levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan))
-        val clickSkipReason = planner.clickSkipReason(original)
-        echo(if (clickSkipReason == null) "Click track: added, %+.1f dB".format(levels.clickDb) else "Click track: not added ($clickSkipReason)")
+        val pianoSkipReason = planner.pianoSkipReason(original)
+        echo(if (pianoSkipReason == null) "Piano: plays along, %+.1f dB".format(levels.pianoDb) else "Piano: not added ($pianoSkipReason)")
+        val beatSkipReason = planner.beatSkipReason(original)
+        echo(if (beatSkipReason == null) "Beat track: added, %+.1f dB".format(levels.beatDb) else "Beat track: not added ($beatSkipReason)")
 
         for (v in variants) echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
         if (dryRun) return
@@ -174,11 +182,16 @@ class InitCommand : CliktCommand(name = "init") {
                 appendLine("#   otherVoicesDb: ${it.otherVoicesDb}")
                 appendLine("#   accompanimentDb: ${it.accompanimentDb}")
                 appendLine("#   pan: ${it.pan}")
-                appendLine("#   clickDb: ${it.clickDb}")
+                appendLine("#   beatDb: ${it.beatDb}")
+                appendLine("#   pianoDb: ${it.pianoDb}")
             }
             appendLine()
-            appendLine("# Click track: wood blocks on every beat, made from the time signatures. Uncomment to change.")
-            appendLine("# click:")
+            appendLine("# Piano that plays along with the voice of each practice file. Uncomment to change.")
+            appendLine("# piano:")
+            appendLine("#   enabled: true")
+            appendLine()
+            appendLine("# Beat track: wood blocks on every beat, made from the time signatures. Uncomment to change.")
+            appendLine("# beat:")
             appendLine("#   enabled: true")
             appendLine("#   groups:            # how beats are grouped; each group starts with an accent")
             appendLine("#     \"7/8\": \"2+2+3\"")
@@ -226,12 +239,17 @@ class ConfigCommand : CliktCommand(name = "config") {
             appendLine("  otherVoicesDb: ${it.otherVoicesDb}   # the other voices")
             appendLine("  accompanimentDb: ${it.accompanimentDb} # piano, wood blocks, ...")
             appendLine("  pan: ${it.pan}               # 0..1: voice to the left, the others to the right")
-            appendLine("  clickDb: ${it.clickDb}          # the click track, if added")
+            appendLine("  beatDb: ${it.beatDb}          # the beat track, if added")
+            appendLine("  pianoDb: ${it.pianoDb}         # the play-along piano, if added")
         }
         appendLine()
-        appendLine("# Click track: wood blocks on every beat (high on 1, accents on the main beats), made from the")
+        appendLine("# Beat track: wood blocks on every beat (high on 1, accents on the main beats), made from the")
         appendLine("# time signatures of the score. Not added to a score that has its own wood blocks.")
-        appendLine("click:")
+        appendLine("# A piano that plays along with the voice each practice file is for (not in the file with all voices).")
+        appendLine("piano:")
+        appendLine("  enabled: false")
+        appendLine()
+        appendLine("beat:")
         appendLine("  enabled: false")
         appendLine("  groups:              # how beats are grouped; defaults: 4/4 = 2+2, 6/8 = 3+3, 5/8 = 3+2, 7/8 = 2+2+3")
         appendLine("    # \"7/8\": \"3+2+2\"")

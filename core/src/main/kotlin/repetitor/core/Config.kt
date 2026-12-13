@@ -20,33 +20,45 @@ data class MixConfig(
     val accompanimentDb: Double? = null,
     /** 0.0 = no panning; 1.0 = focus voice fully left, other voices fully right. */
     val pan: Double? = null,
-    /** Gain of the click track that repetitor adds (see [ClickConfig]). */
-    val clickDb: Double? = null,
+    /** Gain of the beat track that repetitor adds (see [BeatConfig]). */
+    val beatDb: Double? = null,
+    /** Gain of the piano that plays along with the practised voice (see [PianoConfig]). */
+    val pianoDb: Double? = null,
 ) {
     fun overriddenBy(other: MixConfig?): MixConfig = if (other == null) this else MixConfig(
         focusDb = other.focusDb ?: focusDb,
         otherVoicesDb = other.otherVoicesDb ?: otherVoicesDb,
         accompanimentDb = other.accompanimentDb ?: accompanimentDb,
         pan = other.pan ?: pan,
-        clickDb = other.clickDb ?: clickDb,
+        beatDb = other.beatDb ?: beatDb,
+        pianoDb = other.pianoDb ?: pianoDb,
     )
 }
 
-/** The click track that repetitor can add to a score; see [ClickTrack]. */
-data class ClickConfig(
-    /** Add a click track. It is not added when the score already has a wood block part that is not skipped. */
+/** A piano that plays along with the voice a practice file is for; see [PianoTrack]. */
+data class PianoConfig(
+    val enabled: Boolean? = null,
+) {
+    fun overriddenBy(other: PianoConfig?): PianoConfig = if (other == null) this else PianoConfig(
+        enabled = other.enabled ?: enabled,
+    )
+}
+
+/** The beat track that repetitor can add to a score; see [BeatTrack]. */
+data class BeatConfig(
+    /** Add a beat track. It is not added when the score already has a wood block part that is not skipped. */
     val enabled: Boolean? = null,
     /** Time signature -> grouping of the beats, e.g. "7/8": "3+2+2". */
     val groups: Map<String, String> = emptyMap(),
 ) {
-    fun overriddenBy(other: ClickConfig?): ClickConfig = if (other == null) this else ClickConfig(
+    fun overriddenBy(other: BeatConfig?): BeatConfig = if (other == null) this else BeatConfig(
         enabled = other.enabled ?: enabled,
         groups = groups + other.groups,
     )
 }
 
 /** Levels with every value filled in. */
-data class Levels(val focusDb: Double, val otherVoicesDb: Double, val accompanimentDb: Double, val pan: Double, val clickDb: Double)
+data class Levels(val focusDb: Double, val otherVoicesDb: Double, val accompanimentDb: Double, val pan: Double, val beatDb: Double, val pianoDb: Double)
 
 /**
  * Settings, read from three layers that override each other in this order:
@@ -66,7 +78,8 @@ data class Config(
     val voices: List<String>? = null,
     /** Names of the parts that are muted in every file. */
     val skip: List<String> = emptyList(),
-    val click: ClickConfig? = null,
+    val beat: BeatConfig? = null,
+    val piano: PianoConfig? = null,
 ) {
     fun overriddenBy(other: Config?): Config = if (other == null) this else Config(
         musescore = other.musescore ?: musescore,
@@ -76,15 +89,17 @@ data class Config(
         labels = labels + other.labels,
         voices = other.voices ?: voices,
         skip = (skip + other.skip).distinct(),
-        click = (click ?: ClickConfig()).overriddenBy(other.click),
+        beat = (beat ?: BeatConfig()).overriddenBy(other.beat),
+        piano = (piano ?: PianoConfig()).overriddenBy(other.piano),
     )
 
-    val clickEnabled: Boolean get() = click?.enabled ?: false
+    val beatEnabled: Boolean get() = beat?.enabled ?: false
+    val pianoEnabled: Boolean get() = piano?.enabled ?: false
 
     val levels: Levels
         get() {
             val m = DEFAULT_MIX.overriddenBy(mix)
-            return Levels(m.focusDb!!, m.otherVoicesDb!!, m.accompanimentDb!!, m.pan!!, m.clickDb!!)
+            return Levels(m.focusDb!!, m.otherVoicesDb!!, m.accompanimentDb!!, m.pan!!, m.beatDb!!, m.pianoDb!!)
         }
 
     companion object {
@@ -92,7 +107,7 @@ data class Config(
          * The old Python version used MIDI volumes 127 / 50 / 110 (out of 127) for part / other voices / piano.
          * As a MIDI volume of v sounds about 40*log10(v/127) dB, that is about 0 / -16 / -3 dB.
          */
-        val DEFAULT_MIX = MixConfig(focusDb = 0.0, otherVoicesDb = -16.0, accompanimentDb = -3.0, pan = 0.0, clickDb = -3.0)
+        val DEFAULT_MIX = MixConfig(focusDb = 0.0, otherVoicesDb = -16.0, accompanimentDb = -3.0, pan = 0.0, beatDb = -3.0, pianoDb = -6.0)
 
         val DEFAULT_LABELS = mapOf(
             "Soprano" to "S1",

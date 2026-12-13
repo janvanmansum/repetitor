@@ -21,8 +21,8 @@ data class Part(val id: String, val name: String, val instrumentId: String) {
     /** MuseScore gives every vocal instrument an id that starts with "voice." (voice.soprano, voice.alto, ...). */
     val isVoice: Boolean get() = instrumentId.startsWith("voice.")
 
-    /** The click track that repetitor adds; see [ClickTrack]. */
-    val isGeneratedClick: Boolean get() = name == ClickTrack.PART_NAME && instrumentId == ClickTrack.INSTRUMENT_ID
+    /** The beat track that repetitor adds; see [BeatTrack]. */
+    val isGeneratedBeat: Boolean get() = name == BeatTrack.PART_NAME && instrumentId == BeatTrack.INSTRUMENT_ID
 }
 
 /** A mixer channel, as stored in audiosettings.json. */
