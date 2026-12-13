@@ -1,13 +1,19 @@
 package repetitor.core
 
-/** One practice file to make: [label] ends up in the file name, e.g. "Stuk-S1.mp3". */
-data class Variant(val label: String, val description: String, val mix: Mix)
+/**
+ * One practice file to make: [label] ends up in the file name, e.g. "Stuk-S1.mp3".
+ *
+ * @param score the score to use for this file when it differs from the others (e.g. changed dynamics); null for the common one
+ * @param voice the voice the file is for; null for the file with all voices and the minus-one files
+ */
+data class Variant(val label: String, val description: String, val mix: Mix, val score: Score? = null, val voice: Part? = null)
 
 enum class Role { VOICE, ACCOMPANIMENT, BEAT, PIANO, SKIPPED }
 
 /** Decides which practice files to make for a score, and with which mix. */
 class PracticePlanner(private val config: Config) {
     private val levels = config.levels
+    val dynamics: DynamicsSettings = (config.dynamics ?: DynamicsConfig()).settings()
 
     fun role(part: Part): Role = when {
         part.name in config.skip -> Role.SKIPPED
@@ -49,6 +55,10 @@ class PracticePlanner(private val config: Config) {
         return if (setting.equals(Sound.SCORE, ignoreCase = true)) null else Sound.parse(setting)
     }
 
+    /** Where a voice may be drowned out by a louder voice in [score] (as given, so with the dynamics of one file). */
+    fun conflicts(score: Score, voice: Part): List<Conflict> =
+        Dynamics.conflicts(score, voice, voices(score).filter { it != voice })
+
     fun label(part: Part): String = config.labels[part.name] ?: abbreviate(part.name)
 
     /**
@@ -78,14 +88,16 @@ class PracticePlanner(private val config: Config) {
         val selected = if (only.isEmpty()) voices else voices.filter { v ->
             only.any { v.name.equals(it, true) || labels[v].equals(it, true) }
         }
+        val allVoicesScore by lazy { if (dynamics.changesOtherFiles) Dynamics.apply(score, dynamics, null, ::role) else null }
 
         return buildList {
             for (voice in selected) {
                 val label = labels.getValue(voice)
-                add(Variant(label, "${voice.name} prominent", focusMix(score, voice)))
-                if (minusOne) add(Variant("$label-minus", "without ${voice.name}", minusOneMix(score, voice)))
+                add(Variant(label, "${voice.name} prominent", focusMix(score, voice),
+                    if (dynamics.changesVoiceFiles) Dynamics.apply(score, dynamics, voice, ::role) else null, voice))
+                if (minusOne) add(Variant("$label-minus", "without ${voice.name}", minusOneMix(score, voice), allVoicesScore))
             }
-            if (tutti && voices.size > 1) add(Variant(tuttiLabel(labels.values), "all voices", tuttiMix(score)))
+            if (tutti && voices.size > 1) add(Variant(tuttiLabel(labels.values), "all voices", tuttiMix(score), allVoicesScore))
         }
     }
 

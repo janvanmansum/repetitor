@@ -143,7 +143,7 @@ class Renderer(private val museScore: MuseScore) {
         try {
             val jobs = variants.map { variant ->
                 val input = work.resolve("${score.baseName}-${variant.label}.mscz")
-                Files.write(input, score.withMix(variant.mix))
+                Files.write(input, (variant.score ?: score).withMix(variant.mix))
                 ExportJob(input, outputFile(score, variant, outputDir))
             }
             museScore.export(jobs, work, soundProfile, bitrate)

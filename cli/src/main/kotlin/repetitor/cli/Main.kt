@@ -4,6 +4,7 @@ import repetitor.core.RepetitorException
 import repetitor.core.BeatConfig
 import repetitor.core.BeatTrack
 import repetitor.core.Config
+import repetitor.core.DynamicsConfig
 import repetitor.core.MixConfig
 import repetitor.core.MuseScore
 import repetitor.core.PianoConfig
@@ -24,6 +25,7 @@ import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.split
 import com.github.ajalt.clikt.parameters.options.switch
+import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.double
 import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.path
@@ -83,6 +85,7 @@ class InfoCommand : CliktCommand(name = "info") {
         echo()
         val pianoSkipReason = planner.pianoSkipReason(score)
         echo("Piano:          ${if (pianoSkipReason == null) "added for ${planner.voices(score).joinToString { it.name }}" else "not added: $pianoSkipReason"}")
+        echo("Dynamics:       ${describeConflicts(planner, score, planner.voices(score)).ifEmpty { "no voice is 2 or more levels softer than another" }}")
         val skipReason = planner.beatSkipReason(score)
         echo("Beat track:     ${if (skipReason == null) "added (H = high, L = low, > = accent)" else "not added: $skipReason"}")
         if (skipReason == null) {
@@ -115,6 +118,14 @@ class RenderCommand : CliktCommand(name = "render") {
     private val beatDb by option("--beat-db", help = "Gain of the beat track in dB").double()
     private val piano by option(help = "Add a piano that plays along with the practised voice, or not").switch("--piano" to true, "--no-piano" to false)
     private val pianoDb by option("--piano-db", help = "Gain of the play-along piano in dB").double()
+    private val dynamicsRange by option("--dynamics-range", help = "Move softer and louder dynamics to these levels, e.g. p-f")
+    private val others by option("--others", help = "Dynamics of the other voices in the file of a voice: as written, " +
+        "following that voice, or capped at its level").choice("written", "follow", "cap")
+    private val capLevels by option("--cap-levels", help = "With --others cap: how many levels the others may be louder").int()
+    private val pianoDynamics by option(help = "Play-along piano always mf, or with the dynamics of the voice")
+        .switch("--piano-steady" to "steady", "--piano-written" to "written")
+    private val tuttiDynamics by option("--tutti-dynamics", help = "File with all voices: dynamics as written, " +
+        "or the same range as the other files").choice("written", "same")
     private val scoreSounds by option("--score-sounds", help = "Use the sounds chosen in the score; ignore 'sounds' in the settings").flag()
     private val soundProfile by option("--sound-profile", help = "\"MuseScore Basic\" or \"MuseSounds\"")
     private val bitrate by option("-b", "--bitrate", help = "MP3 bitrate in kbps").int()
@@ -131,6 +142,7 @@ class RenderCommand : CliktCommand(name = "render") {
             beat = BeatConfig(enabled = beat),
             piano = PianoConfig(enabled = piano),
             scoreSounds = scoreSounds.takeIf { it },
+            dynamics = DynamicsConfig(range = dynamicsRange, others = others, capLevels = capLevels, piano = pianoDynamics, tutti = tuttiDynamics),
         )
         val config = Config.forScore(scorePath).overriddenBy(fromCommandLine)
         val planner = PracticePlanner(config)
@@ -148,7 +160,11 @@ class RenderCommand : CliktCommand(name = "render") {
         val beatSkipReason = planner.beatSkipReason(original)
         echo(if (beatSkipReason == null) "Beat track: added, %+.1f dB".format(levels.beatDb) else "Beat track: not added ($beatSkipReason)")
 
-        for (v in variants) echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
+        echo("Dynamics: ${planner.dynamics.describe()}")
+        for (v in variants) {
+            echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
+            v.voice?.let { voice -> planner.conflicts(v.score ?: score, voice).forEach { echo("             may be drowned out in $it") } }
+        }
         if (dryRun) return
 
         val museScore = MuseScore.locate(config.musescore)
@@ -210,6 +226,14 @@ class InitCommand : CliktCommand(name = "init") {
             appendLine("# piano:")
             appendLine("#   enabled: true")
             appendLine()
+            appendLine("# Dynamics, so that the practised voice is not drowned out. Uncomment to change; see the README.")
+            appendLine("# dynamics:")
+            appendLine("#   range: p-f        # softer and louder markings become p and f")
+            appendLine("#   others: cap       # written | follow | cap: the other voices in the file of a voice")
+            appendLine("#   capLevels: 0      # with cap: how many levels the others may be louder")
+            appendLine("#   piano: steady     # written | steady: the play-along piano always mf")
+            appendLine("#   tutti: written    # written | same: the range also in the file with all voices")
+            appendLine()
             appendLine("# Beat track: wood blocks on every beat, made from the time signatures. Uncomment to change.")
             appendLine("# beat:")
             appendLine("#   enabled: true")
@@ -268,6 +292,15 @@ class ConfigCommand : CliktCommand(name = "config") {
         appendLine()
         appendLine("# Beat track: wood blocks on every beat (high on 1, accents on the main beats), made from the")
         appendLine("# time signatures of the score. Not added to a score that has its own wood blocks.")
+        appendLine("# Dynamics, so that the practised voice is not drowned out by louder voices. All off (\"written\") by")
+        appendLine("# default; 'repetitor info' shows where a voice may be drowned out.")
+        appendLine("dynamics:")
+        appendLine("  range: written       # or e.g. p-f: softer and louder markings become p and f")
+        appendLine("  others: written      # written | follow | cap: the other voices in the file of a voice")
+        appendLine("  capLevels: 0         # with cap: how many levels the others may be louder than the voice")
+        appendLine("  piano: written       # written | steady: the play-along piano always mf")
+        appendLine("  tutti: written       # written | same: the range also in the file with all voices")
+        appendLine()
         appendLine("# A piano that plays along with the voice each practice file is for (not in the file with all voices).")
         appendLine("piano:")
         appendLine("  enabled: false")
@@ -299,6 +332,10 @@ private fun CliktCommand.confirm(question: String): Boolean {
         }
     }
 }
+
+/** "Soprano: measures 3-5 (p against Bass f); Alto: ..." for the voices that may be drowned out. */
+private fun describeConflicts(planner: PracticePlanner, score: Score, voices: List<repetitor.core.Part>): String =
+    voices.flatMap { planner.conflicts(score, it) }.joinToString("\n                ")
 
 private fun quote(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 

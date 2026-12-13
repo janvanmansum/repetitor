@@ -35,6 +35,7 @@ repetitor render -n Stuk.mscz uit/    # alleen tonen wat er gemaakt zou worden
 repetitor render --beat Stuk.mscz uit/  # met een beatspoor (zie hieronder)
 repetitor render --piano Stuk.mscz uit/ # met een piano die de eigen stem meespeelt
 repetitor render --score-sounds Stuk.mscz uit/  # klanken uit de partituur, niet uit de instellingen
+repetitor render --others cap Stuk.mscz uit/    # andere stemmen nooit harder dan de eigen stem
 ```
 
 Instellingen worden gelaagd: ingebouwde standaardwaarden < globale config (`~/.config/repetitor/config.yml`) <
@@ -55,6 +56,30 @@ sounds:
 Met `repetitor render --score-sounds` gebruik je voor één run alle klanken uit de partituur. `repetitor info` laat per
 partij zien welke klank wordt gebruikt en wat er in de partituur staat. Dit werkt alleen met het klankprofiel
 "MuseScore Basic"; sporen die Muse Sounds gebruiken blijven zoals ze zijn.
+
+## Dynamiek
+
+MuseScore speelt de dynamiek van de partituur (pp ... ff) gewoon mee, ook in de oefenbestanden. Gemeten met
+MuseScore Basic scheelt pp tegen ff ongeveer 25 dB: pp −18, p −10, mp −5, f +4, ff +7 dB ten opzichte van mf.
+Zonder dynamiekteken klinkt een stem als mp. De andere stemmen staan standaard 16 dB zachter, dus zingt de eigen stem
+p terwijl een andere f zingt, dan springt hij er nauwelijks meer uit. `repetitor info` en `repetitor render -n`
+laten zien waar dat gebeurt (twee niveaus of meer verschil).
+
+MuseScore 4 gebruikt alleen het teken zelf; de velocity die in een dynamiekteken staat, negeert het. repetitor werkt
+daarom met de tekens, in de tijdelijke kopie. Alles staat standaard uit; per stuk of per run aan te zetten:
+
+| Instelling (`dynamics:`) | Optie bij `render` | Wat het doet |
+|---|---|---|
+| `range: p-f` | `--dynamics-range p-f` | zachtere tekens worden p, hardere f (alle partijen) |
+| `others: follow` | `--others follow` | de andere stemmen krijgen de dynamiek van de eigen stem |
+| `others: cap` | `--others cap` | de andere stemmen houden hun eigen dynamiek, maar nooit harder dan de eigen stem |
+| `capLevels: 1` | `--cap-levels 1` | bij `cap`: zoveel niveaus harder mag wel |
+| `piano: steady` | `--piano-steady` | de meespelende piano speelt altijd mf |
+| `tutti: same` | `--tutti-dynamics same` | `range` ook in het bestand met alle stemmen en de minus-one-bestanden |
+
+`follow` en `cap` gelden alleen in de bestanden per stem; het bestand met alle stemmen klinkt zoals geschreven.
+Bij `cap` vervalt een crescendo van een andere stem dat boven de grens zou uitkomen. De waarschuwingen kijken naar de
+tekens in volgorde van de partituur, zonder rusten en herhalingen mee te tellen.
 
 ## Meespelende piano
 
@@ -92,5 +117,5 @@ hij in het programma MuseScore aan staat.
 ## Structuur
 
 - `core`: partituur lezen (`Score`), bepalen welke bestanden met welke mix (`PracticePlanner`), instellingen
-  (`Config`), beatspoor en meespelende piano maken (`BeatTrack`, `PianoTrack`, met `ScoreEdit`), MuseScore zoeken en aanroepen (`MuseScore`, `Renderer`). Hierop kan later een GUI worden gebouwd.
+  (`Config`), beatspoor en meespelende piano maken (`BeatTrack`, `PianoTrack`, met `ScoreEdit`), dynamiek (`Dynamics`), MuseScore zoeken en aanroepen (`MuseScore`, `Renderer`). Hierop kan later een GUI worden gebouwd.
 - `cli`: de commando's (Clikt).

@@ -104,7 +104,7 @@ object BeatTrack {
     internal data class MeasureInfo(val meter: Meter, val len: String?)
 
     /** The measures of the first staff, with the time signature in force and the actual length if it is irregular. */
-    private fun measures(scoreElement: Element): List<MeasureInfo> {
+    internal fun measures(scoreElement: Element): List<MeasureInfo> {
         val first = scoreElement.children("Staff").firstOrNull() ?: return emptyList()
         var meter = Meter(4, 4)
         return first.children("Measure").map { measure ->

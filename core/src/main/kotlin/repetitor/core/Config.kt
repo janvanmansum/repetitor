@@ -35,6 +35,39 @@ data class MixConfig(
     )
 }
 
+/**
+ * How repetitor changes the dynamics, so that the practised voice is not drowned out. Null means "not set here";
+ * every setting is off when not set anywhere. See [DynamicsSettings].
+ */
+data class DynamicsConfig(
+    /** "p-f": softer and louder markings are moved to these levels. */
+    val range: String? = null,
+    /** In the file of a voice: "written", "follow" (the other voices get its dynamics) or "cap" (never louder than it). */
+    val others: String? = null,
+    /** With others: cap, how many levels the other voices may be louder than the practised voice. */
+    val capLevels: Int? = null,
+    /** "written" or "steady" (the play-along piano always mf). */
+    val piano: String? = null,
+    /** The file with all voices (and the minus-one files): "written", or "same" to apply the range there too. */
+    val tutti: String? = null,
+) {
+    fun overriddenBy(other: DynamicsConfig?): DynamicsConfig = if (other == null) this else DynamicsConfig(
+        range = other.range ?: range,
+        others = other.others ?: others,
+        capLevels = other.capLevels ?: capLevels,
+        piano = other.piano ?: piano,
+        tutti = other.tutti ?: tutti,
+    )
+
+    fun settings(): DynamicsSettings = DynamicsSettings(
+        range = DynamicsSettings.parseRange(range),
+        others = DynamicsSettings.parseEnum("dynamics others", others, OthersDynamics.WRITTEN),
+        capLevels = (capLevels ?: 0).also { if (it < 0) throw RepetitorException("dynamics capLevels must be 0 or more") },
+        piano = DynamicsSettings.parseEnum("dynamics piano", piano, PianoDynamics.WRITTEN),
+        tutti = DynamicsSettings.parseEnum("dynamics tutti", tutti, TuttiDynamics.WRITTEN),
+    )
+}
+
 /** A piano that plays along with the voice a practice file is for; see [PianoTrack]. */
 data class PianoConfig(
     val enabled: Boolean? = null,
@@ -84,6 +117,7 @@ data class Config(
     val sounds: Map<String, String> = emptyMap(),
     /** Use the sounds chosen in the score and ignore [sounds]. */
     val scoreSounds: Boolean? = null,
+    val dynamics: DynamicsConfig? = null,
 ) {
     fun overriddenBy(other: Config?): Config = if (other == null) this else Config(
         musescore = other.musescore ?: musescore,
@@ -97,6 +131,7 @@ data class Config(
         piano = (piano ?: PianoConfig()).overriddenBy(other.piano),
         sounds = sounds + other.sounds,
         scoreSounds = other.scoreSounds ?: scoreSounds,
+        dynamics = (dynamics ?: DynamicsConfig()).overriddenBy(other.dynamics),
     )
 
     val beatEnabled: Boolean get() = beat?.enabled ?: false
