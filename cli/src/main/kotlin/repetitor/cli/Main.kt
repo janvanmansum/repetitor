@@ -1,6 +1,8 @@
 package repetitor.cli
 
 import repetitor.core.RepetitorException
+import repetitor.core.ClickConfig
+import repetitor.core.ClickTrack
 import repetitor.core.Config
 import repetitor.core.MixConfig
 import repetitor.core.MuseScore
@@ -19,6 +21,7 @@ import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.split
+import com.github.ajalt.clikt.parameters.options.switch
 import com.github.ajalt.clikt.parameters.types.double
 import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.path
@@ -41,7 +44,8 @@ class InfoCommand : CliktCommand(name = "info") {
     override fun run() {
         val score = Score.open(scorePath)
         val configFile = Config.scoreConfigPath(scorePath)
-        val planner = PracticePlanner(Config.forScore(scorePath))
+        val config = Config.forScore(scorePath)
+        val planner = PracticePlanner(config)
         val tracks = score.mixerTracks.groupBy { it.partId }
 
         echo("Score:          ${scorePath.name}")
@@ -65,6 +69,15 @@ class InfoCommand : CliktCommand(name = "info") {
                 )
             )
         }
+        echo()
+        val skipReason = planner.clickSkipReason(score)
+        echo("Click track:    ${if (skipReason == null) "added (H = high, L = low, > = accent)" else "not added: $skipReason"}")
+        if (skipReason == null) {
+            val groups = config.click?.groups.orEmpty()
+            for (meter in ClickTrack.meters(score)) {
+                echo("  %-6s %s".format(meter, ClickTrack.describe(ClickTrack.pattern(meter, groups))))
+            }
+        }
     }
 }
 
@@ -85,6 +98,8 @@ class RenderCommand : CliktCommand(name = "render") {
     private val focusDb by option("--focus-db", help = "Gain of the practised voice in dB").double()
     private val othersDb by option("--others-db", help = "Gain of the other voices in dB").double()
     private val accompanimentDb by option("--accompaniment-db", help = "Gain of piano, wood blocks etc. in dB").double()
+    private val click by option(help = "Add a click track (wood blocks on every beat), or not").switch("--click" to true, "--no-click" to false)
+    private val clickDb by option("--click-db", help = "Gain of the click track in dB").double()
     private val soundProfile by option("--sound-profile", help = "\"MuseScore Basic\" or \"MuseSounds\"")
     private val bitrate by option("-b", "--bitrate", help = "MP3 bitrate in kbps").int()
     private val museScorePath by option("--musescore", help = "MuseScore executable")
@@ -96,17 +111,22 @@ class RenderCommand : CliktCommand(name = "render") {
             musescore = museScorePath,
             soundProfile = soundProfile,
             bitrate = bitrate,
-            mix = MixConfig(focusDb = focusDb, otherVoicesDb = othersDb, accompanimentDb = accompanimentDb, pan = pan),
+            mix = MixConfig(focusDb = focusDb, otherVoicesDb = othersDb, accompanimentDb = accompanimentDb, pan = pan, clickDb = clickDb),
+            click = ClickConfig(enabled = click),
         )
         val config = Config.forScore(scorePath).overriddenBy(fromCommandLine)
-        val score = Score.open(scorePath)
-        val variants = PracticePlanner(config).plan(
+        val planner = PracticePlanner(config)
+        val original = Score.open(scorePath)
+        val score = planner.prepare(original)
+        val variants = planner.plan(
             score, only = parts, tutti = !noTutti && (parts.isEmpty() || tutti), minusOne = minusOne,
         )
         val out = outputDir ?: Path("")
         val levels = config.levels
         echo("Levels: voice %+.1f dB, other voices %+.1f dB, accompaniment %+.1f dB, pan %.2f".format(
             levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan))
+        val clickSkipReason = planner.clickSkipReason(original)
+        echo(if (clickSkipReason == null) "Click track: added, %+.1f dB".format(levels.clickDb) else "Click track: not added ($clickSkipReason)")
 
         for (v in variants) echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
         if (dryRun) return
@@ -154,7 +174,14 @@ class InitCommand : CliktCommand(name = "init") {
                 appendLine("#   otherVoicesDb: ${it.otherVoicesDb}")
                 appendLine("#   accompanimentDb: ${it.accompanimentDb}")
                 appendLine("#   pan: ${it.pan}")
+                appendLine("#   clickDb: ${it.clickDb}")
             }
+            appendLine()
+            appendLine("# Click track: wood blocks on every beat, made from the time signatures. Uncomment to change.")
+            appendLine("# click:")
+            appendLine("#   enabled: true")
+            appendLine("#   groups:            # how beats are grouped; each group starts with an accent")
+            appendLine("#     \"7/8\": \"2+2+3\"")
         }
         Files.writeString(target, text)
         echo("Wrote $target")
@@ -199,7 +226,15 @@ class ConfigCommand : CliktCommand(name = "config") {
             appendLine("  otherVoicesDb: ${it.otherVoicesDb}   # the other voices")
             appendLine("  accompanimentDb: ${it.accompanimentDb} # piano, wood blocks, ...")
             appendLine("  pan: ${it.pan}               # 0..1: voice to the left, the others to the right")
+            appendLine("  clickDb: ${it.clickDb}          # the click track, if added")
         }
+        appendLine()
+        appendLine("# Click track: wood blocks on every beat (high on 1, accents on the main beats), made from the")
+        appendLine("# time signatures of the score. Not added to a score that has its own wood blocks.")
+        appendLine("click:")
+        appendLine("  enabled: false")
+        appendLine("  groups:              # how beats are grouped; defaults: 4/4 = 2+2, 6/8 = 3+3, 5/8 = 3+2, 7/8 = 2+2+3")
+        appendLine("    # \"7/8\": \"3+2+2\"")
         appendLine()
         appendLine("# Labels used in file names; parts not listed are abbreviated (\"Soprano 2\" -> \"S2\").")
         appendLine("labels:")

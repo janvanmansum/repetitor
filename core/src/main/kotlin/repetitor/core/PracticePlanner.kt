@@ -3,7 +3,7 @@ package repetitor.core
 /** One practice file to make: [label] ends up in the file name, e.g. "Stuk-S1.mp3". */
 data class Variant(val label: String, val description: String, val mix: Mix)
 
-enum class Role { VOICE, ACCOMPANIMENT, SKIPPED }
+enum class Role { VOICE, ACCOMPANIMENT, CLICK, SKIPPED }
 
 /** Decides which practice files to make for a score, and with which mix. */
 class PracticePlanner(private val config: Config) {
@@ -11,11 +11,24 @@ class PracticePlanner(private val config: Config) {
 
     fun role(part: Part): Role = when {
         part.name in config.skip -> Role.SKIPPED
+        part.isGeneratedClick -> Role.CLICK
         config.voices?.contains(part.name) ?: part.isVoice -> Role.VOICE
         else -> Role.ACCOMPANIMENT
     }
 
     fun voices(score: Score): List<Part> = score.parts.filter { role(it) == Role.VOICE }
+
+    /** Why no click track is added, or null if it is. */
+    fun clickSkipReason(score: Score): String? = when {
+        !config.clickEnabled -> "off"
+        score.parts.any { it.isGeneratedClick } -> "already added"
+        else -> score.parts.firstOrNull { it.instrumentId == ClickTrack.INSTRUMENT_ID && role(it) != Role.SKIPPED }
+            ?.let { "the score has its own wood blocks (${it.name}); add \"${it.name}\" to 'skip' to use the click track instead" }
+    }
+
+    /** The score with a click track added, if the settings ask for one; see [clickSkipReason]. */
+    fun prepare(score: Score): Score =
+        if (clickSkipReason(score) == null) ClickTrack.addTo(score, config.click?.groups.orEmpty()) else score
 
     fun label(part: Part): String = config.labels[part.name] ?: abbreviate(part.name)
 
@@ -62,6 +75,7 @@ class PracticePlanner(private val config: Config) {
                 Role.SKIPPED -> TrackSetting(mute = true)
                 Role.VOICE -> voiceSetting(part)
                 Role.ACCOMPANIMENT -> accompaniment
+                Role.CLICK -> TrackSetting(levels.clickDb)
             }
         }
 

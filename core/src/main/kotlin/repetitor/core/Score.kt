@@ -3,6 +3,7 @@ package repetitor.core
 import com.fasterxml.jackson.databind.node.ArrayNode
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import org.w3c.dom.Document
 import org.w3c.dom.Element
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -19,6 +20,9 @@ class RepetitorException(message: String, cause: Throwable? = null) : RuntimeExc
 data class Part(val id: String, val name: String, val instrumentId: String) {
     /** MuseScore gives every vocal instrument an id that starts with "voice." (voice.soprano, voice.alto, ...). */
     val isVoice: Boolean get() = instrumentId.startsWith("voice.")
+
+    /** The click track that repetitor adds; see [ClickTrack]. */
+    val isGeneratedClick: Boolean get() = name == ClickTrack.PART_NAME && instrumentId == ClickTrack.INSTRUMENT_ID
 }
 
 /** A mixer channel, as stored in audiosettings.json. */
@@ -49,6 +53,7 @@ typealias Mix = Map<String, TrackSetting>
 class Score private constructor(
     val path: Path,
     private val entries: Map<String, ByteArray>,
+    private val rootFile: String,
     val parts: List<Part>,
     private val audioSettings: ObjectNode?,
 ) {
@@ -66,6 +71,19 @@ class Score private constructor(
                 solo = t.path("soloMuteState").path("solo").asBoolean(false),
             )
         } ?: emptyList()
+
+    /** The score itself (.mscx, XML). */
+    val scoreXml: ByteArray get() = entries.getValue(rootFile)
+
+    /** The mixer settings (audiosettings.json), or null when the file has none. */
+    val audioSettingsCopy: ObjectNode? get() = audioSettings?.deepCopy()
+
+    /** A copy of this score (same path) with a new .mscx and, if given, new mixer settings. Nothing is written to disk. */
+    fun with(scoreXml: ByteArray, audioSettings: ObjectNode? = this.audioSettings): Score {
+        val changed = entries + (rootFile to scoreXml) +
+            (audioSettings?.let { mapOf(AUDIO_SETTINGS to mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(it)) } ?: emptyMap())
+        return fromEntries(path, changed)
+    }
 
     /** Returns the bytes of a new .mscz that is this score with [mix] applied. Solo is switched off on every channel. */
     fun withMix(mix: Mix): ByteArray {
@@ -104,10 +122,14 @@ class Score private constructor(
             } catch (e: Exception) {
                 throw RepetitorException("Cannot read $path as a MuseScore file: ${e.message}", e)
             }
+            return fromEntries(path, entries)
+        }
+
+        private fun fromEntries(path: Path, entries: Map<String, ByteArray>): Score {
             val mscx = findRootFile(entries) ?: throw RepetitorException("$path contains no .mscx score")
             val parts = parseParts(entries.getValue(mscx))
             val audio = entries[AUDIO_SETTINGS]?.let { mapper.readTree(it) as? ObjectNode }
-            return Score(path, entries, parts, audio)
+            return Score(path, entries, mscx, parts, audio)
         }
 
         private fun readZip(path: Path): Map<String, ByteArray> =
@@ -138,12 +160,7 @@ class Score private constructor(
         }
 
         private fun parseParts(xml: ByteArray): List<Part> {
-            val factory = DocumentBuilderFactory.newInstance().apply {
-                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            }
-            val root = factory.newDocumentBuilder().parse(xml.inputStream()).documentElement
-            val score = root.children("Score").firstOrNull()
-                ?: throw RepetitorException("No <Score> element in the .mscx file")
+            val score = parseXml(xml).scoreElement()
             return score.children("Part").map { part ->
                 val id = part.getAttribute("id")
                 val instrument = part.children("Instrument").firstOrNull()
@@ -157,12 +174,23 @@ class Score private constructor(
     }
 }
 
+internal fun parseXml(xml: ByteArray): Document {
+    val factory = DocumentBuilderFactory.newInstance().apply {
+        setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+    }
+    return factory.newDocumentBuilder().parse(xml.inputStream())
+}
+
+/** The top-level <Score> element of an .mscx document. */
+internal fun Document.scoreElement(): Element =
+    documentElement.children("Score").firstOrNull() ?: throw RepetitorException("No <Score> element in the .mscx file")
+
 private fun ObjectNode.objectProperty(name: String): ObjectNode = get(name) as? ObjectNode ?: putObject(name)
 
-private fun Element.children(name: String): List<Element> {
+internal fun Element.children(name: String): List<Element> {
     val nodes = childNodes
     return (0 until nodes.length).map { nodes.item(it) }.filterIsInstance<Element>().filter { it.tagName == name }
 }
 
-private fun Element.childText(name: String): String? =
+internal fun Element.childText(name: String): String? =
     children(name).firstOrNull()?.textContent?.trim()?.takeIf { it.isNotEmpty() }
