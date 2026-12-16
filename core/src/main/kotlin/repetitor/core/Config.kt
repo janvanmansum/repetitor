@@ -2,17 +2,17 @@ package repetitor.core
 
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonPropertyOrder
+import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
 import com.fasterxml.jackson.module.kotlin.KotlinFeature
 import com.fasterxml.jackson.module.kotlin.KotlinModule
-import com.fasterxml.jackson.module.kotlin.readValue
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.Path
 import kotlin.io.path.name
 
-/** Levels in dB, relative to the mix saved in the score. Null means "not set here". */
+/** Levels in dB of the part files (one per voice), relative to the mix saved in the score. Null means "not set here". */
 data class MixConfig(
     /** Gain of the voice the practice file is for. */
     val focusDb: Double? = null,
@@ -22,9 +22,9 @@ data class MixConfig(
     val accompanimentDb: Double? = null,
     /** 0.0 = no panning; 1.0 = focus voice fully left, other voices fully right. */
     val pan: Double? = null,
-    /** Gain of the beat track that repetitor adds (see [BeatConfig]). */
+    /** Gain of the beat track that repetitor adds (see [BeatTrack]). */
     val beatDb: Double? = null,
-    /** Gain of the piano that plays along with the practised voice (see [PianoConfig]). */
+    /** Gain of the piano that plays along with the practised voice (see [PianoTrack]). */
     val pianoDb: Double? = null,
 ) {
     fun overriddenBy(other: MixConfig?): MixConfig = if (other == null) this else MixConfig(
@@ -38,56 +38,98 @@ data class MixConfig(
 }
 
 /**
- * How repetitor changes the dynamics, so that the practised voice is not drowned out. Null means "not set here";
- * every setting is off when not set anywhere. See [DynamicsSettings].
+ * How repetitor changes the dynamics in the part files, so that the practised voice is not drowned out. Null means
+ * "not set here"; every setting is off when not set anywhere. See [DynamicsSettings].
  */
 data class DynamicsConfig(
     /** "p-f": softer and louder markings are moved to these levels. */
     val range: String? = null,
-    /** In the file of a voice: "written", "follow" (the other voices get its dynamics) or "cap" (never louder than it). */
+    /** "written", "follow" (the other voices get the dynamics of the voice) or "cap" (never louder than it). */
     val others: String? = null,
     /** With others: cap, how many levels the other voices may be louder than the practised voice. */
     val capLevels: Int? = null,
     /** "written" or "steady" (the play-along piano always mf). */
     val piano: String? = null,
-    /** The file with all voices (and the minus-one files): "written", or "same" to apply the range there too. */
-    val tutti: String? = null,
 ) {
     fun overriddenBy(other: DynamicsConfig?): DynamicsConfig = if (other == null) this else DynamicsConfig(
         range = other.range ?: range,
         others = other.others ?: others,
         capLevels = other.capLevels ?: capLevels,
         piano = other.piano ?: piano,
-        tutti = other.tutti ?: tutti,
     )
 
     fun settings(): DynamicsSettings = DynamicsSettings(
         range = DynamicsSettings.parseRange(range),
-        others = DynamicsSettings.parseEnum("dynamics others", others, OthersDynamics.WRITTEN),
-        capLevels = (capLevels ?: 0).also { if (it < 0) throw RepetitorException("dynamics capLevels must be 0 or more") },
-        piano = DynamicsSettings.parseEnum("dynamics piano", piano, PianoDynamics.WRITTEN),
-        tutti = DynamicsSettings.parseEnum("dynamics tutti", tutti, TuttiDynamics.WRITTEN),
+        others = DynamicsSettings.parseEnum("part dynamics others", others, OthersDynamics.WRITTEN),
+        capLevels = (capLevels ?: 0).also { if (it < 0) throw RepetitorException("part dynamics capLevels must be 0 or more") },
+        piano = DynamicsSettings.parseEnum("part dynamics piano", piano, PianoDynamics.WRITTEN),
     )
 }
 
-/** A piano that plays along with the voice a practice file is for; see [PianoTrack]. */
-data class PianoConfig(
-    val enabled: Boolean? = null,
+/** The part files: one for each voice, with that voice louder than the others. */
+@JsonPropertyOrder("mix", "dynamics", "piano", "beat")
+data class PartFileConfig(
+    val mix: MixConfig? = null,
+    val dynamics: DynamicsConfig? = null,
+    /** Add a piano that plays along with the voice of each file (see [PianoTrack]). */
+    val piano: Boolean? = null,
+    /** Add a beat track (see [BeatTrack]). */
+    val beat: Boolean? = null,
 ) {
-    fun overriddenBy(other: PianoConfig?): PianoConfig = if (other == null) this else PianoConfig(
-        enabled = other.enabled ?: enabled,
+    fun overriddenBy(other: PartFileConfig?): PartFileConfig = if (other == null) this else PartFileConfig(
+        mix = (mix ?: MixConfig()).overriddenBy(other.mix),
+        dynamics = (dynamics ?: DynamicsConfig()).overriddenBy(other.dynamics),
+        piano = other.piano ?: piano,
+        beat = other.beat ?: beat,
     )
 }
 
-/** The beat track that repetitor can add to a score; see [BeatTrack]. */
+/** Levels in dB of the tutti file, relative to the mix saved in the score. The voices are as in the score. */
+data class TuttiMixConfig(
+    /** Gain of the parts that are not voices (piano, wood blocks, ...). */
+    val accompanimentDb: Double? = null,
+    /** Gain of the beat track that repetitor adds. */
+    val beatDb: Double? = null,
+) {
+    fun overriddenBy(other: TuttiMixConfig?): TuttiMixConfig = if (other == null) this else TuttiMixConfig(
+        accompanimentDb = other.accompanimentDb ?: accompanimentDb,
+        beatDb = other.beatDb ?: beatDb,
+    )
+}
+
+/** The dynamics of the tutti file. */
+data class TuttiDynamicsConfig(
+    /** "p-f": softer and louder markings are moved to these levels. */
+    val range: String? = null,
+) {
+    fun overriddenBy(other: TuttiDynamicsConfig?): TuttiDynamicsConfig = if (other == null) this else TuttiDynamicsConfig(
+        range = other.range ?: range,
+    )
+
+    fun settings(): DynamicsSettings = DynamicsSettings(range = DynamicsSettings.parseRange(range))
+}
+
+/** The tutti file: all voices, as balanced in the score (and by the sections). */
+@JsonPropertyOrder("mix", "dynamics", "beat")
+data class TuttiFileConfig(
+    val mix: TuttiMixConfig? = null,
+    val dynamics: TuttiDynamicsConfig? = null,
+    /** Add a beat track (see [BeatTrack]). */
+    val beat: Boolean? = null,
+) {
+    fun overriddenBy(other: TuttiFileConfig?): TuttiFileConfig = if (other == null) this else TuttiFileConfig(
+        mix = (mix ?: TuttiMixConfig()).overriddenBy(other.mix),
+        dynamics = (dynamics ?: TuttiDynamicsConfig()).overriddenBy(other.dynamics),
+        beat = other.beat ?: beat,
+    )
+}
+
+/** The beat track that repetitor can add to a score (see [BeatTrack]); whether it is added is in [PartFileConfig] and [TuttiFileConfig]. */
 data class BeatConfig(
-    /** Add a beat track. It is not added when the score already has a wood block part that is not skipped. */
-    val enabled: Boolean? = null,
     /** Time signature -> grouping of the beats, e.g. "7/8": "3+2+2". */
     val groups: Map<String, String> = emptyMap(),
 ) {
     fun overriddenBy(other: BeatConfig?): BeatConfig = if (other == null) this else BeatConfig(
-        enabled = other.enabled ?: enabled,
         groups = groups + other.groups,
     )
 }
@@ -102,62 +144,78 @@ data class SectionConfig(
     val voices: List<String> = emptyList(),
 )
 
-/** Levels with every value filled in. */
+/** Levels of the part files with every value filled in. */
 data class Levels(val focusDb: Double, val otherVoicesDb: Double, val accompanimentDb: Double, val pan: Double, val beatDb: Double, val pianoDb: Double)
+
+/** Levels of the tutti file with every value filled in. */
+data class TuttiLevels(val accompanimentDb: Double, val beatDb: Double)
 
 /**
  * Settings for a score, read from layers that override each other in this order: built-in defaults, the defaults
  * for every score ([defaultsPath]), the file next to the score (Name.repetitor.yml), and command-line options.
+ * What only applies to the part files is in [part], what only applies to the tutti file in [tutti].
  * Settings of repetitor itself (MuseScore, directories) are in [Settings].
  */
-@JsonPropertyOrder("voices", "labels", "sections", "sounds", "scoreSounds", "skip", "mix", "dynamics", "piano", "beat", "soundProfile", "bitrate")
+@JsonPropertyOrder("voices", "labels", "sections", "sounds", "scoreSounds", "skip", "part", "tutti", "beat", "soundProfile", "bitrate")
 data class Config(
     /** "MuseScore Basic" or "Muse Sounds"; the score's own profile when not set. */
     val soundProfile: String? = null,
     /** MP3 bitrate in kbps; MuseScore's default (128) when not set. */
     val bitrate: Int? = null,
-    val mix: MixConfig? = null,
     /** Part name -> label used in the file name, e.g. "Soprano" -> "S1". */
     val labels: Map<String, String> = emptyMap(),
     /** Names of the parts that get a practice file; when not set, every part with a voice instrument. */
     val voices: List<String>? = null,
     /** Names of the parts that are muted in every file. */
     val skip: List<String> = emptyList(),
-    val beat: BeatConfig? = null,
-    val piano: PianoConfig? = null,
     /** Part name -> sound ("Voice Oohs", a number 0-127, or "score" for the sound chosen in the score). */
     val sounds: Map<String, String> = emptyMap(),
     /** Use the sounds chosen in the score and ignore [sounds]. */
     val scoreSounds: Boolean? = null,
-    val dynamics: DynamicsConfig? = null,
     /** Section name -> section. Every voice must be in exactly one section. Replaced as a whole by a later layer. */
     val sections: Map<String, SectionConfig>? = null,
+    val part: PartFileConfig? = null,
+    val tutti: TuttiFileConfig? = null,
+    val beat: BeatConfig? = null,
 ) {
     fun overriddenBy(other: Config?): Config = if (other == null) this else Config(
         soundProfile = other.soundProfile ?: soundProfile,
         bitrate = other.bitrate ?: bitrate,
-        mix = (mix ?: MixConfig()).overriddenBy(other.mix),
         labels = labels + other.labels,
         voices = other.voices ?: voices,
         skip = (skip + other.skip).distinct(),
-        beat = (beat ?: BeatConfig()).overriddenBy(other.beat),
-        piano = (piano ?: PianoConfig()).overriddenBy(other.piano),
         sounds = sounds + other.sounds,
         scoreSounds = other.scoreSounds ?: scoreSounds,
-        dynamics = (dynamics ?: DynamicsConfig()).overriddenBy(other.dynamics),
         sections = other.sections ?: sections,
+        part = (part ?: PartFileConfig()).overriddenBy(other.part),
+        tutti = (tutti ?: TuttiFileConfig()).overriddenBy(other.tutti),
+        beat = (beat ?: BeatConfig()).overriddenBy(other.beat),
     )
 
     @get:JsonIgnore
-    val beatEnabled: Boolean get() = beat?.enabled ?: false
+    val pianoEnabled: Boolean get() = part?.piano ?: false
     @get:JsonIgnore
-    val pianoEnabled: Boolean get() = piano?.enabled ?: false
+    val beatInParts: Boolean get() = part?.beat ?: false
+    @get:JsonIgnore
+    val beatInTutti: Boolean get() = tutti?.beat ?: false
+    /** A beat track is added to the score: it is in the part files, the tutti file, or both. */
+    @get:JsonIgnore
+    val beatEnabled: Boolean get() = beatInParts || beatInTutti
+    @get:JsonIgnore
+    val beatGroups: Map<String, String> get() = beat?.groups.orEmpty()
 
     @get:JsonIgnore
     val levels: Levels
         get() {
-            val m = DEFAULT_MIX.overriddenBy(mix)
+            val m = DEFAULT_MIX.overriddenBy(part?.mix)
             return Levels(m.focusDb!!, m.otherVoicesDb!!, m.accompanimentDb!!, m.pan!!, m.beatDb!!, m.pianoDb!!)
+        }
+
+    @get:JsonIgnore
+    val tuttiLevels: TuttiLevels
+        get() {
+            val m = DEFAULT_TUTTI_MIX.overriddenBy(tutti?.mix)
+            return TuttiLevels(m.accompanimentDb!!, m.beatDb!!)
         }
 
     companion object {
@@ -166,6 +224,9 @@ data class Config(
          * As a MIDI volume of v sounds about 40*log10(v/127) dB, that is about 0 / -16 / -3 dB.
          */
         val DEFAULT_MIX = MixConfig(focusDb = 0.0, otherVoicesDb = -16.0, accompanimentDb = -3.0, pan = 0.0, beatDb = -3.0, pianoDb = -6.0)
+
+        /** The tutti file: the accompaniment as in the score. */
+        val DEFAULT_TUTTI_MIX = TuttiMixConfig(accompanimentDb = 0.0, beatDb = -3.0)
 
         val DEFAULT_LABELS = mapOf(
             "Soprano" to "S1",
@@ -202,18 +263,34 @@ data class Config(
             "basses" to SectionConfig(1.0, listOf("Baritone", "Bass", "Bass 1", "Bass 2")),
         )
 
-        val DEFAULTS = Config(mix = DEFAULT_MIX, labels = DEFAULT_LABELS, sounds = DEFAULT_SOUNDS, sections = DEFAULT_SECTIONS)
+        val DEFAULTS = Config(part = PartFileConfig(mix = DEFAULT_MIX), tutti = TuttiFileConfig(mix = DEFAULT_TUTTI_MIX), labels = DEFAULT_LABELS, sounds = DEFAULT_SOUNDS, sections = DEFAULT_SECTIONS)
 
         private val yaml = ObjectMapper(YAMLFactory())
             .registerModule(KotlinModule.Builder().enable(KotlinFeature.NullIsSameAsDefault).build())
 
         fun load(path: Path): Config? {
             if (!Files.isRegularFile(path)) return null
-            return try {
-                yaml.readValue<Config>(path.toFile()) // an empty file reads as null
+            val tree = try {
+                yaml.readTree(path.toFile())
             } catch (e: Exception) {
                 throw RepetitorException("Error in $path: ${e.message?.lineSequence()?.first()}", e)
             }
+            if (tree == null || tree.isMissingNode || tree.isNull) return null // an empty file
+            oldFormat(tree)?.let { throw RepetitorException("Error in $path: $it. See \"Instellingen\" in the README.") }
+            return try {
+                yaml.treeToValue(tree, Config::class.java)
+            } catch (e: Exception) {
+                throw RepetitorException("Error in $path: ${e.message?.lineSequence()?.first()}", e)
+            }
+        }
+
+        /** What in [tree] is in the format from before the part: and tutti: sections, or null. */
+        private fun oldFormat(tree: JsonNode): String? {
+            val moved = listOf("mix", "dynamics", "piano").filter { tree.has(it) }
+            if (moved.isNotEmpty()) return "${moved.joinToString()} now go${if (moved.size == 1) "es" else ""} under 'part:' (and 'tutti:')"
+            val beat = tree.get("beat")
+            if (beat != null && beat.has("enabled")) return "'beat: enabled:' is now 'part: beat: yes' and 'tutti: beat: yes'; 'groups' stays under 'beat:'"
+            return null
         }
 
         /** The directory with settings.yml and score-defaults.yml. */

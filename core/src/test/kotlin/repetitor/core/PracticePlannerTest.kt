@@ -26,7 +26,7 @@ class PracticePlannerTest {
 
     @Test
     fun `focus mix uses the configured levels and pan`() {
-        val config = noSounds.overriddenBy(Config(mix = MixConfig(pan = 0.8)))
+        val config = noSounds.overriddenBy(Config(part = PartFileConfig(mix = MixConfig(pan = 0.8))))
         val soprano = PracticePlanner(config).plan(score).first()
         assertEquals(TrackSetting(0.0, -0.8), soprano.mix["1"])
         assertEquals(TrackSetting(-16.0, 0.8), soprano.mix["2"])
@@ -55,10 +55,15 @@ class PracticePlannerTest {
     }
 
     @Test
-    fun `minus one mutes the voice and leaves the rest as in the score`() {
-        val variants = PracticePlanner(noSounds).plan(score, only = listOf("alto"), tutti = false, minusOne = true)
-        assertEquals(listOf("A", "A-minus"), variants.map { it.label })
-        assertEquals(mapOf("1" to TrackSetting(), "2" to TrackSetting(mute = true), "3" to TrackSetting()), variants[1].mix)
+    fun `the tutti file has the voices as in the score and its own accompaniment level`() {
+        val tutti = PracticePlanner(noSounds).plan(score, only = listOf("tutti")).single()
+        assertEquals(mapOf("1" to TrackSetting(), "2" to TrackSetting(), "3" to TrackSetting()), tutti.mix, "accompaniment 0 dB by default")
+        val softer = noSounds.overriddenBy(Config(
+            part = PartFileConfig(mix = MixConfig(accompanimentDb = -20.0)),
+            tutti = TuttiFileConfig(mix = TuttiMixConfig(accompanimentDb = -12.0)),
+        ))
+        assertEquals(TrackSetting(-12.0), PracticePlanner(softer).plan(score, only = listOf("tutti")).single().mix["3"])
+        assertEquals(TrackSetting(-20.0), PracticePlanner(softer).plan(score, only = listOf("S1"), tutti = false).single().mix["3"])
     }
 
     @Test
@@ -111,9 +116,9 @@ class PracticePlannerTest {
         assertEquals(listOf("sopranos", "altos"), sections.map { it.name })
         assertEquals(10 * kotlin.math.log10(12.0 / 8) - 3.0103, sections[0].gainDb, 0.001)
         assertEquals(10 * kotlin.math.log10(4.0 / 8), sections[1].gainDb, 0.001)
-        val minus = PracticePlanner(config).plan(splitScore, only = listOf("A"), tutti = false, minusOne = true)[1]
-        assertEquals(sections[0].gainDb, gain(minus, "1"), 0.001)
-        assertTrue(minus.mix.getValue("3").mute)
+        val tutti = PracticePlanner(config).plan(splitScore, only = listOf("tutti")).single()
+        assertEquals(sections[0].gainDb, gain(tutti, "1"), 0.001)
+        assertEquals(sections[1].gainDb, gain(tutti, "3"), 0.001)
     }
 
     @Test

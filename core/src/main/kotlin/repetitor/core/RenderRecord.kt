@@ -61,23 +61,29 @@ object RenderRecord {
         val voices = planner.voices(score)
         val names = score.parts.map { it.name }.toSet()
         val withSound = score.parts.filter { planner.role(it) == Role.VOICE || planner.role(it) == Role.ACCOMPANIMENT }
-        val dynamics = DynamicsConfig(range = "written", others = "written", capLevels = 0, piano = "written", tutti = "written")
-            .overriddenBy(config.dynamics)
-        val groups = config.beat?.groups.orEmpty()
+        val groups = config.beatGroups
         return Config(
             soundProfile = config.soundProfile,
             bitrate = config.bitrate,
-            mix = Config.DEFAULT_MIX.overriddenBy(config.mix),
             labels = voices.associate { it.name to planner.label(it) },
             voices = voices.map { it.name },
             skip = config.skip.filter { it in names },
+            part = PartFileConfig(
+                mix = Config.DEFAULT_MIX.overriddenBy(config.part?.mix),
+                dynamics = DynamicsConfig(range = "written", others = "written", capLevels = 0, piano = "written")
+                    .overriddenBy(config.part?.dynamics),
+                piano = config.pianoEnabled,
+                beat = config.beatInParts,
+            ),
+            tutti = TuttiFileConfig(
+                mix = Config.DEFAULT_TUTTI_MIX.overriddenBy(config.tutti?.mix),
+                dynamics = TuttiDynamicsConfig(range = "written").overriddenBy(config.tutti?.dynamics),
+                beat = config.beatInTutti,
+            ),
             beat = BeatConfig(
-                enabled = config.beatEnabled,
                 groups = BeatTrack.meters(score).associate { it.toString() to BeatTrack.groups(it, groups).joinToString("+") },
             ),
-            piano = PianoConfig(enabled = config.pianoEnabled),
             sounds = withSound.associate { it.name to (planner.sound(it)?.name ?: Sound.SCORE) },
-            dynamics = dynamics,
             sections = planner.sections(score).associate { s -> s.name to SectionConfig(s.size, s.voices.map { it.name }) },
         )
     }
@@ -85,8 +91,8 @@ object RenderRecord {
     fun text(scorePath: Path, settings: Config, header: Header): String = buildString {
         val modified = scorePath.getLastModifiedTime().toInstant().atZone(ZoneId.systemDefault()).toOffsetDateTime()
         appendLine("# Settings ${scorePath.name} was rendered with. Rename this file to ${Config.scoreConfigPath(scorePath).name}")
-        appendLine("# to start from them; until then it is not read. Options that are not settings (-p, --minus-one,")
-        appendLine("# --tutti, the output directory) are only in the command line below.")
+        appendLine("# to start from them; until then it is not read. Options that are not settings (-p, --tutti,")
+        appendLine("# --no-tutti, the output directory) are only in the command line below.")
         appendLine("$RENDERED${header.rendered.truncatedTo(ChronoUnit.SECONDS)}")
         appendLine("# command: ${header.commandLine}")
         appendLine("# repetitor: ${header.repetitorVersion}")

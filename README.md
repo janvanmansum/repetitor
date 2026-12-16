@@ -31,7 +31,7 @@ repetitor info Stuk.mscz              # partijen, rol, label, huidige mixer
 repetitor init Stuk.mscz              # schrijf Stuk.repetitor.yml met de gevonden partijen en labels
 repetitor render Stuk.mscz uit/       # per stem een MP3 + SATB
 repetitor render Stuk.mscz            # naar de outputDir uit settings.yml (anders de huidige directory)
-repetitor render Stuk.mscz uit/ -p S1,A --pan 0.6 --minus-one -b 192
+repetitor render Stuk.mscz uit/ -p S1,A --pan 0.6 -b 192
 repetitor render Stuk.mscz uit/ -p tutti  # alleen het bestand met alle stemmen (ook: -p SATB)
 repetitor render -n Stuk.mscz uit/    # alleen tonen wat er gemaakt zou worden
 repetitor render --beat Stuk.mscz uit/  # met een beatspoor (zie hieronder)
@@ -63,13 +63,53 @@ historyDir: _history    # -> ~/Koor/_history; standaard history/ naast elke part
 De instellingen voor een partituur worden gelaagd: ingebouwde standaardwaarden < `score-defaults.yml` <
 `Stuk.repetitor.yml` naast de partituur < opties op de commandoregel.
 
+### Partijbestanden en tutti-bestand
+
+`render` maakt per stem een **partijbestand** (`Stuk-S1.mp3`: die stem harder dan de andere) en een **tutti-bestand**
+met alle stemmen (`Stuk-SATB.mp3`). Wat alleen voor de partijbestanden geldt staat onder `part:`, wat alleen voor het
+tutti-bestand geldt onder `tutti:`. Bovenaan staat wat voor alle bestanden geldt: `voices`, `labels`, `sections`,
+`sounds`, `skip`, `beat: groups`, `soundProfile` en `bitrate`. Aan/uit mag als `yes`/`no` of `true`/`false`.
+
+```yaml
+part:
+  mix:
+    focusDb: 0.0          # de eigen stem
+    otherVoicesDb: -16.0  # de andere stemmen
+    accompanimentDb: -3.0 # de begeleiding uit de partituur (piano, wood blocks, ...)
+    pan: 0.0              # 0..1: de eigen stem links, de andere rechts
+    beatDb: -3.0          # het beatspoor
+    pianoDb: -6.0         # de meespelende piano
+  dynamics:
+    range: written        # of bijvoorbeeld p-f
+    others: written       # written | follow | cap
+    capLevels: 0
+    piano: written        # written | steady
+  piano: no               # meespelende piano
+  beat: no                # beatspoor
+tutti:
+  mix:
+    accompanimentDb: 0.0  # de begeleiding; standaard zoals in de partituur
+    beatDb: -3.0
+  dynamics:
+    range: written
+  beat: no
+beat:
+  groups: {}              # groepering per maatsoort, zie "Beatspoor"
+```
+
+In het tutti-bestand staan de stemmen zoals in de mixer van de partituur, alleen gecorrigeerd voor de secties; er
+speelt geen meespelende piano. De opties van `render` voor niveaus, dynamiek, piano en beat (`--focus-db`,
+`--accompaniment-db`, `--dynamics-range`, `--piano`, `--beat`, ...) gelden voor de partijbestanden; het tutti-bestand
+stel je in onder `tutti:`. Een bestand in het oude formaat (`mix:`, `dynamics:` of `piano:` bovenaan, of
+`beat: enabled:`) geeft een foutmelding; `repetitor config --init` en `repetitor init` schrijven het nieuwe formaat.
+
 ## Gebruikte instellingen en history
 
 Na een geslaagde `render` schrijft repetitor `Stuk.render.yml` naast de partituur: de instellingen waarmee gerenderd
 is, na alle lagen en opties op de commandoregel, met alle waarden ingevuld en alleen voor de partijen van dit stuk.
 Het formaat is dat van `Stuk.repetitor.yml`: hernoem het bestand om verder te gaan vanaf de laatste render. Tot dan
 wordt het **niet** gelezen. Bovenaan staan als commentaar de datum, de opdrachtregel (met wat geen instelling is, zoals
-`-p` en `--minus-one`), de versies, een hash van de partituur, de output directory en de gemaakte bestanden.
+`-p` en `--no-tutti`), de versies, een hash van de partituur, de output directory en de gemaakte bestanden.
 
 Stond er al een `Stuk.render.yml` met andere instellingen, dan gaat die eerst naar de history: `history/` naast de partituur,
 of `historyDir` uit `settings.yml`. De naam is `Stuk-2026-12-16_213005.render.yml` (de tijd van die render). Render je opnieuw met dezelfde instellingen,
@@ -132,31 +172,31 @@ laten zien waar dat gebeurt (twee niveaus of meer verschil).
 MuseScore 4 gebruikt alleen het teken zelf; de velocity die in een dynamiekteken staat, negeert het. repetitor werkt
 daarom met de tekens, in de tijdelijke kopie. Alles staat standaard uit; per stuk of per run aan te zetten:
 
-| Instelling (`dynamics:`) | Optie bij `render` | Wat het doet |
+| Instelling (`part: dynamics:`) | Optie bij `render` | Wat het doet |
 |---|---|---|
 | `range: p-f` | `--dynamics-range p-f` | zachtere tekens worden p, hardere f (alle partijen) |
 | `others: follow` | `--others follow` | de andere stemmen krijgen de dynamiek van de eigen stem |
 | `others: cap` | `--others cap` | de andere stemmen houden hun eigen dynamiek, maar nooit harder dan de eigen stem |
 | `capLevels: 1` | `--cap-levels 1` | bij `cap`: zoveel niveaus harder mag wel |
 | `piano: steady` | `--piano-steady` | de meespelende piano speelt altijd mf |
-| `tutti: same` | `--tutti-dynamics same` | `range` ook in het bestand met alle stemmen en de minus-one-bestanden |
 
-`follow` en `cap` gelden alleen in de bestanden per stem; het bestand met alle stemmen klinkt zoals geschreven.
+Het tutti-bestand heeft alleen `tutti: dynamics: range:`, los van de partijbestanden; standaard klinkt het zoals
+geschreven.
 Bij `cap` vervalt een crescendo van een andere stem dat boven de grens zou uitkomen. De waarschuwingen kijken naar de
 tekens in volgorde van de partituur, zonder rusten en herhalingen mee te tellen.
 
 ## Meespelende piano
 
-Met `--piano` (of `piano: enabled: true` in de instellingen) speelt in elk oefenbestand een piano de eigen stem mee:
+Met `--piano` (of `part: piano: yes` in de instellingen) speelt in elk oefenbestand een piano de eigen stem mee:
 in het basbestand speelt de piano de bas. repetitor kopieert daarvoor in de tijdelijke kopie de noten van elke stem
 naar een eigen pianopartij ("Piano: Bass"), met dynamiek, bogen en overbindingen, maar zonder tekst, akkoordsymbolen,
 tempo en herhalingen (die staan al in de partituur). De piano staat aan dezelfde kant als de stem bij `--pan`.
-In het bestand met alle stemmen en in de `--minus-one`-bestanden speelt geen piano. Het volume stel je in met
-`--piano-db` of `mix: pianoDb:` (standaard −6 dB).
+In het tutti-bestand speelt geen piano. Het volume stel je in met `--piano-db` of `part: mix: pianoDb:`
+(standaard −6 dB).
 
 ## Beatspoor
 
-Met `--beat` (of `beat: enabled: true` in de instellingen) voegt repetitor aan de tijdelijke kopie van de partituur
+Met `part: beat: yes` en/of `tutti: beat: yes` in de instellingen (of `--beat` voor de partijbestanden) voegt repetitor aan de tijdelijke kopie van de partituur
 een wood-blockpartij toe die elke tel tikt: hoog met accent op de 1, laag met accent op de andere hoofdtellen
 (de 3 in 4/4, de 4 in 6/8) en laag op de rest. Maten en maatsoorten komen uit de partituur; MuseScore speelt
 herhalingen en tempowisselingen gewoon mee. Een opmaat tikt de laatste tellen; twee korte maten die samen één maat
@@ -166,13 +206,16 @@ Heeft de partituur al een eigen wood-blockpartij, dan wordt er geen beatspoor to
 om toch het gegenereerde beatspoor te gebruiken. De groepering is per maatsoort in te stellen:
 
 ```yaml
+part:
+  beat: yes
+  mix:
+    beatDb: -3.0
+tutti:
+  beat: no
 beat:
-  enabled: true
   groups:
     "7/8": "3+2+2"
     "12/8": "6+6"
-mix:
-  beatDb: -3.0
 ```
 
 De metronoom van MuseScore is hiervoor niet geschikt: die accentueert alleen de 1. Staat hij aan in MuseScore, dan

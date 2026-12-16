@@ -1,13 +1,12 @@
 package repetitor.cli
 
 import repetitor.core.RepetitorException
-import repetitor.core.BeatConfig
+import repetitor.core.PartFileConfig
 import repetitor.core.BeatTrack
 import repetitor.core.Config
 import repetitor.core.DynamicsConfig
 import repetitor.core.MixConfig
 import repetitor.core.MuseScore
-import repetitor.core.PianoConfig
 import repetitor.core.PracticePlanner
 import repetitor.core.RenderRecord
 import repetitor.core.Renderer
@@ -95,9 +94,9 @@ class InfoCommand : CliktCommand(name = "info") {
         echo("Piano:          ${if (pianoSkipReason == null) "added for ${planner.voices(score).joinToString { it.name }}" else "not added: $pianoSkipReason"}")
         echo("Dynamics:       ${describeConflicts(planner, score, planner.voices(score)).ifEmpty { "no voice is 2 or more levels softer than another" }}")
         val skipReason = planner.beatSkipReason(score)
-        echo("Beat track:     ${if (skipReason == null) "added (H = high, L = low, > = accent)" else "not added: $skipReason"}")
+        echo("Beat track:     ${if (skipReason == null) "added to ${beatFiles(config)} (H = high, L = low, > = accent)" else "not added: $skipReason"}")
         if (skipReason == null) {
-            val groups = config.beat?.groups.orEmpty()
+            val groups = config.beatGroups
             for (meter in BeatTrack.meters(score)) {
                 echo("  %-6s %s".format(meter, BeatTrack.describe(BeatTrack.pattern(meter, groups))))
             }
@@ -107,34 +106,33 @@ class InfoCommand : CliktCommand(name = "info") {
 
 class RenderCommand : CliktCommand(name = "render") {
     override fun help(context: Context) = """
-        Export an MP3 for every voice (that voice louder than the others) and one with all voices.
+        Export a part file for every voice (that voice louder than the others) and a tutti file with all voices.
 
         Levels are relative to the mix saved in the score, so balance the voices in MuseScore's mixer first.
+        The options for levels, dynamics, piano and beat are for the part files; the tutti file has its own
+        settings under 'tutti:'.
     """.trimIndent()
 
     private val scorePath by argument("SCORE").path(mustExist = true, canBeDir = false)
     private val outputDir by argument("OUTPUT_DIR", help = "Default: 'outputDir' in settings.yml, else the current directory").path().optional()
     private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A; " +
         "'tutti' (or its label, e.g. SATB) for the file with all voices").split(",").default(emptyList())
-    private val minusOne by option("--minus-one", help = "Also make a file without each voice").flag()
-    private val noTutti by option("--no-tutti", help = "Don't make the file with all voices (unless -p asks for it)").flag()
-    private val tutti by option("--tutti", help = "Make the file with all voices also when using --parts").flag()
+    private val noTutti by option("--no-tutti", help = "Don't make the tutti file (unless -p asks for it)").flag()
+    private val tutti by option("--tutti", help = "Make the tutti file also when using --parts").flag()
     private val pan by option("--pan", help = "0..1: put the voice left and the other voices right").double()
     private val focusDb by option("--focus-db", help = "Gain of the practised voice in dB").double()
     private val othersDb by option("--others-db", help = "Gain of the other voices in dB").double()
     private val accompanimentDb by option("--accompaniment-db", help = "Gain of piano, wood blocks etc. in dB").double()
-    private val beat by option(help = "Add a beat track (wood blocks on every beat), or not").switch("--beat" to true, "--no-beat" to false)
+    private val beat by option(help = "Add a beat track (wood blocks on every beat) to the part files, or not").switch("--beat" to true, "--no-beat" to false)
     private val beatDb by option("--beat-db", help = "Gain of the beat track in dB").double()
     private val piano by option(help = "Add a piano that plays along with the practised voice, or not").switch("--piano" to true, "--no-piano" to false)
     private val pianoDb by option("--piano-db", help = "Gain of the play-along piano in dB").double()
-    private val dynamicsRange by option("--dynamics-range", help = "Move softer and louder dynamics to these levels, e.g. p-f")
+    private val dynamicsRange by option("--dynamics-range", help = "Part files: move softer and louder dynamics to these levels, e.g. p-f")
     private val others by option("--others", help = "Dynamics of the other voices in the file of a voice: as written, " +
         "following that voice, or capped at its level").choice("written", "follow", "cap")
     private val capLevels by option("--cap-levels", help = "With --others cap: how many levels the others may be louder").int()
     private val pianoDynamics by option(help = "Play-along piano always mf, or with the dynamics of the voice")
         .switch("--piano-steady" to "steady", "--piano-written" to "written")
-    private val tuttiDynamics by option("--tutti-dynamics", help = "File with all voices: dynamics as written, " +
-        "or the same range as the other files").choice("written", "same")
     private val scoreSounds by option("--score-sounds", help = "Use the sounds chosen in the score; ignore 'sounds' in the settings").flag()
     private val soundProfile by option("--sound-profile", help = "\"MuseScore Basic\" or \"MuseSounds\"")
     private val bitrate by option("-b", "--bitrate", help = "MP3 bitrate in kbps").int()
@@ -147,31 +145,31 @@ class RenderCommand : CliktCommand(name = "render") {
         val fromCommandLine = Config(
             soundProfile = soundProfile,
             bitrate = bitrate,
-            mix = MixConfig(focusDb = focusDb, otherVoicesDb = othersDb, accompanimentDb = accompanimentDb, pan = pan, beatDb = beatDb, pianoDb = pianoDb),
-            beat = BeatConfig(enabled = beat),
-            piano = PianoConfig(enabled = piano),
             scoreSounds = scoreSounds.takeIf { it },
-            dynamics = DynamicsConfig(range = dynamicsRange, others = others, capLevels = capLevels, piano = pianoDynamics, tutti = tuttiDynamics),
+            part = PartFileConfig(
+                mix = MixConfig(focusDb = focusDb, otherVoicesDb = othersDb, accompanimentDb = accompanimentDb, pan = pan, beatDb = beatDb, pianoDb = pianoDb),
+                dynamics = DynamicsConfig(range = dynamicsRange, others = others, capLevels = capLevels, piano = pianoDynamics),
+                piano = piano,
+                beat = beat,
+            ),
         )
         val config = Config.forScore(scorePath).overriddenBy(fromCommandLine)
         val planner = PracticePlanner(config)
         val original = Score.open(scorePath)
         val score = planner.prepare(original)
-        val variants = planner.plan(
-            score, only = parts, tutti = !noTutti && (parts.isEmpty() || tutti), minusOne = minusOne,
-        )
+        val variants = planner.plan(score, only = parts, tutti = !noTutti && (parts.isEmpty() || tutti))
         val out = outputDir ?: settings.outputPath ?: Path("")
         echo("Output: ${out.toAbsolutePath().normalize()}")
         val levels = config.levels
-        echo("Levels: voice %+.1f dB, other voices %+.1f dB, accompaniment %+.1f dB, pan %.2f".format(
-            levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan))
-        echo("Sections: ${describeSections(planner.sections(score))}")
+        val tuttiLevels = config.tuttiLevels
+        echo("Part files:  voice %+.1f dB, other voices %+.1f dB, accompaniment %+.1f dB, pan %.2f; dynamics %s".format(
+            levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan, planner.dynamics.describe()))
+        echo("Tutti file:  accompaniment %+.1f dB; dynamics %s".format(tuttiLevels.accompanimentDb, planner.tuttiDynamics.describe()))
+        echo("Sections:    ${describeSections(planner.sections(score))}")
         val pianoSkipReason = planner.pianoSkipReason(original)
-        echo(if (pianoSkipReason == null) "Piano: plays along, %+.1f dB".format(levels.pianoDb) else "Piano: not added ($pianoSkipReason)")
+        echo(if (pianoSkipReason == null) "Piano:       plays along, %+.1f dB".format(levels.pianoDb) else "Piano:       not added ($pianoSkipReason)")
         val beatSkipReason = planner.beatSkipReason(original)
-        echo(if (beatSkipReason == null) "Beat track: added, %+.1f dB".format(levels.beatDb) else "Beat track: not added ($beatSkipReason)")
-
-        echo("Dynamics: ${planner.dynamics.describe()}")
+        echo(if (beatSkipReason == null) "Beat track:  ${describeBeat(config)}" else "Beat track:  not added ($beatSkipReason)")
         for (v in variants) {
             echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
             v.voice?.let { voice -> planner.conflicts(v.score ?: score, voice).forEach { echo("             may be drowned out in $it") } }
@@ -229,34 +227,9 @@ class InitCommand : CliktCommand(name = "init") {
             appendLine("# Parts to mute in every file. Other parts: ${others.joinToString { it.name }.ifEmpty { "none" }}")
             appendLine("skip: []")
             appendLine()
-            appendLine("# Levels in dB, relative to the score's own mixer. Uncomment to change.")
-            appendLine("# mix:")
-            Config.DEFAULT_MIX.let {
-                appendLine("#   focusDb: ${it.focusDb}")
-                appendLine("#   otherVoicesDb: ${it.otherVoicesDb}")
-                appendLine("#   accompanimentDb: ${it.accompanimentDb}")
-                appendLine("#   pan: ${it.pan}")
-                appendLine("#   beatDb: ${it.beatDb}")
-                appendLine("#   pianoDb: ${it.pianoDb}")
-            }
-            appendLine()
-            appendLine("# Piano that plays along with the voice of each practice file. Uncomment to change.")
-            appendLine("# piano:")
-            appendLine("#   enabled: true")
-            appendLine()
-            appendLine("# Dynamics, so that the practised voice is not drowned out. Uncomment to change; see the README.")
-            appendLine("# dynamics:")
-            appendLine("#   range: p-f        # softer and louder markings become p and f")
-            appendLine("#   others: cap       # written | follow | cap: the other voices in the file of a voice")
-            appendLine("#   capLevels: 0      # with cap: how many levels the others may be louder")
-            appendLine("#   piano: steady     # written | steady: the play-along piano always mf")
-            appendLine("#   tutti: written    # written | same: the range also in the file with all voices")
-            appendLine()
-            appendLine("# Beat track: wood blocks on every beat, made from the time signatures. Uncomment to change.")
-            appendLine("# beat:")
-            appendLine("#   enabled: true")
-            appendLine("#   groups:            # how beats are grouped; each group starts with an accent")
-            appendLine("#     \"7/8\": \"2+2+3\"")
+            appendLine("# The part files, the tutti file and the beat track. These are the current values; uncomment to")
+            appendLine("# change them for this score only.")
+            appendFileSettings(Config.forScore(scorePath), "# ")
         }
         Files.writeString(target, text)
         echo("Wrote $target")
@@ -342,36 +315,7 @@ class ConfigCommand : CliktCommand(name = "config") {
         appendLine("# MP3 bitrate in kbps (MuseScore's default is 128).")
         appendLine("# bitrate: 192")
         appendLine()
-        appendLine("# Levels in dB, relative to the mixer settings saved in the score.")
-        appendLine("mix:")
-        Config.DEFAULT_MIX.let {
-            appendLine("  focusDb: ${it.focusDb}           # the voice the file is for")
-            appendLine("  otherVoicesDb: ${it.otherVoicesDb}   # the other voices")
-            appendLine("  accompanimentDb: ${it.accompanimentDb} # piano, wood blocks, ...")
-            appendLine("  pan: ${it.pan}               # 0..1: voice to the left, the others to the right")
-            appendLine("  beatDb: ${it.beatDb}          # the beat track, if added")
-            appendLine("  pianoDb: ${it.pianoDb}         # the play-along piano, if added")
-        }
-        appendLine()
-        appendLine("# Beat track: wood blocks on every beat (high on 1, accents on the main beats), made from the")
-        appendLine("# time signatures of the score. Not added to a score that has its own wood blocks.")
-        appendLine("# Dynamics, so that the practised voice is not drowned out by louder voices. All off (\"written\") by")
-        appendLine("# default; 'repetitor info' shows where a voice may be drowned out.")
-        appendLine("dynamics:")
-        appendLine("  range: written       # or e.g. p-f: softer and louder markings become p and f")
-        appendLine("  others: written      # written | follow | cap: the other voices in the file of a voice")
-        appendLine("  capLevels: 0         # with cap: how many levels the others may be louder than the voice")
-        appendLine("  piano: written       # written | steady: the play-along piano always mf")
-        appendLine("  tutti: written       # written | same: the range also in the file with all voices")
-        appendLine()
-        appendLine("# A piano that plays along with the voice each practice file is for (not in the file with all voices).")
-        appendLine("piano:")
-        appendLine("  enabled: false")
-        appendLine()
-        appendLine("beat:")
-        appendLine("  enabled: false")
-        appendLine("  groups:              # how beats are grouped; defaults: 4/4 = 2+2, 6/8 = 3+3, 5/8 = 3+2, 7/8 = 2+2+3")
-        appendLine("    # \"7/8\": \"3+2+2\"")
+        appendFileSettings(Config.DEFAULTS, "")
         appendLine()
         appendLine("# Sound per part: a General MIDI name, a number from 0 to 127, or \"score\" for the sound chosen in the")
         appendLine("# score. Only for the \"MuseScore Basic\" sound profile. Use --score-sounds to ignore these for one run.")
@@ -394,6 +338,57 @@ class ConfigCommand : CliktCommand(name = "config") {
         Config.DEFAULT_LABELS.forEach { (name, label) -> appendLine("  ${quote(name)}: ${quote(label)}") }
     }
 }
+
+/**
+ * The part:, tutti: and beat: settings with the values of [config], each line starting with [prefix] ("# " to write
+ * them as comments).
+ */
+private fun StringBuilder.appendFileSettings(config: Config, prefix: String) {
+    val m = config.levels
+    val d = config.part?.dynamics
+    val t = config.tuttiLevels
+    fun yesNo(b: Boolean) = if (b) "yes" else "no"
+    /** A line with the comment at a fixed column, so that the comments line up. */
+    fun line(text: String, comment: String? = null) =
+        appendLine(prefix + if (comment == null) text else text.padEnd(28) + "# " + comment)
+    line("part:", "the part files: one for each voice, that voice louder than the others")
+    line("  mix:", "levels in dB, relative to the mixer settings saved in the score")
+    line("    focusDb: ${m.focusDb}", "the voice the file is for")
+    line("    otherVoicesDb: ${m.otherVoicesDb}", "the other voices")
+    line("    accompanimentDb: ${m.accompanimentDb}", "piano, wood blocks, ... of the score")
+    line("    pan: ${m.pan}", "0..1: the voice to the left, the others to the right")
+    line("    beatDb: ${m.beatDb}", "the beat track, if added")
+    line("    pianoDb: ${m.pianoDb}", "the play-along piano, if added")
+    line("  dynamics:", "so that the voice is not drowned out; 'repetitor info' shows where it may be")
+    line("    range: ${d?.range ?: "written"}", "or e.g. p-f: softer and louder markings become p and f")
+    line("    others: ${d?.others ?: "written"}", "written | follow | cap: the other voices")
+    line("    capLevels: ${d?.capLevels ?: 0}", "with cap: how many levels the others may be louder than the voice")
+    line("    piano: ${d?.piano ?: "written"}", "written | steady: the play-along piano always mf")
+    line("  piano: ${yesNo(config.pianoEnabled)}", "a piano that plays along with the voice")
+    line("  beat: ${yesNo(config.beatInParts)}", "wood blocks on every beat")
+    appendLine()
+    line("tutti:", "the tutti file: all voices, as balanced in the score and by the sections")
+    line("  mix:")
+    line("    accompanimentDb: ${t.accompanimentDb}", "piano, wood blocks, ... of the score")
+    line("    beatDb: ${t.beatDb}", "the beat track, if added")
+    line("  dynamics:")
+    line("    range: ${config.tutti?.dynamics?.range ?: "written"}", "or e.g. p-f")
+    line("  beat: ${yesNo(config.beatInTutti)}")
+    appendLine()
+    line("beat:", "the beat track: high on 1, accents on the main beats, from the time")
+    line("  groups:", "signatures; not added to a score that has its own wood blocks")
+    if (config.beatGroups.isEmpty()) line("    # \"7/8\": \"3+2+2\"", "defaults: 4/4 = 2+2, 6/8 = 3+3, 5/8 = 3+2, 7/8 = 2+2+3")
+    config.beatGroups.forEach { (meter, groups) -> line("    ${quote(meter)}: ${quote(groups)}") }
+}
+
+/** "the part files", "the tutti file" or "the part files and the tutti file". */
+private fun beatFiles(config: Config): String =
+    listOfNotNull("the part files".takeIf { config.beatInParts }, "the tutti file".takeIf { config.beatInTutti }).joinToString(" and ")
+
+private fun describeBeat(config: Config): String = listOfNotNull(
+    "part files %+.1f dB".format(config.levels.beatDb).takeIf { config.beatInParts },
+    "tutti file %+.1f dB".format(config.tuttiLevels.beatDb).takeIf { config.beatInTutti },
+).joinToString(", ")
 
 /**
  * The sections for the settings file of a score: written as comments when every voice is in a section already

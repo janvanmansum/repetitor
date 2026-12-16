@@ -59,19 +59,16 @@ enum class Level(val mark: String) {
 
 enum class OthersDynamics { WRITTEN, FOLLOW, CAP }
 enum class PianoDynamics { WRITTEN, STEADY }
-enum class TuttiDynamics { WRITTEN, SAME }
 
-/** How repetitor changes the dynamics of a score; see [DynamicsConfig]. The defaults change nothing. */
+/** How repetitor changes the dynamics of a score; see [DynamicsConfig] and [TuttiDynamicsConfig]. The defaults change nothing. */
 data class DynamicsSettings(
     /** Levels outside this range are moved to its edge; null keeps all levels. */
     val range: ClosedRange<Level>? = null,
     val others: OthersDynamics = OthersDynamics.WRITTEN,
     val capLevels: Int = 0,
     val piano: PianoDynamics = PianoDynamics.WRITTEN,
-    val tutti: TuttiDynamics = TuttiDynamics.WRITTEN,
 ) {
-    val changesVoiceFiles: Boolean get() = range != null || others != OthersDynamics.WRITTEN || piano != PianoDynamics.WRITTEN
-    val changesOtherFiles: Boolean get() = range != null && tutti == TuttiDynamics.SAME
+    val changesScore: Boolean get() = range != null || others != OthersDynamics.WRITTEN || piano != PianoDynamics.WRITTEN
 
     fun describe(): String = listOfNotNull(
         range?.let { "range ${it.start}-${it.endInclusive}" },
@@ -81,7 +78,6 @@ data class DynamicsSettings(
             OthersDynamics.CAP -> "other voices at most ${if (capLevels == 0) "as loud as" else "$capLevels level(s) louder than"} the voice"
         },
         "steady piano".takeIf { piano == PianoDynamics.STEADY },
-        "file with all voices: same range".takeIf { changesOtherFiles },
     ).joinToString(", ").ifEmpty { "as written" }
 
     companion object {
@@ -278,8 +274,8 @@ internal class DynamicsEdit(val edit: ScoreEdit) {
 /** Applies [DynamicsSettings] to a score, and finds where a voice may be drowned out. */
 object Dynamics {
     /**
-     * A copy of [score] with the dynamics changed for the practice file of [focus], or for a file for all voices if
-     * [focus] is null (then only the range is applied, and only with tutti: same).
+     * A copy of [score] with the dynamics changed for the part file of [focus], or for the tutti file if [focus] is
+     * null (then only the range is applied).
      *
      * @param roles the role of every part, as the planner decides it
      */
@@ -287,7 +283,7 @@ object Dynamics {
         val edit = ScoreEdit(score)
         val d = DynamicsEdit(edit)
         val staffOf = { part: Part -> edit.stavesOf(part.id) }
-        val range = if (focus != null || settings.tutti == TuttiDynamics.SAME) settings.range else null
+        val range = settings.range
 
         if (range != null) {
             for (part in score.parts.filter { roles(it) in setOf(Role.VOICE, Role.ACCOMPANIMENT, Role.PIANO) }) {

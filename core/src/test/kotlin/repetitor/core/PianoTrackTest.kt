@@ -40,10 +40,9 @@ class PianoTrackTest {
     @Test
     fun `only the piano of the practised voice plays`() {
         val config = Config.DEFAULTS.overriddenBy(Config(
-            piano = PianoConfig(enabled = true),
+            part = PartFileConfig(piano = true, mix = MixConfig(pan = 0.5)),
             voices = listOf("Soprano", "Piano"), // two voices, so there is a file with all voices
             sections = Config.DEFAULT_SECTIONS + ("piano" to SectionConfig(1.0, listOf("Piano"))),
-            mix = MixConfig(pan = 0.5),
         ))
         val planner = PracticePlanner(config)
         val score = planner.prepare(Score.open(scoreWithMeasures(dir)))
@@ -51,12 +50,10 @@ class PianoTrackTest {
         assertEquals(listOf("Piano: Soprano", "Piano: Piano"), pianos.map { it.name })
         assertEquals("already added", planner.pianoSkipReason(score))
 
-        val variants = planner.plan(score, minusOne = true).associateBy { it.label }
+        val variants = planner.plan(score).associateBy { it.label }
         val s = variants.getValue("S1")
         assertEquals(TrackSetting(Config.DEFAULT_MIX.pianoDb!!, -0.5), s.mix.getValue(pianos[0].id))
         assertTrue(s.mix.getValue(pianos[1].id).mute)
-        for (label in listOf("S1-minus", "SP")) {
-            assertTrue(pianos.all { variants.getValue(label).mix.getValue(it.id).mute }, "no piano in $label")
-        }
+        assertTrue(pianos.all { variants.getValue("SP").mix.getValue(it.id).mute }, "no piano in the tutti file")
     }
 }

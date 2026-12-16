@@ -39,4 +39,15 @@ class SettingsTest {
         assertEquals(Path("/koor/kerst/.history"), Settings(historyDir = ".history").historyPath(score), "relative to the score without a project dir")
         assertEquals(Path(home, "hist"), Settings(projectDir = "/koor", historyDir = "~/hist").historyPath(score))
     }
+
+    @Test
+    fun `a settings file with only comments is no settings`() {
+        val file = java.nio.file.Files.createTempFile("settings", ".yml")
+        try {
+            java.nio.file.Files.writeString(file, "# projectDir: ~/Koor\n")
+            assertEquals(Settings(), Settings.load(file))
+        } finally {
+            java.nio.file.Files.delete(file)
+        }
+    }
 }

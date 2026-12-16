@@ -6,7 +6,7 @@ import kotlin.math.log10
  * One practice file to make: [label] ends up in the file name, e.g. "Stuk-S1.mp3".
  *
  * @param score the score to use for this file when it differs from the others (e.g. changed dynamics); null for the common one
- * @param voice the voice the file is for; null for the file with all voices and the minus-one files
+ * @param voice the voice the file is for; null for the tutti file
  */
 data class Variant(val label: String, val description: String, val mix: Mix, val score: Score? = null, val voice: Part? = null)
 
@@ -21,7 +21,11 @@ data class Section(val name: String, val size: Double, val voices: List<Part>, v
 /** Decides which practice files to make for a score, and with which mix. */
 class PracticePlanner(private val config: Config) {
     private val levels = config.levels
-    val dynamics: DynamicsSettings = (config.dynamics ?: DynamicsConfig()).settings()
+    private val tuttiLevels = config.tuttiLevels
+    /** The dynamics of the part files. */
+    val dynamics: DynamicsSettings = (config.part?.dynamics ?: DynamicsConfig()).settings()
+    /** The dynamics of the tutti file. */
+    val tuttiDynamics: DynamicsSettings = (config.tutti?.dynamics ?: TuttiDynamicsConfig()).settings()
 
     fun role(part: Part): Role = when {
         part.name in config.skip -> Role.SKIPPED
@@ -52,7 +56,7 @@ class PracticePlanner(private val config: Config) {
     fun prepare(score: Score): Score {
         var prepared = score
         if (pianoSkipReason(score) == null) prepared = PianoTrack.addTo(prepared, voices(prepared))
-        if (beatSkipReason(score) == null) prepared = BeatTrack.addTo(prepared, config.beat?.groups.orEmpty())
+        if (beatSkipReason(score) == null) prepared = BeatTrack.addTo(prepared, config.beatGroups)
         return prepared
     }
 
@@ -120,10 +124,9 @@ class PracticePlanner(private val config: Config) {
     /**
      * @param only labels or part names (any case) to make files for; empty means all voices. [TUTTI] or the label
      *   of the file with all voices (e.g. "SATB") asks for that file, also when [tutti] is false.
-     * @param tutti also make a file with all voices at the level saved in the score
-     * @param minusOne also make, for each voice, a file without that voice
+     * @param tutti also make the tutti file: all voices as balanced in the score
      */
-    fun plan(score: Score, only: Collection<String> = emptyList(), tutti: Boolean = true, minusOne: Boolean = false): List<Variant> {
+    fun plan(score: Score, only: Collection<String> = emptyList(), tutti: Boolean = true): List<Variant> {
         val voices = voices(score)
         score.parts.forEach(::sound) // fails early on a sound name that does not exist
         if (voices.isEmpty()) {
@@ -152,24 +155,29 @@ class PracticePlanner(private val config: Config) {
         val selected = if (only.isEmpty()) voices else voices.filter { v ->
             voiceNames.any { v.name.equals(it, true) || labels[v].equals(it, true) }
         }
-        val allVoicesScore by lazy { if (dynamics.changesOtherFiles) Dynamics.apply(score, dynamics, null, ::role) else null }
 
         return buildList {
             for (voice in selected) {
                 val label = labels.getValue(voice)
                 add(Variant(label, "${voice.name} prominent", focusMix(score, voice, sectionDb),
-                    if (dynamics.changesVoiceFiles) Dynamics.apply(score, dynamics, voice, ::role) else null, voice))
-                if (minusOne) add(Variant("$label-minus", "without ${voice.name}", minusOneMix(score, voice, sectionDb), allVoicesScore))
+                    if (dynamics.changesScore) Dynamics.apply(score, dynamics, voice, ::role) else null, voice))
             }
-            if ((tutti || tuttiAsked.isNotEmpty()) && voices.size > 1) add(Variant(allLabel, "all voices", tuttiMix(score, sectionDb), allVoicesScore))
+            if ((tutti || tuttiAsked.isNotEmpty()) && voices.size > 1) {
+                add(Variant(allLabel, "all voices", tuttiMix(score, sectionDb),
+                    if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, null, ::role) else null))
+            }
         }
     }
 
-    /** @param piano the setting of a play-along piano part; muted unless given */
+    /**
+     * @param beat the setting of the beat track
+     * @param piano the setting of a play-along piano part; muted unless given
+     */
     private fun mix(
         score: Score,
         voiceSetting: (Part) -> TrackSetting,
         accompaniment: TrackSetting,
+        beat: TrackSetting,
         piano: (Part) -> TrackSetting = { TrackSetting(mute = true) },
     ): Mix =
         score.parts.associate { part ->
@@ -177,7 +185,7 @@ class PracticePlanner(private val config: Config) {
                 Role.SKIPPED -> TrackSetting(mute = true)
                 Role.VOICE -> voiceSetting(part).copy(sound = sound(part))
                 Role.ACCOMPANIMENT -> accompaniment.copy(sound = sound(part))
-                Role.BEAT -> TrackSetting(levels.beatDb)
+                Role.BEAT -> beat
                 Role.PIANO -> piano(part)
             }
         }
@@ -188,17 +196,18 @@ class PracticePlanner(private val config: Config) {
         return mix(score, { part ->
             if (part == focus) TrackSetting(levels.focusDb, pan?.let { -it })
             else TrackSetting(levels.otherVoicesDb + sectionDb.getValue(part), pan)
-        }, TrackSetting(levels.accompanimentDb), { piano ->
+        }, TrackSetting(levels.accompanimentDb), beatSetting(config.beatInParts, levels.beatDb), { piano ->
             if (PianoTrack.voiceOf(piano) == focus.name) TrackSetting(levels.pianoDb, pan?.let { -it })
             else TrackSetting(mute = true)
         })
     }
 
-    private fun minusOneMix(score: Score, left: Part, sectionDb: Map<Part, Double>): Mix =
-        mix(score, { part -> if (part == left) TrackSetting(mute = true) else TrackSetting(sectionDb.getValue(part)) }, TrackSetting())
-
     private fun tuttiMix(score: Score, sectionDb: Map<Part, Double>): Mix =
-        mix(score, { TrackSetting(sectionDb.getValue(it)) }, TrackSetting())
+        mix(score, { TrackSetting(sectionDb.getValue(it)) }, TrackSetting(tuttiLevels.accompanimentDb),
+            beatSetting(config.beatInTutti, tuttiLevels.beatDb))
+
+    /** The beat track is in the score when the part files or the tutti file have it; muted in the others. */
+    private fun beatSetting(on: Boolean, gainDb: Double) = if (on) TrackSetting(gainDb) else TrackSetting(mute = true)
 
     companion object {
         /** In [plan]'s `only`: the file with all voices, whatever its label. */

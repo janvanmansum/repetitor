@@ -90,8 +90,8 @@ class DynamicsTest {
         assertNull(DynamicsSettings.parseRange("written"))
         assertFailsWith<RepetitorException> { DynamicsSettings.parseRange("f-p") }
         assertFailsWith<RepetitorException> { DynamicsConfig(others = "louder").settings() }
-        assertTrue(DynamicsConfig(others = "Cap").settings().changesVoiceFiles)
-        assertTrue(!DynamicsConfig().settings().changesVoiceFiles)
+        assertTrue(DynamicsConfig(others = "Cap").settings().changesScore)
+        assertTrue(!DynamicsConfig().settings().changesScore)
     }
 
     @Test
@@ -105,12 +105,17 @@ class DynamicsTest {
     }
 
     @Test
-    fun `the file with all voices keeps its dynamics unless tutti is same`() {
+    fun `the tutti file has its own range, and nothing of the part files`() {
         val score = score()
-        val settings = DynamicsSettings(range = Level.MP..Level.MF)
-        assertEquals(marks(score, 1), marks(Dynamics.apply(score, settings, null, planner::role), 1))
-        val same = Dynamics.apply(score, settings.copy(tutti = TuttiDynamics.SAME), null, planner::role)
-        assertEquals(listOf("mf", "mf"), marks(same, 1).map { it.third }.filter { Level.of(it) != null })
+        val partOnly = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(range = "mp-mf", others = "follow"))))
+        assertNull(PracticePlanner(partOnly).plan(score).single { it.voice == null }.score, "the tutti file is as written")
+
+        val tutti = Config.DEFAULTS.overriddenBy(Config(tutti = TuttiFileConfig(dynamics = TuttiDynamicsConfig(range = "mp-mf"))))
+        val p = PracticePlanner(tutti)
+        val variants = p.plan(score)
+        assertTrue(variants.filter { it.voice != null }.all { it.score == null }, "the part files are as written")
+        val changed = variants.single { it.voice == null }.score!!
+        assertEquals(listOf("mf", "mf"), marks(changed, 1).map { it.third }.filter { Level.of(it) != null })
     }
 
     @Test
@@ -146,7 +151,7 @@ class DynamicsTest {
 
     @Test
     fun `steady piano plays mf`() {
-        val config = Config.DEFAULTS.overriddenBy(Config(piano = PianoConfig(enabled = true)))
+        val config = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(piano = true)))
         val p = PracticePlanner(config)
         val score = p.prepare(score())
         val changed = Dynamics.apply(score, DynamicsSettings(piano = PianoDynamics.STEADY), soprano(score), p::role)
@@ -167,7 +172,7 @@ class DynamicsTest {
     fun `planner gives voice files their own score only when dynamics are changed`() {
         val score = score()
         assertTrue(planner.plan(score).all { it.score == null })
-        val config = Config.DEFAULTS.overriddenBy(Config(dynamics = DynamicsConfig(others = "cap")))
+        val config = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(others = "cap"))))
         val variants = PracticePlanner(config).plan(score)
         assertTrue(variants.filter { it.voice != null }.all { it.score != null })
         assertTrue(variants.filter { it.voice == null }.all { it.score == null })

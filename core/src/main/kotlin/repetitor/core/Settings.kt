@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
 import com.fasterxml.jackson.module.kotlin.KotlinFeature
 import com.fasterxml.jackson.module.kotlin.KotlinModule
-import com.fasterxml.jackson.module.kotlin.readValue
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.Path
@@ -59,7 +58,8 @@ data class Settings(
         fun load(path: Path = path()): Settings {
             if (!Files.isRegularFile(path)) return Settings()
             return try {
-                yaml.readValue<Settings?>(path.toFile()) ?: Settings() // an empty file reads as null
+                val tree = yaml.readTree(path.toFile()) // null or missing for a file with only comments
+                if (tree == null || tree.isMissingNode || tree.isNull) Settings() else yaml.treeToValue(tree, Settings::class.java)
             } catch (e: Exception) {
                 throw RepetitorException("Error in $path: ${e.message?.lineSequence()?.first()}", e)
             }

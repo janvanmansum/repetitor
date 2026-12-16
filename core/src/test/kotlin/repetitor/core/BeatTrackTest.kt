@@ -86,13 +86,35 @@ class BeatTrackTest {
     fun `planner adds the beat only when enabled and there are no own wood blocks`() {
         val score = Score.open(scoreWithMeasures(dir))
         assertEquals("off", PracticePlanner(Config.DEFAULTS).beatSkipReason(score))
-        val on = Config.DEFAULTS.overriddenBy(Config(beat = BeatConfig(enabled = true)))
+        val on = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(beat = true)))
         val prepared = PracticePlanner(on).prepare(score)
         assertEquals(Role.BEAT, PracticePlanner(on).role(prepared.parts.last()))
         assertEquals(prepared, PracticePlanner(on).prepare(prepared), "not added twice")
 
         val variant = PracticePlanner(on).plan(prepared, tutti = false).first()
         assertEquals(TrackSetting(Config.DEFAULT_MIX.beatDb!!), variant.mix.getValue("3"))
+    }
+
+    @Test
+    fun `the beat can be in the part files, the tutti file or both`() {
+        val score = Score.open(scoreWithMeasures(dir))
+        fun beatOf(part: Boolean, tutti: Boolean): List<TrackSetting> {
+            val config = Config.DEFAULTS.overriddenBy(Config(
+                voices = listOf("Soprano", "Piano"), // two voices, so there is a tutti file
+                sections = Config.DEFAULT_SECTIONS + ("piano" to SectionConfig(1.0, listOf("Piano"))),
+                part = PartFileConfig(beat = part),
+                tutti = TuttiFileConfig(beat = tutti, mix = TuttiMixConfig(beatDb = -10.0)),
+            ))
+            val planner = PracticePlanner(config)
+            val prepared = planner.prepare(score)
+            val beat = prepared.parts.single { planner.role(it) == Role.BEAT }
+            return planner.plan(prepared).map { it.mix.getValue(beat.id) } // S1, P, SP
+        }
+        val muted = TrackSetting(mute = true)
+        val part = TrackSetting(Config.DEFAULT_MIX.beatDb!!)
+        assertEquals(listOf(part, part, muted), beatOf(part = true, tutti = false))
+        assertEquals(listOf(muted, muted, TrackSetting(-10.0)), beatOf(part = false, tutti = true))
+        assertEquals(listOf(part, part, TrackSetting(-10.0)), beatOf(part = true, tutti = true))
     }
 }
 

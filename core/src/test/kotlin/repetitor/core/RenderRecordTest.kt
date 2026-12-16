@@ -30,7 +30,11 @@ class RenderRecordTest {
 
     @Test
     fun `render yml read as the score's settings gives the same settings`() {
-        val config = Config.DEFAULTS.overriddenBy(Config(mix = MixConfig(pan = 0.6), dynamics = DynamicsConfig(others = "cap"), bitrate = 192))
+        val config = Config.DEFAULTS.overriddenBy(Config(
+            part = PartFileConfig(mix = MixConfig(pan = 0.6), dynamics = DynamicsConfig(others = "cap"), beat = true),
+            tutti = TuttiFileConfig(dynamics = TuttiDynamicsConfig(range = "p-f")),
+            bitrate = 192,
+        ))
         val used = RenderRecord.settingsUsed(config, score)
         val file = dir.resolve("copy.yml")
         Files.writeString(file, RenderRecord.text(scorePath, used, header()))
