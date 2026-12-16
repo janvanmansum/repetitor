@@ -113,11 +113,14 @@ class RenderCommand : CliktCommand(name = "render") {
         The options for levels, dynamics, piano and beat are for the part files; the tutti file has its own
         settings under 'tutti:'.
 
-        With --all, every score in the project directory ('projectDir' in settings.yml) is rendered to 'outputDir'.
+        With --all, every score in the project directory ('projectDir' in settings.yml) is rendered to 'outputDir',
+        or to the directory given with -o.
     """.trimIndent()
 
     private val scorePath by argument("SCORE", help = "The score; leave out with --all").path(mustExist = true, canBeDir = false).optional()
-    private val outputDir by argument("OUTPUT_DIR", help = "Default: 'outputDir' in settings.yml, else the current directory").path().optional()
+    private val outputDirArgument by argument("OUTPUT_DIR", help = "Same as -o").path().optional()
+    private val outputDirOption by option("-o", "--output", help = "Output directory; default: 'outputDir' in settings.yml, " +
+        "else the current directory").path()
     private val all by option("--all", help = "Render every score (*.mscz) in the project directory").flag()
     private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A; " +
         "'tutti' for the tutti file").split(",").default(emptyList())
@@ -146,7 +149,8 @@ class RenderCommand : CliktCommand(name = "render") {
 
     override fun run() {
         val settings = Settings.load().overriddenBy(Settings(musescore = museScorePath))
-        val out = outputDir ?: settings.outputPath ?: Path("")
+        if (outputDirArgument != null && outputDirOption != null) throw UsageError("Give the output directory once: as OUTPUT_DIR or with -o")
+        val out = outputDirOption ?: outputDirArgument ?: settings.outputPath ?: Path("")
         echo("Output: ${out.toAbsolutePath().normalize()}")
         val single = scorePath
         if (!all) {
