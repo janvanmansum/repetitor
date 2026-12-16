@@ -108,7 +108,7 @@ class BeatTrackTest {
             val planner = PracticePlanner(config)
             val prepared = planner.prepare(score)
             val beat = prepared.parts.single { planner.role(it) == Role.BEAT }
-            return planner.plan(prepared).map { it.mix.getValue(beat.id) } // S1, P, SP
+            return planner.plan(prepared).map { it.mix.getValue(beat.id) } // S1, P, TUTTI
         }
         val muted = TrackSetting(mute = true)
         val part = TrackSetting(Config.DEFAULT_MIX.beatDb!!)

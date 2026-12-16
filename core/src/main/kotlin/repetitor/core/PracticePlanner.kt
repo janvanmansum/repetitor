@@ -122,8 +122,8 @@ class PracticePlanner(private val config: Config) {
     fun label(part: Part): String = config.labels[part.name] ?: abbreviate(part.name)
 
     /**
-     * @param only labels or part names (any case) to make files for; empty means all voices. [TUTTI] or the label
-     *   of the file with all voices (e.g. "SATB") asks for that file, also when [tutti] is false.
+     * @param only labels or part names (any case) to make files for; empty means all voices. [TUTTI] (any case)
+     *   asks for the tutti file, also when [tutti] is false.
      * @param tutti also make the tutti file: all voices as balanced in the score
      */
     fun plan(score: Score, only: Collection<String> = emptyList(), tutti: Boolean = true): List<Variant> {
@@ -133,7 +133,8 @@ class PracticePlanner(private val config: Config) {
             throw RepetitorException("No voices found in ${score.path.fileName}. Use 'voices:' in the score's settings file.")
         }
         val labels = voices.associateWith(::label)
-        val duplicates = labels.values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        val duplicates = labels.values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys +
+            labels.values.filter { it.equals(TUTTI, true) } // the tutti file has that label
         if (duplicates.isNotEmpty()) {
             throw RepetitorException(
                 "Several voices get the label ${duplicates.joinToString()}. " +
@@ -141,8 +142,7 @@ class PracticePlanner(private val config: Config) {
             )
         }
 
-        val allLabel = tuttiLabel(labels.values)
-        val (tuttiAsked, voiceNames) = only.partition { it.equals(TUTTI, true) || it.equals(allLabel, true) }
+        val (tuttiAsked, voiceNames) = only.partition { it.equals(TUTTI, true) }
         val unknown = voiceNames.filter { name -> voices.none { it.name.equals(name, true) || labels[it].equals(name, true) } }
         if (unknown.isNotEmpty()) {
             val known = (labels.values + listOfNotNull(TUTTI.takeIf { voices.size > 1 })).joinToString()
@@ -163,7 +163,7 @@ class PracticePlanner(private val config: Config) {
                     if (dynamics.changesScore) Dynamics.apply(score, dynamics, voice, ::role) else null, voice))
             }
             if ((tutti || tuttiAsked.isNotEmpty()) && voices.size > 1) {
-                add(Variant(allLabel, "all voices", tuttiMix(score, sectionDb),
+                add(Variant(TUTTI_LABEL, "all voices", tuttiMix(score, sectionDb),
                     if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, null, ::role) else null))
             }
         }
@@ -210,20 +210,16 @@ class PracticePlanner(private val config: Config) {
     private fun beatSetting(on: Boolean, gainDb: Double) = if (on) TrackSetting(gainDb) else TrackSetting(mute = true)
 
     companion object {
-        /** In [plan]'s `only`: the file with all voices, whatever its label. */
+        /** In [plan]'s `only` (any case): the tutti file. */
         const val TUTTI = "tutti"
+
+        /** The label of the tutti file, as in Stuk-TUTTI.mp3. */
+        const val TUTTI_LABEL = "TUTTI"
 
         /** "Soprano 2" -> "S2", "Mezzo Soprano" -> "MS". */
         fun abbreviate(name: String): String =
             name.split(' ', '-', '_').filter { it.isNotEmpty() }.joinToString("") { word ->
                 if (word.all { it.isDigit() }) word else word.first().uppercase()
             }
-
-        /** Labels S1, S2, A, T, Bar, B -> "SATB", as in the old Python version. */
-        fun tuttiLabel(labels: Collection<String>): String {
-            val letters = labels.map { it.first().uppercaseChar() }.toSet()
-            val label = "SATB".filter { it in letters } + (letters - "SATB".toSet()).sorted().joinToString("")
-            return if (label.length > 1) label else "tutti"
-        }
     }
 }

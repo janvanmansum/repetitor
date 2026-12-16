@@ -29,10 +29,10 @@ repetitor config                      # waar staan de instellingen, welke MuseSc
 repetitor config --init               # schrijf settings.yml en score-defaults.yml met de standaardwaarden
 repetitor info Stuk.mscz              # partijen, rol, label, huidige mixer
 repetitor init Stuk.mscz              # schrijf Stuk.repetitor.yml met de gevonden partijen en labels
-repetitor render Stuk.mscz uit/       # per stem een MP3 + SATB
+repetitor render Stuk.mscz uit/       # per stem een MP3 + Stuk-TUTTI.mp3
 repetitor render Stuk.mscz            # naar de outputDir uit settings.yml (anders de huidige directory)
 repetitor render Stuk.mscz uit/ -p S1,A --pan 0.6 -b 192
-repetitor render Stuk.mscz uit/ -p tutti  # alleen het bestand met alle stemmen (ook: -p SATB)
+repetitor render Stuk.mscz uit/ -p tutti  # alleen het tutti-bestand
 repetitor render -n Stuk.mscz uit/    # alleen tonen wat er gemaakt zou worden
 repetitor render --beat Stuk.mscz uit/  # met een beatspoor (zie hieronder)
 repetitor render --piano Stuk.mscz uit/ # met een piano die de eigen stem meespeelt
@@ -66,7 +66,7 @@ De instellingen voor een partituur worden gelaagd: ingebouwde standaardwaarden <
 ### Partijbestanden en tutti-bestand
 
 `render` maakt per stem een **partijbestand** (`Stuk-S1.mp3`: die stem harder dan de andere) en een **tutti-bestand**
-met alle stemmen (`Stuk-SATB.mp3`). Wat alleen voor de partijbestanden geldt staat onder `part:`, wat alleen voor het
+met alle stemmen (`Stuk-TUTTI.mp3`). Wat alleen voor de partijbestanden geldt staat onder `part:`, wat alleen voor het
 tutti-bestand geldt onder `tutti:`. Bovenaan staat wat voor alle bestanden geldt: `voices`, `labels`, `sections`,
 `sounds`, `skip`, `beat: groups`, `soundProfile` en `bitrate`. Aan/uit mag als `yes`/`no` of `true`/`false`.
 

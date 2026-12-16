@@ -21,7 +21,7 @@ class PracticePlannerTest {
     @Test
     fun `one file per voice plus tutti`() {
         val variants = PracticePlanner(noSounds).plan(score)
-        assertEquals(listOf("S1", "A", "SA"), variants.map { it.label })
+        assertEquals(listOf("S1", "A", "TUTTI"), variants.map { it.label })
     }
 
     @Test
@@ -42,9 +42,9 @@ class PracticePlannerTest {
     @Test
     fun `-p tutti makes only the file with all voices`() {
         val planner = PracticePlanner(noSounds)
-        assertEquals(listOf("SA"), planner.plan(score, only = listOf("tutti"), tutti = false).map { it.label })
-        assertEquals(listOf("SA"), planner.plan(score, only = listOf("sa"), tutti = false).map { it.label }, "by its label")
-        assertEquals(listOf("A", "SA"), planner.plan(score, only = listOf("A", "TUTTI"), tutti = false).map { it.label })
+        assertEquals(listOf("TUTTI"), planner.plan(score, only = listOf("tutti"), tutti = false).map { it.label })
+        assertEquals(listOf("A", "TUTTI"), planner.plan(score, only = listOf("A", "TUTTI"), tutti = false).map { it.label })
+        assertFailsWith<RepetitorException>("the old SATB-style label is gone") { planner.plan(score, only = listOf("SA")) }
         assertEquals(listOf("S1"), planner.plan(score, only = listOf("S1"), tutti = false).map { it.label }, "not without asking")
     }
 
@@ -95,7 +95,7 @@ class PracticePlannerTest {
     @Test
     fun `a split section is shared out, but the practised voice keeps its level`() {
         val variants = PracticePlanner(noSounds).plan(splitScore)
-        assertEquals(listOf("S1", "S2", "A", "SA"), variants.map { it.label })
+        assertEquals(listOf("S1", "S2", "A", "TUTTI"), variants.map { it.label })
         val (soprano, mezzo, _, tutti) = variants
         assertEquals(0.0, gain(soprano, "1"))
         assertEquals(-16 - 3.0103, gain(soprano, "2"), 0.001)
@@ -146,8 +146,12 @@ class PracticePlannerTest {
     fun abbreviations() {
         assertEquals("S2", PracticePlanner.abbreviate("Soprano 2"))
         assertEquals("MS", PracticePlanner.abbreviate("Mezzo-Soprano"))
-        assertEquals("SATB", PracticePlanner.tuttiLabel(listOf("B", "Bar", "T", "A2", "A1", "S1")))
-        assertEquals("tutti", PracticePlanner.tuttiLabel(listOf("S1", "S2")))
+    }
+
+    @Test
+    fun `a voice may not get the label of the tutti file`() {
+        val config = noSounds.overriddenBy(Config(labels = mapOf("Soprano" to "Tutti")))
+        assertFailsWith<RepetitorException> { PracticePlanner(config).plan(score) }
     }
 
     @Test

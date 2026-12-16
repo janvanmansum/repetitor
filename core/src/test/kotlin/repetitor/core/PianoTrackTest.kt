@@ -54,6 +54,6 @@ class PianoTrackTest {
         val s = variants.getValue("S1")
         assertEquals(TrackSetting(Config.DEFAULT_MIX.pianoDb!!, -0.5), s.mix.getValue(pianos[0].id))
         assertTrue(s.mix.getValue(pianos[1].id).mute)
-        assertTrue(pianos.all { variants.getValue("SP").mix.getValue(it.id).mute }, "no piano in the tutti file")
+        assertTrue(pianos.all { variants.getValue("TUTTI").mix.getValue(it.id).mute }, "no piano in the tutti file")
     }
 }
