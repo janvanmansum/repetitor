@@ -118,7 +118,8 @@ class PracticePlanner(private val config: Config) {
     fun label(part: Part): String = config.labels[part.name] ?: abbreviate(part.name)
 
     /**
-     * @param only labels or part names (any case) to make files for; empty means all voices
+     * @param only labels or part names (any case) to make files for; empty means all voices. [TUTTI] or the label
+     *   of the file with all voices (e.g. "SATB") asks for that file, also when [tutti] is false.
      * @param tutti also make a file with all voices at the level saved in the score
      * @param minusOne also make, for each voice, a file without that voice
      */
@@ -137,13 +138,19 @@ class PracticePlanner(private val config: Config) {
             )
         }
 
-        val unknown = only.filter { name -> voices.none { it.name.equals(name, true) || labels[it].equals(name, true) } }
+        val allLabel = tuttiLabel(labels.values)
+        val (tuttiAsked, voiceNames) = only.partition { it.equals(TUTTI, true) || it.equals(allLabel, true) }
+        val unknown = voiceNames.filter { name -> voices.none { it.name.equals(name, true) || labels[it].equals(name, true) } }
         if (unknown.isNotEmpty()) {
-            throw RepetitorException("Unknown voice(s): ${unknown.joinToString()}. Known: ${labels.values.joinToString()}")
+            val known = (labels.values + listOfNotNull(TUTTI.takeIf { voices.size > 1 })).joinToString()
+            throw RepetitorException("Unknown voice(s): ${unknown.joinToString()}. Known: $known")
+        }
+        if (tuttiAsked.isNotEmpty() && voices.size < 2) {
+            throw RepetitorException("${score.path.fileName} has one voice, so there is no file with all voices")
         }
         val sectionDb = sections(score).flatMap { s -> s.voices.map { it to s.gainDb } }.toMap()
         val selected = if (only.isEmpty()) voices else voices.filter { v ->
-            only.any { v.name.equals(it, true) || labels[v].equals(it, true) }
+            voiceNames.any { v.name.equals(it, true) || labels[v].equals(it, true) }
         }
         val allVoicesScore by lazy { if (dynamics.changesOtherFiles) Dynamics.apply(score, dynamics, null, ::role) else null }
 
@@ -154,7 +161,7 @@ class PracticePlanner(private val config: Config) {
                     if (dynamics.changesVoiceFiles) Dynamics.apply(score, dynamics, voice, ::role) else null, voice))
                 if (minusOne) add(Variant("$label-minus", "without ${voice.name}", minusOneMix(score, voice, sectionDb), allVoicesScore))
             }
-            if (tutti && voices.size > 1) add(Variant(tuttiLabel(labels.values), "all voices", tuttiMix(score, sectionDb), allVoicesScore))
+            if ((tutti || tuttiAsked.isNotEmpty()) && voices.size > 1) add(Variant(allLabel, "all voices", tuttiMix(score, sectionDb), allVoicesScore))
         }
     }
 
@@ -194,6 +201,9 @@ class PracticePlanner(private val config: Config) {
         mix(score, { TrackSetting(sectionDb.getValue(it)) }, TrackSetting())
 
     companion object {
+        /** In [plan]'s `only`: the file with all voices, whatever its label. */
+        const val TUTTI = "tutti"
+
         /** "Soprano 2" -> "S2", "Mezzo Soprano" -> "MS". */
         fun abbreviate(name: String): String =
             name.split(' ', '-', '_').filter { it.isNotEmpty() }.joinToString("") { word ->

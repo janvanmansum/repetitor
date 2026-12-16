@@ -40,6 +40,21 @@ class PracticePlannerTest {
     }
 
     @Test
+    fun `-p tutti makes only the file with all voices`() {
+        val planner = PracticePlanner(noSounds)
+        assertEquals(listOf("SA"), planner.plan(score, only = listOf("tutti"), tutti = false).map { it.label })
+        assertEquals(listOf("SA"), planner.plan(score, only = listOf("sa"), tutti = false).map { it.label }, "by its label")
+        assertEquals(listOf("A", "SA"), planner.plan(score, only = listOf("A", "TUTTI"), tutti = false).map { it.label })
+        assertEquals(listOf("S1"), planner.plan(score, only = listOf("S1"), tutti = false).map { it.label }, "not without asking")
+    }
+
+    @Test
+    fun `-p tutti with one voice is refused`() {
+        val config = noSounds.overriddenBy(Config(voices = listOf("Soprano")))
+        assertFailsWith<RepetitorException> { PracticePlanner(config).plan(score, only = listOf("tutti")) }
+    }
+
+    @Test
     fun `minus one mutes the voice and leaves the rest as in the score`() {
         val variants = PracticePlanner(noSounds).plan(score, only = listOf("alto"), tutti = false, minusOne = true)
         assertEquals(listOf("A", "A-minus"), variants.map { it.label })

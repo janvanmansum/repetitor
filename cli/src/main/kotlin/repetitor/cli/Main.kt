@@ -114,9 +114,10 @@ class RenderCommand : CliktCommand(name = "render") {
 
     private val scorePath by argument("SCORE").path(mustExist = true, canBeDir = false)
     private val outputDir by argument("OUTPUT_DIR", help = "Default: 'outputDir' in settings.yml, else the current directory").path().optional()
-    private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A").split(",").default(emptyList())
+    private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A; " +
+        "'tutti' (or its label, e.g. SATB) for the file with all voices").split(",").default(emptyList())
     private val minusOne by option("--minus-one", help = "Also make a file without each voice").flag()
-    private val noTutti by option("--no-tutti", help = "Don't make the file with all voices").flag()
+    private val noTutti by option("--no-tutti", help = "Don't make the file with all voices (unless -p asks for it)").flag()
     private val tutti by option("--tutti", help = "Make the file with all voices also when using --parts").flag()
     private val pan by option("--pan", help = "0..1: put the voice left and the other voices right").double()
     private val focusDb by option("--focus-db", help = "Gain of the practised voice in dB").double()

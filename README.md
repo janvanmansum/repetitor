@@ -32,6 +32,7 @@ repetitor init Stuk.mscz              # schrijf Stuk.repetitor.yml met de gevond
 repetitor render Stuk.mscz uit/       # per stem een MP3 + SATB
 repetitor render Stuk.mscz            # naar de outputDir uit settings.yml (anders de huidige directory)
 repetitor render Stuk.mscz uit/ -p S1,A --pan 0.6 --minus-one -b 192
+repetitor render Stuk.mscz uit/ -p tutti  # alleen het bestand met alle stemmen (ook: -p SATB)
 repetitor render -n Stuk.mscz uit/    # alleen tonen wat er gemaakt zou worden
 repetitor render --beat Stuk.mscz uit/  # met een beatspoor (zie hieronder)
 repetitor render --piano Stuk.mscz uit/ # met een piano die de eigen stem meespeelt
