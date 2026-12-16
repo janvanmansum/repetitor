@@ -1,0 +1,58 @@
+package repetitor.core
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
+import com.fasterxml.jackson.module.kotlin.KotlinFeature
+import com.fasterxml.jackson.module.kotlin.KotlinModule
+import com.fasterxml.jackson.module.kotlin.readValue
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.Path
+
+/**
+ * Settings of repetitor itself, not of a score: read from settings.yml in the config directory.
+ * The defaults for scores are in a file of their own ([Config.defaultsPath]).
+ */
+data class Settings(
+    /** Path to the MuseScore executable; found automatically when not set. */
+    val musescore: String? = null,
+    /** The directory with the scores. A relative [outputDir] is taken relative to it. */
+    val projectDir: String? = null,
+    /** Where the MP3s go when no output directory is given on the command line. */
+    val outputDir: String? = null,
+) {
+    fun overriddenBy(other: Settings?): Settings = if (other == null) this else Settings(
+        musescore = other.musescore ?: musescore,
+        projectDir = other.projectDir ?: projectDir,
+        outputDir = other.outputDir ?: outputDir,
+    )
+
+    /** [projectDir] with ~ expanded, or null. */
+    val projectPath: Path? get() = projectDir?.let { Path(expandHome(it)) }
+
+    /** [outputDir] with ~ expanded and, when relative, resolved against [projectDir]; or null. */
+    val outputPath: Path?
+        get() = outputDir?.let { dir ->
+            val path = Path(expandHome(dir))
+            projectPath?.takeIf { !path.isAbsolute }?.resolve(path) ?: path
+        }
+
+    companion object {
+        private val yaml = ObjectMapper(YAMLFactory())
+            .registerModule(KotlinModule.Builder().enable(KotlinFeature.NullIsSameAsDefault).build())
+
+        fun path(): Path = Config.configDir().resolve("settings.yml")
+
+        fun load(path: Path = path()): Settings {
+            if (!Files.isRegularFile(path)) return Settings()
+            return try {
+                yaml.readValue<Settings?>(path.toFile()) ?: Settings() // an empty file reads as null
+            } catch (e: Exception) {
+                throw RepetitorException("Error in $path: ${e.message?.lineSequence()?.first()}", e)
+            }
+        }
+
+        private fun expandHome(path: String): String =
+            path.replaceFirst(Regex("^~(?=/|\\\\|$)"), Regex.escapeReplacement(System.getProperty("user.home")))
+    }
+}

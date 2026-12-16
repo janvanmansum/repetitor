@@ -104,12 +104,11 @@ data class SectionConfig(
 data class Levels(val focusDb: Double, val otherVoicesDb: Double, val accompanimentDb: Double, val pan: Double, val beatDb: Double, val pianoDb: Double)
 
 /**
- * Settings, read from three layers that override each other in this order:
- * built-in defaults, the global config file, the file next to the score (Name.repetitor.yml), and command-line options.
+ * Settings for a score, read from layers that override each other in this order: built-in defaults, the defaults
+ * for every score ([defaultsPath]), the file next to the score (Name.repetitor.yml), and command-line options.
+ * Settings of repetitor itself (MuseScore, directories) are in [Settings].
  */
 data class Config(
-    /** Path to the MuseScore executable; found automatically when not set. */
-    val musescore: String? = null,
     /** "MuseScore Basic" or "Muse Sounds"; the score's own profile when not set. */
     val soundProfile: String? = null,
     /** MP3 bitrate in kbps; MuseScore's default (128) when not set. */
@@ -132,7 +131,6 @@ data class Config(
     val sections: Map<String, SectionConfig>? = null,
 ) {
     fun overriddenBy(other: Config?): Config = if (other == null) this else Config(
-        musescore = other.musescore ?: musescore,
         soundProfile = other.soundProfile ?: soundProfile,
         bitrate = other.bitrate ?: bitrate,
         mix = (mix ?: MixConfig()).overriddenBy(other.mix),
@@ -212,20 +210,30 @@ data class Config(
             }
         }
 
-        fun globalConfigPath(): Path {
+        /** The directory with settings.yml and score-defaults.yml. */
+        fun configDir(): Path {
             val home = System.getProperty("user.home")
             val os = System.getProperty("os.name").lowercase()
             return when {
-                os.contains("win") -> Path(System.getenv("APPDATA") ?: home, "repetitor", "config.yml")
-                os.contains("mac") -> Path(home, "Library", "Application Support", "repetitor", "config.yml")
-                else -> Path(System.getenv("XDG_CONFIG_HOME") ?: "$home/.config", "repetitor", "config.yml")
+                os.contains("win") -> Path(System.getenv("APPDATA") ?: home, "repetitor")
+                os.contains("mac") -> Path(home, "Library", "Application Support", "repetitor")
+                else -> Path(System.getenv("XDG_CONFIG_HOME") ?: "$home/.config", "repetitor")
             }
         }
+
+        /** The defaults for every score; the place `config --init` writes to. */
+        fun defaultsPath(): Path = configDir().resolve("score-defaults.yml")
+
+        /** The file of the defaults under its old name, from before settings.yml existed. */
+        fun legacyDefaultsPath(): Path = configDir().resolve("config.yml")
+
+        /** The defaults file that is read: [defaultsPath], or the old config.yml as long as that is not renamed. */
+        fun defaultsFile(): Path = defaultsPath().takeIf { Files.exists(it) || !Files.exists(legacyDefaultsPath()) } ?: legacyDefaultsPath()
 
         /** Stuk.mscz -> Stuk.repetitor.yml in the same directory. */
         fun scoreConfigPath(score: Path): Path = score.resolveSibling(score.name.removeSuffix(".mscz") + ".repetitor.yml")
 
         fun forScore(score: Path): Config =
-            DEFAULTS.overriddenBy(load(globalConfigPath())).overriddenBy(load(scoreConfigPath(score)))
+            DEFAULTS.overriddenBy(load(defaultsFile())).overriddenBy(load(scoreConfigPath(score)))
     }
 }

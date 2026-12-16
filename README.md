@@ -25,11 +25,12 @@ Stemmen worden herkend aan het instrument (alles wat in MuseScore een `voice.*`-
 ## Gebruik
 
 ```shell
-repetitor config                      # waar staat de globale config, welke MuseScore wordt gebruikt
-repetitor config --init               # schrijf een globale config met de standaardwaarden
+repetitor config                      # waar staan de instellingen, welke MuseScore wordt gebruikt
+repetitor config --init               # schrijf settings.yml en score-defaults.yml met de standaardwaarden
 repetitor info Stuk.mscz              # partijen, rol, label, huidige mixer
 repetitor init Stuk.mscz              # schrijf Stuk.repetitor.yml met de gevonden partijen en labels
 repetitor render Stuk.mscz uit/       # per stem een MP3 + SATB
+repetitor render Stuk.mscz            # naar de outputDir uit settings.yml (anders de huidige directory)
 repetitor render Stuk.mscz uit/ -p S1,A --pan 0.6 --minus-one -b 192
 repetitor render -n Stuk.mscz uit/    # alleen tonen wat er gemaakt zou worden
 repetitor render --beat Stuk.mscz uit/  # met een beatspoor (zie hieronder)
@@ -38,7 +39,24 @@ repetitor render --score-sounds Stuk.mscz uit/  # klanken uit de partituur, niet
 repetitor render --others cap Stuk.mscz uit/    # andere stemmen nooit harder dan de eigen stem
 ```
 
-Instellingen worden gelaagd: ingebouwde standaardwaarden < globale config (`~/.config/repetitor/config.yml`) <
+## Instellingen
+
+In `~/.config/repetitor/` staan twee bestanden:
+
+- `settings.yml`: instellingen van repetitor zelf: waar MuseScore staat (`musescore`), de projectdirectory met de
+  partituren (`projectDir`) en de directory voor de MP3's (`outputDir`). Geef je bij `render` geen OUTPUT_DIR op,
+  dan gaan de bestanden naar `outputDir`; een relatief pad daarin geldt ten opzichte van `projectDir`. `~` mag.
+  Elke bestandsnaam begint met de naam van de partituur, dus één directory voor alle stukken gaat goed.
+- `score-defaults.yml`: de standaardwaarden voor elke partituur (mix, dynamiek, klanken, secties, ...). Heette eerder
+  `config.yml`; zolang `score-defaults.yml` niet bestaat, wordt `config.yml` nog gelezen.
+
+```yaml
+# settings.yml
+projectDir: ~/Koor
+outputDir: mp3          # -> ~/Koor/mp3
+```
+
+De instellingen voor een partituur worden gelaagd: ingebouwde standaardwaarden < `score-defaults.yml` <
 `Stuk.repetitor.yml` naast de partituur < opties op de commandoregel.
 
 ## Klank per stem

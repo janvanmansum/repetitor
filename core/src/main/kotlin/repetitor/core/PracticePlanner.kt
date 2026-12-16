@@ -76,7 +76,7 @@ class PracticePlanner(private val config: Config) {
      */
     fun sections(score: Score): List<Section> {
         val configured = config.sections.orEmpty()
-        val where = "'sections' in ${Config.scoreConfigPath(score.path).fileName} or ${Config.globalConfigPath()}"
+        val where = "'sections' in ${Config.scoreConfigPath(score.path).fileName} or ${Config.defaultsFile()}"
         configured.forEach { (name, section) ->
             val size = section.size ?: throw RepetitorException("Section '$name' has no size; set it in $where")
             if (!(size > 0)) throw RepetitorException("Section '$name' has size $size; it must be more than 0")

@@ -91,7 +91,7 @@ class MuseScore(val executable: Path) {
                 return MuseScore(path)
             }
             return candidates().firstOrNull()?.let(::MuseScore) ?: throw RepetitorException(
-                "MuseScore Studio 4 not found. Set 'musescore:' in ${Config.globalConfigPath()}, " +
+                "MuseScore Studio 4 not found. Set 'musescore:' in ${Settings.path()}, " +
                     "set the MUSESCORE environment variable, or use --musescore."
             )
         }

@@ -13,6 +13,7 @@ import repetitor.core.Renderer
 import repetitor.core.Role
 import repetitor.core.Score
 import repetitor.core.Section
+import repetitor.core.Settings
 import repetitor.core.Sound
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
@@ -110,7 +111,7 @@ class RenderCommand : CliktCommand(name = "render") {
     """.trimIndent()
 
     private val scorePath by argument("SCORE").path(mustExist = true, canBeDir = false)
-    private val outputDir by argument("OUTPUT_DIR", help = "Default: the current directory").path().optional()
+    private val outputDir by argument("OUTPUT_DIR", help = "Default: 'outputDir' in settings.yml, else the current directory").path().optional()
     private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A").split(",").default(emptyList())
     private val minusOne by option("--minus-one", help = "Also make a file without each voice").flag()
     private val noTutti by option("--no-tutti", help = "Don't make the file with all voices").flag()
@@ -139,8 +140,8 @@ class RenderCommand : CliktCommand(name = "render") {
     private val dryRun by option("-n", "--dry-run", help = "Only show what would be made").flag()
 
     override fun run() {
+        val settings = Settings.load().overriddenBy(Settings(musescore = museScorePath))
         val fromCommandLine = Config(
-            musescore = museScorePath,
             soundProfile = soundProfile,
             bitrate = bitrate,
             mix = MixConfig(focusDb = focusDb, otherVoicesDb = othersDb, accompanimentDb = accompanimentDb, pan = pan, beatDb = beatDb, pianoDb = pianoDb),
@@ -156,7 +157,8 @@ class RenderCommand : CliktCommand(name = "render") {
         val variants = planner.plan(
             score, only = parts, tutti = !noTutti && (parts.isEmpty() || tutti), minusOne = minusOne,
         )
-        val out = outputDir ?: Path("")
+        val out = outputDir ?: settings.outputPath ?: Path("")
+        echo("Output: ${out.toAbsolutePath().normalize()}")
         val levels = config.levels
         echo("Levels: voice %+.1f dB, other voices %+.1f dB, accompaniment %+.1f dB, pan %.2f".format(
             levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan))
@@ -173,7 +175,7 @@ class RenderCommand : CliktCommand(name = "render") {
         }
         if (dryRun) return
 
-        val museScore = MuseScore.locate(config.musescore)
+        val museScore = MuseScore.locate(settings.musescore)
 
         museScore.metronomeWarning()?.let { echo("Warning: $it", err = true) }
         echo("Exporting ${variants.size} files with ${museScore.executable} ...")
@@ -197,7 +199,7 @@ class InitCommand : CliktCommand(name = "init") {
         val others = score.parts.filter { planner.role(it) != Role.VOICE }
 
         val text = buildString {
-            appendLine("# repetitor settings for ${scorePath.name}. These override ${Config.globalConfigPath()}.")
+            appendLine("# repetitor settings for ${scorePath.name}. These override ${Config.defaultsFile()}.")
             appendLine()
             appendLine("# Parts that get their own practice file.")
             appendLine("voices:")
@@ -254,32 +256,64 @@ class InitCommand : CliktCommand(name = "init") {
 }
 
 class ConfigCommand : CliktCommand(name = "config") {
-    override fun help(context: Context) = "Show where the global settings are, and which MuseScore will be used."
-    private val init by option("--init", help = "Write a global settings file with the defaults (asks before overwriting an existing one)").flag()
+    override fun help(context: Context) = "Show where the settings files are, and which MuseScore will be used."
+    private val init by option("--init", help = "Write settings.yml and score-defaults.yml with the defaults (asks before overwriting an existing file)").flag()
 
     override fun run() {
-        val path = Config.globalConfigPath()
+        val settingsPath = Settings.path()
+        val defaultsPath = Config.defaultsPath()
         if (init) {
-            if (path.exists() && !confirm("This will overwrite the existing configuration file $path. Is this okay?")) {
-                echo("Not changed: $path")
-            } else {
-                Files.createDirectories(path.parent)
-                Files.writeString(path, defaultGlobalConfig())
-                echo("Wrote $path")
-            }
+            write(settingsPath, defaultSettings())
+            write(defaultsPath, defaultScoreDefaults())
         }
-        echo("Global settings: $path${if (path.exists()) "" else " (not present; using defaults)"}")
-        val config = Config.DEFAULTS.overriddenBy(Config.load(path))
-        val museScore = runCatching { MuseScore.locate(config.musescore).executable.toString() }
+        val settings = Settings.load(settingsPath)
+        echo("Settings:        $settingsPath${if (settingsPath.exists()) "" else " (not present; using defaults)"}")
+        echo("Score defaults:  ${describeDefaultsFile()}")
+        echo("Project dir:     ${settings.projectPath ?: "(not set)"}")
+        echo("Output dir:      ${settings.outputPath ?: "(not set; the current directory)"}")
+        val museScore = runCatching { MuseScore.locate(settings.musescore).executable.toString() }
         echo("MuseScore:       ${museScore.getOrElse { it.message }}")
         MuseScore.candidates().drop(1).forEach { echo("                 (also found: $it)") }
     }
 
-    private fun defaultGlobalConfig(): String = buildString {
-        appendLine("# Global repetitor settings. A Name.repetitor.yml next to a score overrides these for that score.")
+    private fun describeDefaultsFile(): String {
+        val path = Config.defaultsPath()
+        val legacy = Config.legacyDefaultsPath()
+        return when {
+            Config.defaultsFile() == legacy -> "$legacy (old name; rename it to ${path.name})"
+            path.exists() && legacy.exists() -> "$path ($legacy is no longer read)"
+            path.exists() -> path.toString()
+            else -> "$path (not present; using defaults)"
+        }
+    }
+
+    private fun write(path: Path, text: String) {
+        if (path.exists() && !confirm("This will overwrite the existing file $path. Is this okay?")) {
+            echo("Not changed: $path")
+        } else {
+            Files.createDirectories(path.parent)
+            Files.writeString(path, text)
+            echo("Wrote $path")
+        }
+    }
+
+    private fun defaultSettings(): String = buildString {
+        appendLine("# Settings of repetitor itself. The defaults for scores are in ${Config.defaultsPath().name}.")
         appendLine()
         appendLine("# MuseScore executable; found automatically when not set.")
         appendLine("# musescore: /opt/musescore/MuseScore-Studio.AppImage")
+        appendLine()
+        appendLine("# The directory with your scores. A relative outputDir is taken relative to it.")
+        appendLine("# projectDir: ~/Koor")
+        appendLine()
+        appendLine("# Where 'repetitor render' puts the MP3s when no output directory is given; the current directory")
+        appendLine("# when not set. Every file name starts with the name of the score, so one directory for all scores works.")
+        appendLine("# outputDir: mp3")
+    }
+
+    private fun defaultScoreDefaults(): String = buildString {
+        appendLine("# Defaults for every score. A Name.repetitor.yml next to a score overrides these for that score.")
+        appendLine("# Settings of repetitor itself (MuseScore, directories) are in ${Settings.path().name}.")
         appendLine()
         appendLine("# \"MuseScore Basic\" or \"MuseSounds\"; the score's own sound profile when not set.")
         appendLine("# soundProfile: MuseSounds")
