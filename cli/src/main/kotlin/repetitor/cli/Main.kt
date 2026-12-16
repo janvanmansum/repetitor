@@ -18,6 +18,7 @@ import repetitor.core.Sound
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
+import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.parse
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.arguments.argument
@@ -111,10 +112,13 @@ class RenderCommand : CliktCommand(name = "render") {
         Levels are relative to the mix saved in the score, so balance the voices in MuseScore's mixer first.
         The options for levels, dynamics, piano and beat are for the part files; the tutti file has its own
         settings under 'tutti:'.
+
+        With --all, every score in the project directory ('projectDir' in settings.yml) is rendered to 'outputDir'.
     """.trimIndent()
 
-    private val scorePath by argument("SCORE").path(mustExist = true, canBeDir = false)
+    private val scorePath by argument("SCORE", help = "The score; leave out with --all").path(mustExist = true, canBeDir = false).optional()
     private val outputDir by argument("OUTPUT_DIR", help = "Default: 'outputDir' in settings.yml, else the current directory").path().optional()
+    private val all by option("--all", help = "Render every score (*.mscz) in the project directory").flag()
     private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A; " +
         "'tutti' for the tutti file").split(",").default(emptyList())
     private val noTutti by option("--no-tutti", help = "Don't make the tutti file (unless -p asks for it)").flag()
@@ -142,6 +146,45 @@ class RenderCommand : CliktCommand(name = "render") {
 
     override fun run() {
         val settings = Settings.load().overriddenBy(Settings(musescore = museScorePath))
+        val out = outputDir ?: settings.outputPath ?: Path("")
+        echo("Output: ${out.toAbsolutePath().normalize()}")
+        val single = scorePath
+        if (!all) {
+            if (single == null) throw UsageError("Give a SCORE, or use --all for every score in the project directory")
+            renderScore(single, settings, out)
+            return
+        }
+        if (single != null) throw UsageError("Give no SCORE with --all; the scores come from 'projectDir' in ${Settings.path()}")
+        val project = settings.projectPath ?: throw RepetitorException("--all needs 'projectDir' in ${Settings.path()}")
+        if (!Files.isDirectory(project)) throw RepetitorException("Project directory $project does not exist")
+        val scores = Files.list(project).use { files ->
+            files.filter { Files.isRegularFile(it) && it.name.endsWith(".mscz") && !it.name.startsWith(".") }.sorted().toList()
+        }
+        if (scores.isEmpty()) throw RepetitorException("No scores (*.mscz) in $project")
+        echo("${scores.size} score(s) in $project")
+
+        val failed = linkedMapOf<Path, String>()
+        for (score in scores) {
+            echo()
+            echo("== ${score.name}")
+            try {
+                renderScore(score, settings, out)
+            } catch (e: Exception) { // e.g. a damaged score: go on with the others
+                val why = (e as? RepetitorException)?.message ?: e.toString()
+                echo("Error: $why", err = true)
+                failed[score] = why
+            }
+        }
+        echo()
+        val done = scores.size - failed.size
+        echo("${if (dryRun) "Checked" else "Rendered"} $done of ${scores.size} score(s).")
+        if (failed.isNotEmpty()) {
+            throw RepetitorException("${failed.size} score(s) failed:\n" + failed.entries.joinToString("\n") { (score, why) -> "  ${score.name}: $why" })
+        }
+    }
+
+    /** Shows what will be made for [scorePath] and, unless --dry-run, makes it and writes its render.yml. */
+    private fun renderScore(scorePath: Path, settings: Settings, out: Path) {
         val fromCommandLine = Config(
             soundProfile = soundProfile,
             bitrate = bitrate,
@@ -158,8 +201,6 @@ class RenderCommand : CliktCommand(name = "render") {
         val original = Score.open(scorePath)
         val score = planner.prepare(original)
         val variants = planner.plan(score, only = parts, tutti = !noTutti && (parts.isEmpty() || tutti))
-        val out = outputDir ?: settings.outputPath ?: Path("")
-        echo("Output: ${out.toAbsolutePath().normalize()}")
         val levels = config.levels
         val tuttiLevels = config.tuttiLevels
         echo("Part files:  voice %+.1f dB, other voices %+.1f dB, accompaniment %+.1f dB, pan %.2f; dynamics %s".format(
@@ -176,10 +217,11 @@ class RenderCommand : CliktCommand(name = "render") {
         }
         if (dryRun) return
 
-        val museScore = MuseScore.locate(settings.musescore)
+        val museScore = this.museScore ?: MuseScore.locate(settings.musescore).also {
+            this.museScore = it
+            it.metronomeWarning()?.let { warning -> echo("Warning: $warning", err = true) }
+        }
         val used = RenderRecord.settingsUsed(config, original)
-
-        museScore.metronomeWarning()?.let { echo("Warning: $it", err = true) }
         echo("Exporting ${variants.size} files with ${museScore.executable} ...")
         val start = System.nanoTime()
         val files = Renderer(museScore).render(score, variants, out, config.soundProfile, config.bitrate, workDir)
@@ -189,6 +231,9 @@ class RenderCommand : CliktCommand(name = "render") {
         val archived = RenderRecord.write(scorePath, RenderRecord.text(scorePath, used, header), settings.historyPath(scorePath))
         echo("Settings used: ${RenderRecord.path(scorePath)}${archived?.let { " (previous one: $it)" } ?: ""}")
     }
+
+    /** Found at the first score that is exported, then used for the others. */
+    private var museScore: MuseScore? = null
 }
 
 class InitCommand : CliktCommand(name = "init") {

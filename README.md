@@ -31,6 +31,8 @@ repetitor info Stuk.mscz              # partijen, rol, label, huidige mixer
 repetitor init Stuk.mscz              # schrijf Stuk.repetitor.yml met de gevonden partijen en labels
 repetitor render Stuk.mscz uit/       # per stem een MP3 + Stuk-TUTTI.mp3
 repetitor render Stuk.mscz            # naar de outputDir uit settings.yml (anders de huidige directory)
+repetitor render --all                # alle partituren in de projectDir uit settings.yml
+repetitor render --all -p tutti       # van elk stuk alleen het tutti-bestand
 repetitor render Stuk.mscz uit/ -p S1,A --pan 0.6 -b 192
 repetitor render Stuk.mscz uit/ -p tutti  # alleen het tutti-bestand
 repetitor render -n Stuk.mscz uit/    # alleen tonen wat er gemaakt zou worden
@@ -48,6 +50,9 @@ In `~/.config/repetitor/` staan twee bestanden:
   partituren (`projectDir`) en de directory voor de MP3's (`outputDir`). Geef je bij `render` geen OUTPUT_DIR op,
   dan gaan de bestanden naar `outputDir`; een relatief pad daarin geldt ten opzichte van `projectDir`. `~` mag.
   Elke bestandsnaam begint met de naam van de partituur, dus één directory voor alle stukken gaat goed.
+  `render --all` rendert alle `.mscz` die direct in `projectDir` staan (geen submappen) naar `outputDir`; de andere
+  opties, zoals `-p tutti` of `-n`, gelden voor elk stuk. Mislukt een stuk, dan gaat repetitor door met de rest en
+  meldt het aan het eind welke stukken niet gelukt zijn.
   `historyDir` is de map voor eerdere `render.yml`'s (zie hieronder); een relatief pad geldt ten opzichte van
   `projectDir`, of zonder `projectDir` ten opzichte van de map van de partituur.
 - `score-defaults.yml`: de standaardwaarden voor elke partituur (mix, dynamiek, klanken, secties, ...). Heette eerder
