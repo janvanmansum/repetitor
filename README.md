@@ -59,6 +59,19 @@ outputDir: mp3          # -> ~/Koor/mp3
 De instellingen voor een partituur worden gelaagd: ingebouwde standaardwaarden < `score-defaults.yml` <
 `Stuk.repetitor.yml` naast de partituur < opties op de commandoregel.
 
+## Gebruikte instellingen en history
+
+Na een geslaagde `render` schrijft repetitor `Stuk.render.yml` naast de partituur: de instellingen waarmee gerenderd
+is, na alle lagen en opties op de commandoregel, met alle waarden ingevuld en alleen voor de partijen van dit stuk.
+Het formaat is dat van `Stuk.repetitor.yml`: hernoem het bestand om verder te gaan vanaf de laatste render. Tot dan
+wordt het **niet** gelezen. Bovenaan staan als commentaar de datum, de opdrachtregel (met wat geen instelling is, zoals
+`-p` en `--minus-one`), de versies, een hash van de partituur, de output directory en de gemaakte bestanden.
+
+Stond er al een `Stuk.render.yml` met andere instellingen, dan gaat die eerst naar `history/` naast de partituur, als
+`history/Stuk-2026-12-16_213005.render.yml` (de tijd van die render). Render je opnieuw met dezelfde instellingen,
+dan komt er niets bij in de history. De history bewaart instellingen, niet de MP3's: die worden overschreven.
+Bij `-n` wordt niets geschreven.
+
 ## Klank per stem
 
 Per partij kun je een klank kiezen: een General MIDI-naam ("Voice Oohs", "Choir Aahs", "Cello", ...) of een nummer

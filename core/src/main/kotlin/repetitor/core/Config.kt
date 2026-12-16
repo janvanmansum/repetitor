@@ -1,5 +1,7 @@
 package repetitor.core
 
+import com.fasterxml.jackson.annotation.JsonIgnore
+import com.fasterxml.jackson.annotation.JsonPropertyOrder
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
 import com.fasterxml.jackson.module.kotlin.KotlinFeature
@@ -108,6 +110,7 @@ data class Levels(val focusDb: Double, val otherVoicesDb: Double, val accompanim
  * for every score ([defaultsPath]), the file next to the score (Name.repetitor.yml), and command-line options.
  * Settings of repetitor itself (MuseScore, directories) are in [Settings].
  */
+@JsonPropertyOrder("voices", "labels", "sections", "sounds", "scoreSounds", "skip", "mix", "dynamics", "piano", "beat", "soundProfile", "bitrate")
 data class Config(
     /** "MuseScore Basic" or "Muse Sounds"; the score's own profile when not set. */
     val soundProfile: String? = null,
@@ -145,9 +148,12 @@ data class Config(
         sections = other.sections ?: sections,
     )
 
+    @get:JsonIgnore
     val beatEnabled: Boolean get() = beat?.enabled ?: false
+    @get:JsonIgnore
     val pianoEnabled: Boolean get() = piano?.enabled ?: false
 
+    @get:JsonIgnore
     val levels: Levels
         get() {
             val m = DEFAULT_MIX.overriddenBy(mix)

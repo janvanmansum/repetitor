@@ -9,6 +9,7 @@ import repetitor.core.MixConfig
 import repetitor.core.MuseScore
 import repetitor.core.PianoConfig
 import repetitor.core.PracticePlanner
+import repetitor.core.RenderRecord
 import repetitor.core.Renderer
 import repetitor.core.Role
 import repetitor.core.Score
@@ -33,6 +34,7 @@ import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.path
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.OffsetDateTime
 import kotlin.io.path.Path
 import kotlin.io.path.exists
 import kotlin.io.path.name
@@ -176,12 +178,17 @@ class RenderCommand : CliktCommand(name = "render") {
         if (dryRun) return
 
         val museScore = MuseScore.locate(settings.musescore)
+        val used = RenderRecord.settingsUsed(config, original)
 
         museScore.metronomeWarning()?.let { echo("Warning: $it", err = true) }
         echo("Exporting ${variants.size} files with ${museScore.executable} ...")
         val start = System.nanoTime()
-        Renderer(museScore).render(score, variants, out, config.soundProfile, config.bitrate, workDir)
+        val files = Renderer(museScore).render(score, variants, out, config.soundProfile, config.bitrate, workDir)
         echo("Done in %.1f s.".format((System.nanoTime() - start) / 1e9))
+
+        val header = RenderRecord.Header(OffsetDateTime.now(), commandLine, VERSION, museScore.executable, out.toAbsolutePath().normalize(), files)
+        val archived = RenderRecord.write(scorePath, RenderRecord.text(scorePath, used, header))
+        echo("Settings used: ${RenderRecord.path(scorePath)}${archived?.let { " (previous one: $it)" } ?: ""}")
     }
 }
 
@@ -420,7 +427,17 @@ private fun sizeText(size: Double): String = if (size == Math.floor(size)) size.
 
 private fun quote(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+/** The version from the jar's manifest; "dev" when run from the IDE. */
+private val VERSION: String = RepetitorCommand::class.java.`package`?.implementationVersion ?: "dev"
+
+/** The command as typed, for the comments in the render.yml. */
+private var commandLine = "repetitor"
+
+private fun shellQuote(arg: String): String =
+    if (arg.isNotEmpty() && arg.all { it.isLetterOrDigit() || it in "-_./=,:+@%~" }) arg else "'" + arg.replace("'", "'\\''") + "'"
+
 fun main(args: Array<String>) {
+    commandLine = (listOf("repetitor") + args.map(::shellQuote)).joinToString(" ")
     val command = RepetitorCommand().subcommands(InfoCommand(), RenderCommand(), InitCommand(), ConfigCommand())
     try {
         command.parse(args)

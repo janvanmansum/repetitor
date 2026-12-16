@@ -16,3 +16,7 @@ application {
     mainClass.set("repetitor.cli.MainKt")
     applicationName = "repetitor"
 }
+
+tasks.jar {
+    manifest { attributes("Implementation-Version" to project.version) }
+}
