@@ -187,7 +187,7 @@ class RenderCommand : CliktCommand(name = "render") {
         echo("Done in %.1f s.".format((System.nanoTime() - start) / 1e9))
 
         val header = RenderRecord.Header(OffsetDateTime.now(), commandLine, VERSION, museScore.executable, out.toAbsolutePath().normalize(), files)
-        val archived = RenderRecord.write(scorePath, RenderRecord.text(scorePath, used, header))
+        val archived = RenderRecord.write(scorePath, RenderRecord.text(scorePath, used, header), settings.historyPath(scorePath))
         echo("Settings used: ${RenderRecord.path(scorePath)}${archived?.let { " (previous one: $it)" } ?: ""}")
     }
 }
@@ -278,9 +278,17 @@ class ConfigCommand : CliktCommand(name = "config") {
         echo("Score defaults:  ${describeDefaultsFile()}")
         echo("Project dir:     ${settings.projectPath ?: "(not set)"}")
         echo("Output dir:      ${settings.outputPath ?: "(not set; the current directory)"}")
+        echo("History dir:     ${describeHistoryDir(settings)}")
         val museScore = runCatching { MuseScore.locate(settings.musescore).executable.toString() }
         echo("MuseScore:       ${museScore.getOrElse { it.message }}")
         MuseScore.candidates().drop(1).forEach { echo("                 (also found: $it)") }
+    }
+
+    private fun describeHistoryDir(settings: Settings): String {
+        val dir = settings.historyDir ?: return "(not set; history/ next to each score)"
+        val example = Path("score.mscz").toAbsolutePath()
+        val path = settings.historyPath(example)
+        return if (path.startsWith(example.parent) && settings.projectPath == null) "$dir/ next to each score" else path.toString()
     }
 
     private fun describeDefaultsFile(): String {
@@ -316,6 +324,11 @@ class ConfigCommand : CliktCommand(name = "config") {
         appendLine("# Where 'repetitor render' puts the MP3s when no output directory is given; the current directory")
         appendLine("# when not set. Every file name starts with the name of the score, so one directory for all scores works.")
         appendLine("# outputDir: mp3")
+        appendLine()
+        appendLine("# Where an earlier Name.render.yml goes before a new render, named after the score and the time it was")
+        appendLine("# rendered. A relative path is taken relative to projectDir, or else to the directory of the score.")
+        appendLine("# \"history\" next to each score when not set.")
+        appendLine("# historyDir: _history")
     }
 
     private fun defaultScoreDefaults(): String = buildString {

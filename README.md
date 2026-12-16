@@ -47,6 +47,8 @@ In `~/.config/repetitor/` staan twee bestanden:
   partituren (`projectDir`) en de directory voor de MP3's (`outputDir`). Geef je bij `render` geen OUTPUT_DIR op,
   dan gaan de bestanden naar `outputDir`; een relatief pad daarin geldt ten opzichte van `projectDir`. `~` mag.
   Elke bestandsnaam begint met de naam van de partituur, dus één directory voor alle stukken gaat goed.
+  `historyDir` is de map voor eerdere `render.yml`'s (zie hieronder); een relatief pad geldt ten opzichte van
+  `projectDir`, of zonder `projectDir` ten opzichte van de map van de partituur.
 - `score-defaults.yml`: de standaardwaarden voor elke partituur (mix, dynamiek, klanken, secties, ...). Heette eerder
   `config.yml`; zolang `score-defaults.yml` niet bestaat, wordt `config.yml` nog gelezen.
 
@@ -54,6 +56,7 @@ In `~/.config/repetitor/` staan twee bestanden:
 # settings.yml
 projectDir: ~/Koor
 outputDir: mp3          # -> ~/Koor/mp3
+historyDir: _history    # -> ~/Koor/_history; standaard history/ naast elke partituur
 ```
 
 De instellingen voor een partituur worden gelaagd: ingebouwde standaardwaarden < `score-defaults.yml` <
@@ -67,8 +70,8 @@ Het formaat is dat van `Stuk.repetitor.yml`: hernoem het bestand om verder te ga
 wordt het **niet** gelezen. Bovenaan staan als commentaar de datum, de opdrachtregel (met wat geen instelling is, zoals
 `-p` en `--minus-one`), de versies, een hash van de partituur, de output directory en de gemaakte bestanden.
 
-Stond er al een `Stuk.render.yml` met andere instellingen, dan gaat die eerst naar `history/` naast de partituur, als
-`history/Stuk-2026-12-16_213005.render.yml` (de tijd van die render). Render je opnieuw met dezelfde instellingen,
+Stond er al een `Stuk.render.yml` met andere instellingen, dan gaat die eerst naar de history: `history/` naast de partituur,
+of `historyDir` uit `settings.yml`. De naam is `Stuk-2026-12-16_213005.render.yml` (de tijd van die render). Render je opnieuw met dezelfde instellingen,
 dan komt er niets bij in de history. De history bewaart instellingen, niet de MP3's: die worden overschreven.
 Bij `-n` wordt niets geschreven.
 

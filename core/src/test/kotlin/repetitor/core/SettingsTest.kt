@@ -30,4 +30,13 @@ class SettingsTest {
         assertEquals("b", Settings(musescore = "a", outputDir = "x").overriddenBy(Settings(musescore = "b")).musescore)
         assertEquals("x", Settings(musescore = "a", outputDir = "x").overriddenBy(Settings(musescore = "b")).outputDir)
     }
+
+    @Test
+    fun `history dir`() {
+        val score = Path("/koor/kerst/Stuk.mscz")
+        assertEquals(Path("/koor/kerst/history"), Settings().historyPath(score), "default: next to the score")
+        assertEquals(Path(home, "Koor", "_history"), Settings(projectDir = "~/Koor", historyDir = "_history").historyPath(score))
+        assertEquals(Path("/koor/kerst/.history"), Settings(historyDir = ".history").historyPath(score), "relative to the score without a project dir")
+        assertEquals(Path(home, "hist"), Settings(projectDir = "/koor", historyDir = "~/hist").historyPath(score))
+    }
 }

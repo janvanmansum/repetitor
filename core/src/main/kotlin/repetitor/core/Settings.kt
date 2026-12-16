@@ -20,11 +20,14 @@ data class Settings(
     val projectDir: String? = null,
     /** Where the MP3s go when no output directory is given on the command line. */
     val outputDir: String? = null,
+    /** Where an earlier Name.render.yml goes before a new render; "history" next to the score when not set. */
+    val historyDir: String? = null,
 ) {
     fun overriddenBy(other: Settings?): Settings = if (other == null) this else Settings(
         musescore = other.musescore ?: musescore,
         projectDir = other.projectDir ?: projectDir,
         outputDir = other.outputDir ?: outputDir,
+        historyDir = other.historyDir ?: historyDir,
     )
 
     /** [projectDir] with ~ expanded, or null. */
@@ -36,6 +39,16 @@ data class Settings(
             val path = Path(expandHome(dir))
             projectPath?.takeIf { !path.isAbsolute }?.resolve(path) ?: path
         }
+
+    /**
+     * The history directory for [score]: [historyDir] with ~ expanded and, when relative, resolved against
+     * [projectDir], or the score's directory when that is not set; "history" next to the score by default.
+     */
+    fun historyPath(score: Path): Path {
+        val path = Path(expandHome(historyDir ?: return score.resolveSibling("history")))
+        if (path.isAbsolute) return path
+        return (projectPath ?: score.toAbsolutePath().parent).resolve(path)
+    }
 
     companion object {
         private val yaml = ObjectMapper(YAMLFactory())

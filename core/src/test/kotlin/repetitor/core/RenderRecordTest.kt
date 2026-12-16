@@ -17,6 +17,7 @@ class RenderRecordTest {
     private val dir = Files.createTempDirectory("repetitor-test")
     private val scorePath = testScore(dir)
     private val score = Score.open(scorePath)
+    private val history = dir.resolve("history")
 
     @AfterTest
     fun cleanUp() { dir.toFile().deleteRecursively() }
@@ -49,19 +50,19 @@ class RenderRecordTest {
 
     @Test
     fun `an earlier render with other settings goes to the history, named after its render time`() {
-        assertNull(RenderRecord.write(scorePath, text(Config.DEFAULTS)))
-        val archived = RenderRecord.write(scorePath, text(Config.DEFAULTS.overriddenBy(Config(bitrate = 192)), "2026-12-17T10:00:00+01:00"))
+        assertNull(RenderRecord.write(scorePath, text(Config.DEFAULTS), history))
+        val archived = RenderRecord.write(scorePath, text(Config.DEFAULTS.overriddenBy(Config(bitrate = 192)), "2026-12-17T10:00:00+01:00"), history)
         assertEquals("${score.baseName}-2026-12-16_213005.render.yml", archived!!.name)
-        assertEquals(RenderRecord.historyDir(scorePath), archived.parent)
+        assertEquals(history, archived.parent)
         assertTrue(RenderRecord.path(scorePath).readText().contains("2026-12-17T10:00"))
     }
 
     @Test
     fun `the same settings again are not put in the history`() {
-        RenderRecord.write(scorePath, text(Config.DEFAULTS))
-        assertNull(RenderRecord.write(scorePath, text(Config.DEFAULTS, "2026-12-17T10:00:00+01:00")))
+        RenderRecord.write(scorePath, text(Config.DEFAULTS), history)
+        assertNull(RenderRecord.write(scorePath, text(Config.DEFAULTS, "2026-12-17T10:00:00+01:00"), history))
         assertTrue(RenderRecord.path(scorePath).readText().contains("2026-12-17T10:00"), "the header is updated")
-        assertTrue(!Files.exists(RenderRecord.historyDir(scorePath)))
+        assertTrue(!Files.exists(history))
     }
 
     @Test
@@ -75,12 +76,12 @@ class RenderRecordTest {
 
     @Test
     fun `two archives with the same time get a number`() {
-        RenderRecord.write(scorePath, text(Config.DEFAULTS))
-        RenderRecord.write(scorePath, text(Config(bitrate = 192).let { Config.DEFAULTS.overriddenBy(it) }))
-        RenderRecord.write(scorePath, text(Config(bitrate = 256).let { Config.DEFAULTS.overriddenBy(it) }))
+        RenderRecord.write(scorePath, text(Config.DEFAULTS), history)
+        RenderRecord.write(scorePath, text(Config(bitrate = 192).let { Config.DEFAULTS.overriddenBy(it) }), history)
+        RenderRecord.write(scorePath, text(Config(bitrate = 256).let { Config.DEFAULTS.overriddenBy(it) }), history)
         assertEquals(
             listOf("${score.baseName}-2026-12-16_213005-2.render.yml", "${score.baseName}-2026-12-16_213005.render.yml"),
-            RenderRecord.historyDir(scorePath).listDirectoryEntries().map { it.name }.sorted(),
+            history.listDirectoryEntries().map { it.name }.sorted(),
         )
     }
 }

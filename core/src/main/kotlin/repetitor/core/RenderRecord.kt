@@ -22,7 +22,7 @@ import kotlin.io.path.readText
  * The settings a score was rendered with, kept next to the score as Name.render.yml. It is in the format of
  * Name.repetitor.yml with every value filled in, so renaming it starts from the last render. What is not a setting
  * (when, the command line, the files made) is in comments at the top. An earlier Name.render.yml with other settings
- * is first moved to history/ next to the score.
+ * is first copied to a history directory (see [Settings.historyPath]).
  */
 object RenderRecord {
     /** What goes in the comments at the top. */
@@ -51,8 +51,6 @@ object RenderRecord {
 
     /** Stuk.mscz -> Stuk.render.yml in the same directory. */
     fun path(score: Path): Path = score.resolveSibling(score.name.removeSuffix(".mscz") + ".render.yml")
-
-    fun historyDir(score: Path): Path = score.resolveSibling("history")
 
     /**
      * [config] with every value filled in for [score] (the score as opened, before a beat track or piano is added),
@@ -102,20 +100,19 @@ object RenderRecord {
     }
 
     /**
-     * Writes [text] to the score's render.yml. An existing one is first copied to [historyDir], named after the time
-     * it was rendered, unless its settings are the same as the new ones.
+     * Writes [text] to the score's render.yml. An existing one is first copied to [historyDir], named after the score
+     * and the time it was rendered, unless its settings are the same as the new ones.
      *
      * @return the file in the history, or null if nothing was moved there
      */
-    fun write(scorePath: Path, text: String): Path? {
+    fun write(scorePath: Path, text: String, historyDir: Path): Path? {
         val target = path(scorePath)
-        val archived = if (target.exists() && body(target.readText()) != body(text)) archive(scorePath, target) else null
+        val archived = if (target.exists() && body(target.readText()) != body(text)) archive(scorePath, target, historyDir) else null
         Files.writeString(target, text)
         return archived
     }
 
-    private fun archive(scorePath: Path, file: Path): Path {
-        val dir = historyDir(scorePath)
+    private fun archive(scorePath: Path, file: Path, dir: Path): Path {
         Files.createDirectories(dir)
         val stamp = renderedAt(file).format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss"))
         val base = scorePath.name.removeSuffix(".mscz") + "-" + stamp
