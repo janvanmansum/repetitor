@@ -7,7 +7,7 @@ import kotlin.math.log10
  *
  * @param score the score to use for this file when it differs from the others (e.g. changed dynamics); null for the common one
  * @param voice the voice the file is for; null for the tutti file
- * @param speed the speed of the file; [score] already has it
+ * @param speed the speed of the file; [score] already has it, and the measures before and after it
  * @param soundProfile the MuseScore sound profile to export the file with; null for the one of the score
  */
 data class Variant(
@@ -44,6 +44,11 @@ class PracticePlanner(private val config: Config) {
     val speeds: List<Speed> = config.partSpeeds
     /** The speeds of the tutti file. */
     val tuttiSpeeds: List<Speed> = config.tuttiSpeeds
+
+    /** The measures added to the part files. */
+    val lead: Lead = config.partLead
+    /** The measures added to the tutti file. */
+    val tuttiLead: Lead = config.tuttiLead
 
     fun role(part: Part): Role = when {
         part.name in config.skip -> Role.SKIPPED
@@ -179,19 +184,23 @@ class PracticePlanner(private val config: Config) {
         return buildList {
             for (voice in selected) {
                 val label = labels.getValue(voice)
-                addAll(atSpeeds(score, speeds, Variant(label, "${voice.name} prominent", focusMix(score, voice, sectionDb),
+                addAll(files(score, speeds, lead, Variant(label, "${voice.name} prominent", focusMix(score, voice, sectionDb),
                     if (dynamics.changesScore) Dynamics.apply(score, dynamics, voice, ::role) else null, voice, soundProfile = config.partSoundProfile)))
             }
             if ((tutti || tuttiAsked.isNotEmpty()) && voices.size > 1) {
-                addAll(atSpeeds(score, tuttiSpeeds, Variant(TUTTI_LABEL, "all voices", tuttiMix(score, sectionDb),
+                addAll(files(score, tuttiSpeeds, tuttiLead, Variant(TUTTI_LABEL, "all voices", tuttiMix(score, sectionDb),
                     if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, null, ::role) else null, soundProfile = config.tuttiSoundProfile)))
             }
         }
     }
 
-    /** [variant] of [score] at each of [speeds]. */
-    private fun atSpeeds(score: Score, speeds: List<Speed>, variant: Variant): List<Variant> = speeds.map { speed ->
-        if (speed.isNormal) variant else variant.copy(score = Tempo.apply(variant.score ?: score, speed), speed = speed)
+    /** [variant] of [score] with the measures of [lead] added, at each of [speeds]. */
+    private fun files(score: Score, speeds: List<Speed>, lead: Lead, variant: Variant): List<Variant> {
+        val own = variant.score ?: score
+        val withLead = LeadMeasures.addTo(own, lead.leadIn, lead.leadOut, config.beatGroups, lead.fill)
+        return speeds.map { speed ->
+            variant.copy(score = Tempo.apply(withLead, speed).takeIf { it !== score }, speed = speed)
+        }
     }
 
     /**

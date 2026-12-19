@@ -32,7 +32,7 @@ class ScoreConfigFileTest {
     fun `the commented-out settings have the current values`() {
         val config = Config.DEFAULTS.overriddenBy(Config(
             part = PartFileConfig(speeds = listOf("100%", "72.5%").map(Speed::parse), mix = MixConfig(otherVoicesDb = -20.5), dynamics = DynamicsConfig(range = "p-f", capLevels = 1), piano = true),
-            tutti = TuttiFileConfig(soundProfile = "MuseSounds", beat = true),
+            tutti = TuttiFileConfig(leadOutMeasures = 1, soundProfile = "MuseSounds", beat = true),
             beat = BeatConfig(mapOf("7/8" to "3+2+2")),
         ))
         val reread = load(uncommentFrom("part", ScoreConfigFile.text(score, config)))

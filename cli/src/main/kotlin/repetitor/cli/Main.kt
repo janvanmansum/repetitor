@@ -5,6 +5,8 @@ import repetitor.core.PartFileConfig
 import repetitor.core.BeatTrack
 import repetitor.core.Config
 import repetitor.core.DynamicsConfig
+import repetitor.core.FillMeasures
+import repetitor.core.Lead
 import repetitor.core.MixConfig
 import repetitor.core.MuseScore
 import repetitor.core.PracticePlanner
@@ -138,6 +140,14 @@ class RenderCommand : CliktCommand(name = "render") {
     private val speeds by speedOption("--speed", "Speed of all files, e.g. 75% or 0.75; repeat for several speeds")
     private val partSpeeds by speedOption("--part-speed", "Speed of the part files, instead of --speed; can be repeated")
     private val tuttiSpeeds by speedOption("--tutti-speed", "Speed of the tutti file, instead of --speed; can be repeated")
+    private val partLeadIn by option("--part-lead-in-measures", help = "Measures added before the score in the part files").int()
+    private val partLeadOut by option("--part-lead-out-measures", help = "Measures added after the score in the part files").int()
+    private val tuttiLeadIn by option("--tutti-lead-in-measures", help = "Measures added before the score in the tutti file").int()
+    private val tuttiLeadOut by option("--tutti-lead-out-measures", help = "Measures added after the score in the tutti file").int()
+    private val partFill by option("--part-fill-incomplete-measures", help = "Fill up a pickup and a short last measure in the part files: " +
+        "only where measures are added (auto), or always").choice("auto", "always")
+    private val tuttiFill by option("--tutti-fill-incomplete-measures", help = "Fill up a pickup and a short last measure in the tutti file: " +
+        "only where measures are added (auto), or always").choice("auto", "always")
     private val pan by option("--pan", help = "0..1: put the voice left and the other voices right").double()
     private val focusDb by option("--focus-db", help = "Gain of the practised voice in dB").double()
     private val othersDb by option("--others-db", help = "Gain of the other voices in dB").double()
@@ -208,6 +218,9 @@ class RenderCommand : CliktCommand(name = "render") {
             scoreSounds = scoreSounds.takeIf { it },
             part = PartFileConfig(
                 speeds = partSpeeds.ifEmpty { speeds }.ifEmpty { null },
+                leadInMeasures = partLeadIn,
+                leadOutMeasures = partLeadOut,
+                fillIncompleteMeasures = partFill,
                 soundProfile = partSoundProfile ?: soundProfile,
                 mix = MixConfig(focusDb = focusDb, otherVoicesDb = othersDb, accompanimentDb = accompanimentDb, pan = pan, beatDb = beatDb, pianoDb = pianoDb),
                 dynamics = DynamicsConfig(range = dynamicsRange, others = others, capLevels = capLevels, piano = pianoDynamics),
@@ -216,6 +229,9 @@ class RenderCommand : CliktCommand(name = "render") {
             ),
             tutti = TuttiFileConfig(
                 speeds = tuttiSpeeds.ifEmpty { speeds }.ifEmpty { null },
+                leadInMeasures = tuttiLeadIn,
+                leadOutMeasures = tuttiLeadOut,
+                fillIncompleteMeasures = tuttiFill,
                 soundProfile = tuttiSoundProfile ?: soundProfile,
             ),
         )
@@ -230,6 +246,7 @@ class RenderCommand : CliktCommand(name = "render") {
             levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan, planner.dynamics.describe()))
         echo("Tutti file:  accompaniment %+.1f dB; dynamics %s".format(tuttiLevels.accompanimentDb, planner.tuttiDynamics.describe()))
         echo("Speeds:      part files ${planner.speeds.joinToString()}; tutti file ${planner.tuttiSpeeds.joinToString()}")
+        echo("Measures:    part files ${describeLead(planner.lead)}; tutti file ${describeLead(planner.tuttiLead)}")
         val ofScore = "${original.soundProfile ?: "MuseScore's default"} (from the score)"
         echo("Sounds:      part files ${config.partSoundProfile ?: ofScore}; tutti file ${config.tuttiSoundProfile ?: ofScore}")
         echo("Sections:    ${describeSections(planner.sections(score))}")
@@ -330,6 +347,11 @@ private fun describeBeat(config: Config): String = listOfNotNull(
     "part files %+.1f dB".format(config.levels.beatDb).takeIf { config.beatInParts },
     "tutti file %+.1f dB".format(config.tuttiLevels.beatDb).takeIf { config.beatInTutti },
 ).joinToString(", ")
+
+/** "2 before, 1 after the score" or "none added", and whether incomplete measures are always filled up. */
+private fun describeLead(lead: Lead): String =
+    (if (lead.leadIn == 0 && lead.leadOut == 0) "none added" else "${lead.leadIn} before, ${lead.leadOut} after the score") +
+        (if (lead.fill == FillMeasures.ALWAYS) ", incomplete ones filled up" else "")
 
 /** An option for a speed that can be given more than once. */
 private fun CliktCommand.speedOption(name: String, help: String) = option(name, help = help, metavar = "SPEED").convert {

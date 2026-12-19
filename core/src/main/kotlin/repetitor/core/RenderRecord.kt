@@ -66,6 +66,9 @@ object RenderRecord {
             skip = config.skip.filter { it in names },
             part = PartFileConfig(
                 speeds = config.partSpeeds,
+                leadInMeasures = config.partLead.leadIn,
+                leadOutMeasures = config.partLead.leadOut,
+                fillIncompleteMeasures = config.partLead.fill.name.lowercase(),
                 soundProfile = config.partSoundProfile ?: Config.SCORE_SOUND_PROFILE,
                 mix = Config.DEFAULT_MIX.overriddenBy(config.part?.mix),
                 dynamics = DynamicsConfig(range = "written", others = "written", capLevels = 0, piano = "written")
@@ -75,6 +78,9 @@ object RenderRecord {
             ),
             tutti = TuttiFileConfig(
                 speeds = config.tuttiSpeeds,
+                leadInMeasures = config.tuttiLead.leadIn,
+                leadOutMeasures = config.tuttiLead.leadOut,
+                fillIncompleteMeasures = config.tuttiLead.fill.name.lowercase(),
                 soundProfile = config.tuttiSoundProfile ?: Config.SCORE_SOUND_PROFILE,
                 mix = Config.DEFAULT_TUTTI_MIX.overriddenBy(config.tutti?.mix),
                 dynamics = TuttiDynamicsConfig(range = "written").overriddenBy(config.tutti?.dynamics),

@@ -6,6 +6,9 @@
 
 part:                       # the part files: one for each voice, that voice louder than the others
   speeds: [100%]            # e.g. [100%, 75%]: every file at both speeds; or fractions: [1.0, 0.75]
+  leadInMeasures: 0         # measures before the score, to get ready; with the beat, if added
+  leadOutMeasures: 0        # measures after the score, e.g. for playing on repeat
+  fillIncompleteMeasures: auto # auto | always: complete a pickup and a short last measure; auto: where measures are added
   soundProfile: score       # score | MuseScore Basic | MuseSounds; score: as chosen in the score
   mix:                      # levels in dB, relative to the mixer settings saved in the score
     focusDb: 0.0            # the voice the file is for
@@ -24,6 +27,9 @@ part:                       # the part files: one for each voice, that voice lou
 
 tutti:                      # the tutti file: all voices, as balanced in the score and by the sections
   speeds: [100%]
+  leadInMeasures: 0
+  leadOutMeasures: 0
+  fillIncompleteMeasures: auto
   soundProfile: score       # e.g. MuseSounds for a richer sound than in the part files
   mix:
     accompanimentDb: 0.0    # piano, wood blocks, ... of the score

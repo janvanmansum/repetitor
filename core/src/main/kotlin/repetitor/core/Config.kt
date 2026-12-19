@@ -67,10 +67,16 @@ data class DynamicsConfig(
 }
 
 /** The part files: one for each voice, with that voice louder than the others. */
-@JsonPropertyOrder("speeds", "soundProfile", "mix", "dynamics", "piano", "beat")
+@JsonPropertyOrder("speeds", "leadInMeasures", "leadOutMeasures", "fillIncompleteMeasures", "soundProfile", "mix", "dynamics", "piano", "beat")
 data class PartFileConfig(
     /** A file is made at each of these speeds. Replaced as a whole by a later layer. */
     val speeds: List<Speed>? = null,
+    /** Measures added before the score, to get ready (see [LeadMeasures]). */
+    val leadInMeasures: Int? = null,
+    /** Measures added after the score, e.g. for playing on repeat. */
+    val leadOutMeasures: Int? = null,
+    /** "auto" or "always": when a pickup and a short last measure are filled up (see [FillMeasures]). */
+    val fillIncompleteMeasures: String? = null,
     /** "MuseScore Basic", "MuseSounds", or "score" for the sound profile of the score. */
     val soundProfile: String? = null,
     val mix: MixConfig? = null,
@@ -82,6 +88,9 @@ data class PartFileConfig(
 ) {
     fun overriddenBy(other: PartFileConfig?): PartFileConfig = if (other == null) this else PartFileConfig(
         speeds = other.speeds ?: speeds,
+        leadInMeasures = other.leadInMeasures ?: leadInMeasures,
+        leadOutMeasures = other.leadOutMeasures ?: leadOutMeasures,
+        fillIncompleteMeasures = other.fillIncompleteMeasures ?: fillIncompleteMeasures,
         soundProfile = other.soundProfile ?: soundProfile,
         mix = (mix ?: MixConfig()).overriddenBy(other.mix),
         dynamics = (dynamics ?: DynamicsConfig()).overriddenBy(other.dynamics),
@@ -116,10 +125,16 @@ data class TuttiDynamicsConfig(
 }
 
 /** The tutti file: all voices, as balanced in the score (and by the sections). */
-@JsonPropertyOrder("speeds", "soundProfile", "mix", "dynamics", "beat")
+@JsonPropertyOrder("speeds", "leadInMeasures", "leadOutMeasures", "fillIncompleteMeasures", "soundProfile", "mix", "dynamics", "beat")
 data class TuttiFileConfig(
     /** A file is made at each of these speeds. Replaced as a whole by a later layer. */
     val speeds: List<Speed>? = null,
+    /** Measures added before the score, to get ready (see [LeadMeasures]). */
+    val leadInMeasures: Int? = null,
+    /** Measures added after the score, e.g. for playing on repeat. */
+    val leadOutMeasures: Int? = null,
+    /** "auto" or "always": when a pickup and a short last measure are filled up (see [FillMeasures]). */
+    val fillIncompleteMeasures: String? = null,
     /** "MuseScore Basic", "MuseSounds", or "score" for the sound profile of the score. */
     val soundProfile: String? = null,
     val mix: TuttiMixConfig? = null,
@@ -129,6 +144,9 @@ data class TuttiFileConfig(
 ) {
     fun overriddenBy(other: TuttiFileConfig?): TuttiFileConfig = if (other == null) this else TuttiFileConfig(
         speeds = other.speeds ?: speeds,
+        leadInMeasures = other.leadInMeasures ?: leadInMeasures,
+        leadOutMeasures = other.leadOutMeasures ?: leadOutMeasures,
+        fillIncompleteMeasures = other.fillIncompleteMeasures ?: fillIncompleteMeasures,
         soundProfile = other.soundProfile ?: soundProfile,
         mix = (mix ?: TuttiMixConfig()).overriddenBy(other.mix),
         dynamics = (dynamics ?: TuttiDynamicsConfig()).overriddenBy(other.dynamics),
@@ -161,6 +179,9 @@ data class Levels(val focusDb: Double, val otherVoicesDb: Double, val accompanim
 
 /** Levels of the tutti file with every value filled in. */
 data class TuttiLevels(val accompanimentDb: Double, val beatDb: Double)
+
+/** The number of measures added before and after the score, and when incomplete ones are filled up; see [LeadMeasures]. */
+data class Lead(val leadIn: Int, val leadOut: Int, val fill: FillMeasures = FillMeasures.AUTO)
 
 /**
  * Settings for a score, read from layers that override each other in this order: built-in defaults, the defaults
@@ -219,6 +240,19 @@ data class Config(
     /** The speeds of the tutti file, each once. */
     @get:JsonIgnore
     val tuttiSpeeds: List<Speed> get() = speeds("tutti", tutti?.speeds)
+
+    /** The measures added before and after the score in the part files. */
+    @get:JsonIgnore
+    val partLead: Lead get() = lead("part", part?.leadInMeasures, part?.leadOutMeasures, part?.fillIncompleteMeasures)
+    /** The measures added before and after the score in the tutti file. */
+    @get:JsonIgnore
+    val tuttiLead: Lead get() = lead("tutti", tutti?.leadInMeasures, tutti?.leadOutMeasures, tutti?.fillIncompleteMeasures)
+
+    private fun lead(section: String, leadIn: Int?, leadOut: Int?, fill: String?): Lead {
+        fun check(name: String, n: Int?) = (n ?: 0).also { if (it < 0) throw RepetitorException("$section $name must be 0 or more") }
+        return Lead(check("leadInMeasures", leadIn), check("leadOutMeasures", leadOut),
+            DynamicsSettings.parseEnum("$section fillIncompleteMeasures", fill, FillMeasures.AUTO))
+    }
 
     /** The sound profile of the part files; null for the one of the score. */
     @get:JsonIgnore
