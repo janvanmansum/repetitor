@@ -47,6 +47,23 @@ object ScoreConfigFile {
             """.trimIndent(), commentedOut = true)
             entry("skip", sequence(emptyList()),
                 "Parts to mute in every file. Other parts: ${others.joinToString { it.name }.ifEmpty { "none" }}")
+            comment("""
+                Fragments: parts of the score that get files of their own, e.g. a difficult passage or a song from a
+                medley. 'wholeScore: no' leaves out the files of the whole score. Example:
+                wholeScore: yes
+                fragments:
+                  - name: "Song 1"          # in the file names; here Name-Song 1-S1.mp3
+                    startMeasure: 1
+                    endMeasure: 16
+                    endBeforeBeat: 4        # beat 4 is the pickup of the next song
+                    leadInMeasures: 1       # also: speeds, leadOutMeasures, fillIncompleteMeasures
+                  - name: "Song 2"
+                    startMeasure: 16
+                    startBeat: 4
+                    heldNotesAtStart: omit  # omit | play: notes that still sound from before the start
+                    part:                   # and tutti: as above, only what is different
+                      speeds: [100%, 75%]
+            """.trimIndent())
             fileSettings(config).forEachIndexed { i, entry ->
                 entry(entry, """
                     The part files, the tutti file and the beat track. These are the current values; uncomment to

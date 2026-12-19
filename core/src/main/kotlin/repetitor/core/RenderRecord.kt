@@ -90,6 +90,8 @@ object RenderRecord {
                 groups = BeatTrack.meters(score).associate { it.toString() to BeatTrack.groups(it, groups).joinToString("+") },
             ),
             sounds = withSound.associate { it.name to (planner.sound(it)?.name ?: Sound.SCORE) },
+            wholeScore = config.wholeScore,
+            fragments = config.fragments,
             sections = planner.sections(score).associate { s -> s.name to SectionConfig(s.size, s.voices.map { it.name }) },
         )
     }
@@ -98,7 +100,7 @@ object RenderRecord {
         val modified = scorePath.getLastModifiedTime().toInstant().atZone(ZoneId.systemDefault()).toOffsetDateTime()
         appendLine("# Settings ${scorePath.name} was rendered with. To start from them, copy this file to")
         appendLine("# ${Config.scoreConfigPath(scorePath).name} next to the score; this file itself is not read. Options that are not")
-        appendLine("# settings (-p, --parts-only, --tutti-only, the output directory) are only in the command line below.")
+        appendLine("# settings (-p, --parts-only, --tutti-only, --fragment, the output directory) are only in the command line below.")
         appendLine("# rendered: ${header.rendered.truncatedTo(ChronoUnit.SECONDS)}")
         appendLine("# command: ${header.commandLine}")
         appendLine("# repetitor: ${header.repetitorVersion}")

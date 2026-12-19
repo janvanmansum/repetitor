@@ -18,9 +18,13 @@ data class Variant(
     val voice: Part? = null,
     val speed: Speed = Speed.NORMAL,
     val soundProfile: String? = null,
+    /** The name of the fragment the file is of, as used in the file name; null for the whole score. */
+    val fragment: String? = null,
+    /** What does not sound in the fragment as it does in the whole score. */
+    val warnings: List<String> = emptyList(),
 ) {
-    /** What comes after the name of the score in the file name: "S1", or "S1_75pc" at another speed. */
-    val fileLabel: String get() = label + speed.suffix
+    /** What comes after the name of the score in the file name: "S1", "S1_75pc" at another speed, "Name-S1" for a fragment. */
+    val fileLabel: String get() = listOfNotNull(fragment, label).joinToString("-") + speed.suffix
 }
 
 enum class Role { VOICE, ACCOMPANIMENT, BEAT, PIANO, SKIPPED }
@@ -151,8 +155,10 @@ class PracticePlanner(private val config: Config) {
      * @param parts make the part files
      * @param tutti make the tutti file: all voices as balanced in the score. By default only when no voices are chosen.
      *   With one voice there is no tutti file; that is an error when it is all that is asked for.
+     * @param fragment the part of the score to make the files of; null for the whole score. The settings of the
+     *   fragment itself must already be in those of this planner (see [Config.forFragment]).
      */
-    fun plan(score: Score, only: Collection<String> = emptyList(), parts: Boolean = true, tutti: Boolean = only.isEmpty()): List<Variant> {
+    fun plan(score: Score, only: Collection<String> = emptyList(), parts: Boolean = true, tutti: Boolean = only.isEmpty(), fragment: FragmentConfig? = null): List<Variant> {
         val voices = voices(score)
         score.parts.forEach(::sound) // fails early on a sound name that does not exist
         if (voices.isEmpty()) {
@@ -185,22 +191,24 @@ class PracticePlanner(private val config: Config) {
         return buildList {
             for (voice in selected) {
                 val label = labels.getValue(voice)
-                addAll(files(score, speeds, lead, Variant(label, "${voice.name} prominent", focusMix(score, voice, sectionDb),
+                addAll(files(score, speeds, lead, fragment, Variant(label, "${voice.name} prominent", focusMix(score, voice, sectionDb),
                     if (dynamics.changesScore) Dynamics.apply(score, dynamics, voice, ::role) else null, voice, soundProfile = config.partSoundProfile)))
             }
             if (tutti && voices.size > 1) {
-                addAll(files(score, tuttiSpeeds, tuttiLead, Variant(TUTTI_LABEL, "all voices", tuttiMix(score, sectionDb),
+                addAll(files(score, tuttiSpeeds, tuttiLead, fragment, Variant(TUTTI_LABEL, "all voices", tuttiMix(score, sectionDb),
                     if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, null, ::role) else null, soundProfile = config.tuttiSoundProfile)))
             }
         }
     }
 
-    /** [variant] of [score] with the measures of [lead] added, at each of [speeds]. */
-    private fun files(score: Score, speeds: List<Speed>, lead: Lead, variant: Variant): List<Variant> {
+    /** [variant] of [score], or of a [fragment] of it, with the measures of [lead] added, at each of [speeds]. */
+    private fun files(score: Score, speeds: List<Speed>, lead: Lead, fragment: FragmentConfig?, variant: Variant): List<Variant> {
         val own = variant.score ?: score
-        val withLead = LeadMeasures.addTo(own, lead.leadIn, lead.leadOut, config.beatGroups, lead.fill)
+        val cut = fragment?.let { Fragment.cut(own, it) }
+        val withLead = LeadMeasures.addTo(cut?.score ?: own, lead.leadIn, lead.leadOut, config.beatGroups, lead.fill, cut?.let { it.start to it.end })
         return speeds.map { speed ->
-            variant.copy(score = Tempo.apply(withLead, speed).takeIf { it !== score }, speed = speed)
+            variant.copy(score = Tempo.apply(withLead, speed).takeIf { it !== score }, speed = speed,
+                fragment = fragment?.fileName, warnings = cut?.warnings.orEmpty())
         }
     }
 

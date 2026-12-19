@@ -40,6 +40,9 @@ repetitor render Stuk.mscz -p S1,A    # alleen deze partijen, zonder tutti-besta
 repetitor render Stuk.mscz --parts-only  # alle partijen, zonder tutti-bestand
 repetitor render Stuk.mscz --tutti-only  # alleen het tutti-bestand
 repetitor render -n Stuk.mscz         # alleen tonen wat er gemaakt zou worden
+repetitor render --fragment "Lastig stuk" Stuk.mscz  # alleen dit fragment (zie "Fragmenten")
+repetitor render --fragments-only Stuk.mscz  # alleen de fragmenten, niet het hele stuk
+repetitor render --whole-only Stuk.mscz  # alleen het hele stuk, zonder de fragmenten
 repetitor render --speed 100% --speed 75% Stuk.mscz  # elk bestand in twee tempo's
 repetitor render --beat Stuk.mscz     # met een beatspoor (zie hieronder)
 repetitor render --piano Stuk.mscz    # met een piano die de eigen stem meespeelt
@@ -83,7 +86,7 @@ De instellingen voor een partituur worden gelaagd: ingebouwde standaardwaarden <
 `render` maakt per stem een **partijbestand** (`Stuk-S1.mp3`: die stem harder dan de andere) en een **tutti-bestand**
 met alle stemmen (`Stuk-TUTTI.mp3`). Wat alleen voor de partijbestanden geldt staat onder `part:`, wat alleen voor het
 tutti-bestand geldt onder `tutti:`. Bovenaan staat wat voor alle bestanden geldt: `voices`, `labels`, `sections`,
-`sounds`, `skip`, `beat: groups` en `bitrate`. Aan/uit mag als `yes`/`no` of `true`/`false`.
+`sounds`, `skip`, `beat: groups`, `bitrate`, `wholeScore` en `fragments`. Aan/uit mag als `yes`/`no` of `true`/`false`.
 
 ```yaml
 part:
@@ -175,6 +178,53 @@ part:
 - Bij `render`: `--part-lead-in-measures`, `--part-lead-out-measures`, `--tutti-lead-in-measures`,
   `--tutti-lead-out-measures`, `--part-fill-incomplete-measures` en `--tutti-fill-incomplete-measures`.
 
+## Fragmenten
+
+Met `fragments` in `Stuk.repetitor.yml` krijgt een deel van de partituur eigen bestanden: een lastig stuk in een lager
+tempo, of de liedjes van een medley. Niet te verwarren met `sections`, de secties van het koor.
+
+```yaml
+wholeScore: yes            # ook het hele stuk exporteren (standaard)
+fragments:
+  - name: "Medley in love" # -> Stuk-Medley in love-S1.mp3, ...
+    startMeasure: 1
+    endMeasure: 16
+    endBeforeBeat: 4       # tel 4 is de opmaat van het volgende liedje
+    leadInMeasures: 1
+    leadOutMeasures: 1
+  - name: "Trouble in Paradise"
+    startMeasure: 16
+    startBeat: 4
+  - name: "Lastig stuk"
+    startMeasure: 40
+    endMeasure: 47
+    heldNotesAtStart: play
+    part:
+      speeds: [100%, 75%]
+      beat: yes
+      mix:
+        otherVoicesDb: -20.0
+```
+
+- Zonder `startMeasure` begint een fragment bij het begin van de partituur, zonder `endMeasure` loopt het tot het
+  einde. Fragmenten mogen overlappen.
+- `startBeat` is de tel waarop het fragment begint, `endBeforeBeat` de eerste tel die er niet meer bij hoort. Tellen
+  volgen de maatsoort (6/8 heeft er 6); `4.5` is halverwege tel 4. In een opmaat tellen ze als in een volle maat: een
+  opmaat van 1 tel in 4/4 is tel 4.
+- Maatnummers zijn die van MuseScore. Begint de nummering na een sectie-einde opnieuw, dan kan een nummer dubbel
+  voorkomen; repetitor meldt dat. Zet dan in MuseScore bij het sectie-einde het opnieuw nummeren uit.
+- `part:` en `tutti:` mogen alles bevatten wat ook bovenaan onder `part:` en `tutti:` mag. Wat er niet staat, komt uit
+  de instellingen van het stuk. `speeds`, `leadInMeasures`, `leadOutMeasures` en `fillIncompleteMeasures` mogen ook
+  direct in het fragment staan, voor allebei; `part:` en `tutti:` gaan voor. Opties bij `render` gaan boven alles.
+- Een fragment dat halverwege een maat begint of eindigt, krijgt daar een kortere maat, net als bij een opmaat. Met
+  extra maten wordt die aangevuld (zie hierboven).
+- `heldNotesAtStart` gaat over noten die vóór het begin zijn ingezet en dan nog klinken: `omit` (de standaard) laat ze
+  weg, `play` slaat ze bij het begin opnieuw aan. Een noot die over het einde heen loopt, wordt afgekapt.
+- Toonsoort, maatsoort, tempo en dynamiek van vóór het begin blijven gelden. Een crescendo of ritenuto dat maar deels
+  in het fragment valt, vervalt. Herhalingen en sprongen (D.C., D.S.) blijven alleen als ze er helemaal in vallen.
+  Als het fragment daardoor anders kan klinken dan in het hele stuk, waarschuwt repetitor.
+- Een fragment kan niet midden in een triool (of andere antimetrische figuur) beginnen of eindigen.
+
 ## Gebruikte instellingen
 
 Na een geslaagde `render` bewaart repetitor de instellingen waarmee gerenderd is in `renderSettingsDir` uit
@@ -182,7 +232,7 @@ Na een geslaagde `render` bewaart repetitor de instellingen waarmee gerenderd is
 dit stuk. Het bestand heet naar het stuk en de tijd van de render, zoals `Stuk-2026-12-16_213005.render.yml`. Het
 formaat is dat van `Stuk.repetitor.yml`: kopieer het daarheen, naast de partituur, om verder te gaan vanaf die render.
 Het bestand in `renderSettingsDir` zelf wordt **niet** gelezen. Bovenaan staan als commentaar de datum, de opdrachtregel
-(met wat geen instelling is, zoals `-p` en `--tutti-only`), de versies, een hash van de partituur, de output directory en
+(met wat geen instelling is, zoals `-p`, `--tutti-only` en `--fragment`), de versies, een hash van de partituur, de output directory en
 de gemaakte bestanden.
 
 Render je opnieuw met dezelfde instellingen als de vorige keer, dan vervangt het nieuwe bestand het vorige. De MP3's
@@ -318,5 +368,5 @@ eigen instellingen blijven ongewijzigd. Op Windows en macOS waarschuwt repetitor
 ## Structuur
 
 - `core`: partituur lezen (`Score`), bepalen welke bestanden met welke mix (`PracticePlanner`), instellingen
-  (`Config`), beatspoor en meespelende piano maken (`BeatTrack`, `PianoTrack`, met `ScoreEdit`), dynamiek (`Dynamics`), MuseScore zoeken en aanroepen (`MuseScore`, `Renderer`). Hierop kan later een GUI worden gebouwd.
+  (`Config`), beatspoor en meespelende piano maken (`BeatTrack`, `PianoTrack`, met `ScoreEdit`), fragmenten (`Fragment`), dynamiek (`Dynamics`), MuseScore zoeken en aanroepen (`MuseScore`, `Renderer`). Hierop kan later een GUI worden gebouwd.
 - `cli`: de commando's (Clikt).

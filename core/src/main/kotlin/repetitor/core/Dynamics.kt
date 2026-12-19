@@ -113,14 +113,8 @@ internal class DynamicsEdit(val edit: ScoreEdit) {
         start + (Frac.parse(m.len) ?: Frac.of(m.meter.numerator.toLong(), m.meter.denominator.toLong()))
     }
 
-    /** Measure numbers as MuseScore shows them: measures marked irregular (like a pickup) are not counted. */
-    private val measureNumbers: List<Int> = run {
-        var n = 0
-        edit.scoreElement.children("Staff").first().children("Measure").map { m ->
-            if (m.children("irregular").isEmpty()) n++
-            maxOf(n, 1)
-        }
-    }
+    /** Measure numbers as MuseScore shows them. */
+    private val measureNumbers: List<Int> = Fragment.measureNumbers(edit.scoreElement, 4 * edit.division)
 
     /** An element in a voice stream; [duration] is zero for everything but notes and rests. */
     class Event(val element: Element, val voice: Element, val measure: Int, val offset: Frac, val duration: Frac) {
@@ -152,8 +146,7 @@ internal class DynamicsEdit(val edit: ScoreEdit) {
         for (e in voice.children()) {
             when (e.tagName) {
                 "Chord", "Rest" -> {
-                    val grace = e.children().any { it.tagName in GRACE }
-                    val d = if (grace) Frac.ZERO else tuplets.fold(duration(e)) { acc, f -> acc * f }
+                    val d = if (isGrace(e)) Frac.ZERO else tuplets.fold(duration(e)) { acc, f -> acc * f }
                     result += Event(e, voice, measure, cursor, d)
                     cursor += d
                 }
@@ -254,7 +247,11 @@ internal class DynamicsEdit(val edit: ScoreEdit) {
         voice.appendChild(element)
     }
 
-    private fun location(fraction: Frac, timeTick: Boolean = false): Element = edit.doc.element("location",
+    /** Where the notes and rests in [voice] end, in its measure. */
+    fun endOf(voice: Element): Frac = voiceEvents(voice, 0).lastOrNull()?.let { it.offset + it.duration } ?: Frac.ZERO
+
+    /** A move of the place in a voice where the next element comes. */
+    fun location(fraction: Frac, timeTick: Boolean = false): Element = edit.doc.element("location",
         edit.doc.element("fractions", text = fraction.toString()),
         *listOfNotNull(if (timeTick) edit.doc.element("timeTick", text = "1") else null).toTypedArray())
 
@@ -263,7 +260,11 @@ internal class DynamicsEdit(val edit: ScoreEdit) {
 
     companion object {
         private val GRACE = setOf("acciaccatura", "appoggiatura", "grace4", "grace16", "grace32", "grace8after", "grace16after", "grace32after")
-        private val DURATIONS = mapOf(
+
+        /** Whether [e] is a chord of grace notes; it comes before the chord it belongs to. */
+        fun isGrace(e: Element): Boolean = e.tagName == "Chord" && e.children().any { it.tagName in GRACE }
+
+        val DURATIONS = mapOf(
             "long" to Frac.of(4, 1), "breve" to Frac.of(2, 1), "whole" to Frac.of(1, 1), "half" to Frac.of(1, 2),
             "quarter" to Frac.of(1, 4), "eighth" to Frac.of(1, 8), "16th" to Frac.of(1, 16), "32nd" to Frac.of(1, 32),
             "64th" to Frac.of(1, 64), "128th" to Frac.of(1, 128), "256th" to Frac.of(1, 256),

@@ -24,6 +24,7 @@ object LeadMeasures {
      *
      * @param beatGroups the groups of the beats, as for [BeatTrack.addTo]
      * @param fill whether a pickup and a short last measure are also filled up where no measures are added
+     * @param position where in a full measure the score starts and ends, for a fragment (see [Cut]); null to work it out
      */
     fun addTo(
         score: Score,
@@ -31,6 +32,7 @@ object LeadMeasures {
         leadOut: Int,
         beatGroups: Map<String, String> = emptyMap(),
         fill: FillMeasures = FillMeasures.AUTO,
+        position: Pair<Frac, Frac>? = null,
     ): Score {
         val always = fill == FillMeasures.ALWAYS
         if (leadIn == 0 && leadOut == 0 && !always) return score
@@ -56,13 +58,13 @@ object LeadMeasures {
         val firstStaff = staves.first().children("Measure")
         val first = measures.first()
         val before = if (leadIn == 0 && !always) emptyList() else List(leadIn) { New.full(first.meter) } +
-            listOfNotNull(New.between(first.meter, Frac.ZERO, Frac.of(starts.first().toLong(), whole.toLong()), whole))
+            listOfNotNull(New.between(first.meter, Frac.ZERO, position?.first ?: Frac.of(starts.first().toLong(), whole.toLong()), whole))
         val after = if (leadOut == 0 && !always) emptyList() else {
             // With a Fine, the score ends in that measure. The time signature there is only used if it is also the last one.
             val lastIndex = fineMeasure(firstStaff)?.takeIf { measures[it].meter == measures.last().meter } ?: measures.lastIndex
             val last = measures[lastIndex]
             val length = last.len?.let { Frac.parse(it) } ?: last.meter.length
-            val end = Frac.of(starts[lastIndex].toLong(), whole.toLong()) + length
+            val end = position?.second?.takeIf { lastIndex == measures.lastIndex } ?: Frac.of(starts[lastIndex].toLong(), whole.toLong()) + length
             listOfNotNull(New.between(last.meter, end, last.meter.length, whole)) + List(leadOut) { New.full(last.meter) }
         }
         if (before.isEmpty() && after.isEmpty()) return score

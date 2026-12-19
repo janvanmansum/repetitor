@@ -6,6 +6,8 @@ import repetitor.core.BeatTrack
 import repetitor.core.Config
 import repetitor.core.DynamicsConfig
 import repetitor.core.FillMeasures
+import repetitor.core.Fragment
+import repetitor.core.FragmentConfig
 import repetitor.core.Lead
 import repetitor.core.MixConfig
 import repetitor.core.MuseScore
@@ -19,6 +21,7 @@ import repetitor.core.Section
 import repetitor.core.Settings
 import repetitor.core.Speed
 import repetitor.core.TuttiFileConfig
+import repetitor.core.Variant
 import repetitor.core.sizeText
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
@@ -105,6 +108,10 @@ class InfoCommand : CliktCommand(name = "info") {
         val pianoSkipReason = planner.pianoSkipReason(score)
         echo("Piano:          ${if (pianoSkipReason == null) "added for ${planner.voices(score).joinToString { it.name }}" else "not added: $pianoSkipReason"}")
         echo("Dynamics:       ${describeConflicts(planner, score, planner.voices(score)).ifEmpty { "no voice is 2 or more levels softer than another" }}")
+        for (fragment in config.checkedFragments()) {
+            val problem = runCatching { Fragment.cut(score, fragment) }.exceptionOrNull()?.let { "; ERROR: ${it.message}" }.orEmpty()
+            echo("Fragment:       ${fragment.name}: ${fragment.describe()}$problem")
+        }
         val skipReason = planner.beatSkipReason(score)
         echo("Beat track:     ${if (skipReason == null) "added to ${beatFiles(config)} (H = high, L = low, > = accent)" else "not added: $skipReason"}")
         if (skipReason == null) {
@@ -126,6 +133,8 @@ class RenderCommand : CliktCommand(name = "render") {
 
         With several speeds, every file is made at each of them: Name-S1.mp3 at 100%, Name-S1_75pc.mp3 at 75%.
 
+        The fragments in the settings of the score ('fragments:') get files of their own, e.g. Name-Fragment-S1.mp3.
+
         With --all, every score in the scores directory ('scoresDir' in settings.yml) is rendered to 'outputDir',
         or to the directory given with -o.
     """.trimIndent()
@@ -136,6 +145,9 @@ class RenderCommand : CliktCommand(name = "render") {
     private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A; no tutti file").split(",").default(emptyList())
     private val partsOnly by option("--parts-only", help = "Make only the part files, not the tutti file").flag()
     private val tuttiOnly by option("--tutti-only", help = "Make only the tutti file, not the part files").flag()
+    private val fragmentNames by option("--fragment", metavar = "NAME", help = "Make only this fragment, not the whole score; can be repeated").multiple()
+    private val fragmentsOnly by option("--fragments-only", help = "Make only the fragments, not the whole score").flag()
+    private val wholeOnly by option("--whole-only", help = "Make only the whole score, not the fragments").flag()
     private val speeds by speedOption("--speed", "Speed of all files, e.g. 75% or 0.75; repeat for several speeds")
     private val partSpeeds by speedOption("--part-speed", "Speed of the part files, instead of --speed; can be repeated")
     private val tuttiSpeeds by speedOption("--tutti-speed", "Speed of the tutti file, instead of --speed; can be repeated")
@@ -175,6 +187,8 @@ class RenderCommand : CliktCommand(name = "render") {
         if (tuttiOnly && partsOnly) throw UsageError("Use either --parts-only or --tutti-only, not both")
         if (parts.any { it.equals(PracticePlanner.TUTTI_LABEL, true) }) throw UsageError("The tutti file is not a part; use --tutti-only instead of -p")
         if (tuttiOnly && parts.isNotEmpty()) throw UsageError("Use either --parts or --tutti-only, not both")
+        if (wholeOnly && (fragmentsOnly || fragmentNames.isNotEmpty())) throw UsageError("Use either --whole-only or --fragment/--fragments-only, not both")
+        if (all && fragmentNames.isNotEmpty()) throw UsageError("Use --fragment with one score; with --all, use --fragments-only")
         val settings = Settings.load().let { it.copy(musescore = museScorePath ?: it.musescore) }
         val out = outputDir ?: settings.outputPath
         echo("Output: ${out.toAbsolutePath().normalize()}")
@@ -217,7 +231,7 @@ class RenderCommand : CliktCommand(name = "render") {
     /**
      * Shows what will be made for [scorePath] and, unless --dry-run, makes it and keeps the settings used.
      *
-     * @return false if the score was skipped: with --all and --tutti-only, a score with one voice
+     * @return false if the score was skipped: with --all, a score with one voice (--tutti-only) or without fragments (--fragments-only)
      */
     private fun renderScore(scorePath: Path, settings: Settings, out: Path): Boolean {
         val fromCommandLine = Config(
@@ -242,33 +256,32 @@ class RenderCommand : CliktCommand(name = "render") {
                 soundProfile = tuttiSoundProfile ?: soundProfile,
             ),
         )
-        val config = Config.forScore(scorePath).overriddenBy(fromCommandLine)
-        val planner = PracticePlanner(config)
+        val ownConfig = Config.forScore(scorePath)
+        val config = ownConfig.overriddenBy(fromCommandLine).copy(
+            fragments = ownConfig.fragments?.map { it.overriddenBy(fromCommandLine) }, // as used, also for the settings kept
+        )
+        val fragments = chooseFragments(config.checkedFragments())
+        val whole = wholeOnly || !fragmentsOnly && fragmentNames.isEmpty() && config.wholeScore != false
+        if (!whole && fragments.isEmpty()) {
+            if (!all) throw RepetitorException("No fragments in ${Config.scoreConfigPath(scorePath)}, so there is nothing to make")
+            echo("Skipped: no fragments")
+            return false
+        }
         val original = Score.open(scorePath)
-        if (all && tuttiOnly && planner.voices(original).size == 1) {
+        if (all && tuttiOnly && PracticePlanner(config).voices(original).size == 1) {
             echo("Skipped: one voice, so there is no tutti file")
             return false
         }
-        val score = planner.prepare(original)
-        val variants = planner.plan(score, only = parts, parts = !tuttiOnly, tutti = !partsOnly && parts.isEmpty())
-        val levels = config.levels
-        val tuttiLevels = config.tuttiLevels
-        echo("Part files:  voice %+.1f dB, other voices %+.1f dB, accompaniment %+.1f dB, pan %.2f; dynamics %s".format(
-            levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan, planner.dynamics.describe()))
-        echo("Tutti file:  accompaniment %+.1f dB; dynamics %s".format(tuttiLevels.accompanimentDb, planner.tuttiDynamics.describe()))
-        echo("Speeds:      part files ${planner.speeds.joinToString()}; tutti file ${planner.tuttiSpeeds.joinToString()}")
-        echo("Measures:    part files ${describeLead(planner.lead)}; tutti file ${describeLead(planner.tuttiLead)}")
-        val ofScore = "${original.soundProfile ?: "MuseScore's default"} (from the score)"
-        echo("Sounds:      part files ${config.partSoundProfile ?: ofScore}; tutti file ${config.tuttiSoundProfile ?: ofScore}")
-        echo("Sections:    ${describeSections(planner.sections(score))}")
-        val pianoSkipReason = planner.pianoSkipReason(original)
-        echo(if (pianoSkipReason == null) "Piano:       plays along, %+.1f dB".format(levels.pianoDb) else "Piano:       not added ($pianoSkipReason)")
-        val beatSkipReason = planner.beatSkipReason(original)
-        echo(if (beatSkipReason == null) "Beat track:  ${describeBeat(config)}" else "Beat track:  not added ($beatSkipReason)")
-        val checked = mutableSetOf<String>() // the conflicts of a voice are the same at every speed
-        for (v in variants) {
-            echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
-            v.voice?.takeIf { checked.add(v.label) }?.let { voice -> planner.conflicts(v.score ?: score, voice).forEach { echo("             may be drowned out in $it") } }
+        val score = PracticePlanner(config).prepare(original)
+        val settingsOfWhole = describeSettings(config, original)
+        settingsOfWhole.forEach(::echo)
+        val variants = mutableListOf<Variant>()
+        if (whole) variants += plan(config, score, null, out)
+        for (fragment in fragments) {
+            val own = config.forFragment(fragment)
+            echo("Fragment:    ${fragment.name}: ${fragment.describe()}")
+            (describeSettings(own, original) - settingsOfWhole.toSet()).forEach(::echo)
+            variants += plan(own, PracticePlanner(own).prepare(original), fragment, out)
         }
         if (dryRun) return true
 
@@ -287,6 +300,50 @@ class RenderCommand : CliktCommand(name = "render") {
         val record = RenderRecord.write(scorePath, RenderRecord.text(scorePath, used, header), now, settings.renderSettingsPath)
         echo("Settings used: $record")
         return true
+    }
+
+    private fun chooseFragments(fragments: List<FragmentConfig>): List<FragmentConfig> {
+        if (wholeOnly) return emptyList()
+        if (fragmentNames.isEmpty()) return fragments
+        val unknown = fragmentNames.filter { name -> fragments.none { it.name!!.trim().equals(name.trim(), true) } }
+        if (unknown.isNotEmpty()) {
+            throw RepetitorException("Unknown fragment(s): ${unknown.joinToString()}. Known: ${fragments.joinToString { it.name!! }.ifEmpty { "none" }}")
+        }
+        return fragments.filter { f -> fragmentNames.any { it.trim().equals(f.name!!.trim(), true) } }
+    }
+
+    /** Plans the files of [score], or of a [fragment] of it, and shows them. */
+    private fun plan(config: Config, score: Score, fragment: FragmentConfig?, out: Path): List<Variant> {
+        val planner = PracticePlanner(config)
+        val variants = planner.plan(score, only = parts, parts = !tuttiOnly, tutti = !partsOnly && parts.isEmpty(), fragment = fragment)
+        variants.flatMap { it.warnings }.distinct().forEach { echo("  Warning: $it") }
+        val checked = mutableSetOf<String>() // the conflicts of a voice are the same at every speed
+        for (v in variants) {
+            echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
+            v.voice?.takeIf { checked.add(v.label) }?.let { voice -> planner.conflicts(v.score ?: score, voice).forEach { echo("             may be drowned out in $it") } }
+        }
+        return variants
+    }
+
+    /** The settings for the files, a line for each subject. */
+    private fun describeSettings(config: Config, original: Score): List<String> {
+        val planner = PracticePlanner(config)
+        val levels = config.levels
+        val tuttiLevels = config.tuttiLevels
+        val ofScore = "${original.soundProfile ?: "MuseScore's default"} (from the score)"
+        val pianoSkipReason = planner.pianoSkipReason(original)
+        val beatSkipReason = planner.beatSkipReason(original)
+        return listOf(
+            "Part files:  voice %+.1f dB, other voices %+.1f dB, accompaniment %+.1f dB, pan %.2f; dynamics %s".format(
+                levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan, planner.dynamics.describe()),
+            "Tutti file:  accompaniment %+.1f dB; dynamics %s".format(tuttiLevels.accompanimentDb, planner.tuttiDynamics.describe()),
+            "Speeds:      part files ${planner.speeds.joinToString()}; tutti file ${planner.tuttiSpeeds.joinToString()}",
+            "Measures:    part files ${describeLead(planner.lead)}; tutti file ${describeLead(planner.tuttiLead)}",
+            "Sounds:      part files ${config.partSoundProfile ?: ofScore}; tutti file ${config.tuttiSoundProfile ?: ofScore}",
+            "Sections:    ${describeSections(planner.sections(original))}",
+            if (pianoSkipReason == null) "Piano:       plays along, %+.1f dB".format(levels.pianoDb) else "Piano:       not added ($pianoSkipReason)",
+            if (beatSkipReason == null) "Beat track:  ${describeBeat(config)}" else "Beat track:  not added ($beatSkipReason)",
+        )
     }
 
     /** Found at the first score that is exported, then used for the others. */

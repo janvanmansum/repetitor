@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
 import com.fasterxml.jackson.module.kotlin.KotlinFeature
 import com.fasterxml.jackson.module.kotlin.KotlinModule
+import java.math.BigDecimal
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.Path
@@ -174,6 +175,67 @@ data class SectionConfig(
     val voices: List<String> = emptyList(),
 )
 
+/**
+ * A part of the score that gets files of its own (see [Fragment]), e.g. a difficult passage or a song from a medley.
+ * Measures are numbered as in MuseScore, beats as in the time signature.
+ */
+data class FragmentConfig(
+    /** Used in the file names. */
+    val name: String? = null,
+    /** The first measure; the start of the score when not set. */
+    val startMeasure: Int? = null,
+    /** The beat of the first measure to start at, e.g. 4 for a pickup; 4.5 is halfway beat 4. */
+    val startBeat: BigDecimal? = null,
+    /** The last measure; the end of the score when not set. */
+    val endMeasure: Int? = null,
+    /** The first beat of the last measure that is not in the fragment; the whole measure is when not set. */
+    val endBeforeBeat: BigDecimal? = null,
+    /** "omit" or "play" (strike again): notes that began before the start and still sound there (see [HeldNotes]). */
+    val heldNotesAtStart: String? = null,
+    /** These four are for the part files and the tutti file; what is in [part] and [tutti] goes before them. */
+    val speeds: List<Speed>? = null,
+    val leadInMeasures: Int? = null,
+    val leadOutMeasures: Int? = null,
+    val fillIncompleteMeasures: String? = null,
+    /** What is different in the part files of this fragment. */
+    val part: PartFileConfig? = null,
+    /** What is different in the tutti file of this fragment. */
+    val tutti: TuttiFileConfig? = null,
+) {
+    @get:JsonIgnore
+    val heldNotes: HeldNotes get() = DynamicsSettings.parseEnum("Fragment '$name': heldNotesAtStart", heldNotesAtStart, HeldNotes.OMIT)
+
+    /** The name as used in file names: without characters that are not allowed there. */
+    @get:JsonIgnore
+    val fileName: String get() = name.orEmpty().trim().replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_")
+
+    /** [part] and [tutti] with the settings for both filled in. */
+    @get:JsonIgnore
+    val ownPart: PartFileConfig get() = PartFileConfig(speeds, leadInMeasures, leadOutMeasures, fillIncompleteMeasures).overriddenBy(part)
+    @get:JsonIgnore
+    val ownTutti: TuttiFileConfig get() = TuttiFileConfig(speeds, leadInMeasures, leadOutMeasures, fillIncompleteMeasures).overriddenBy(tutti)
+
+    /** "measures 1-16, before beat 4". */
+    fun describe(): String {
+        val start = listOfNotNull(startMeasure?.let { "measure $it" } ?: "the start", startBeat?.let { "beat ${it.toPlainString()}" }).joinToString(" ")
+        val end = listOfNotNull(endMeasure?.let { "measure $it" } ?: "the end", endBeforeBeat?.let { "before beat ${it.toPlainString()}" }).joinToString(" ")
+        return "$start to $end"
+    }
+
+    /** This fragment with [other] (from the command line) over its own settings for the files. */
+    fun overriddenBy(other: Config): FragmentConfig {
+        val part = ownPart.overriddenBy(other.part)
+        val tutti = ownTutti.overriddenBy(other.tutti)
+        return copy(
+            speeds = null, leadInMeasures = null, leadOutMeasures = null, fillIncompleteMeasures = null,
+            part = part.copy(mix = part.mix.takeIf { it != MixConfig() }, dynamics = part.dynamics.takeIf { it != DynamicsConfig() })
+                .takeIf { it != PartFileConfig() },
+            tutti = tutti.copy(mix = tutti.mix.takeIf { it != TuttiMixConfig() }, dynamics = tutti.dynamics.takeIf { it != TuttiDynamicsConfig() })
+                .takeIf { it != TuttiFileConfig() },
+        )
+    }
+}
+
 /** Levels of the part files with every value filled in. */
 data class Levels(val focusDb: Double, val otherVoicesDb: Double, val accompanimentDb: Double, val pan: Double, val beatDb: Double, val pianoDb: Double)
 
@@ -189,7 +251,7 @@ data class Lead(val leadIn: Int, val leadOut: Int, val fill: FillMeasures = Fill
  * What only applies to the part files is in [part], what only applies to the tutti file in [tutti].
  * Settings of repetitor itself (MuseScore, directories) are in [Settings].
  */
-@JsonPropertyOrder("voices", "labels", "sections", "sounds", "scoreSounds", "skip", "part", "tutti", "beat", "bitrate")
+@JsonPropertyOrder("voices", "labels", "sections", "sounds", "scoreSounds", "skip", "part", "tutti", "beat", "bitrate", "wholeScore", "fragments")
 data class Config(
     /** MP3 bitrate in kbps; MuseScore's default (128) when not set. */
     val bitrate: Int? = null,
@@ -208,6 +270,10 @@ data class Config(
     val part: PartFileConfig? = null,
     val tutti: TuttiFileConfig? = null,
     val beat: BeatConfig? = null,
+    /** Make the files of the whole score; yes when not set. Only useful with [fragments]. */
+    val wholeScore: Boolean? = null,
+    /** Parts of the score that get files of their own. Replaced as a whole by a later layer. */
+    val fragments: List<FragmentConfig>? = null,
 ) {
     fun overriddenBy(other: Config?): Config = if (other == null) this else Config(
         bitrate = other.bitrate ?: bitrate,
@@ -220,7 +286,31 @@ data class Config(
         part = (part ?: PartFileConfig()).overriddenBy(other.part),
         tutti = (tutti ?: TuttiFileConfig()).overriddenBy(other.tutti),
         beat = (beat ?: BeatConfig()).overriddenBy(other.beat),
+        wholeScore = other.wholeScore ?: wholeScore,
+        fragments = other.fragments ?: fragments,
     )
+
+    /** The settings for the files of [fragment]: these, with its own over them. */
+    fun forFragment(fragment: FragmentConfig): Config = copy(
+        part = (part ?: PartFileConfig()).overriddenBy(fragment.ownPart),
+        tutti = (tutti ?: TuttiFileConfig()).overriddenBy(fragment.ownTutti),
+    )
+
+    /** The fragments, when they all have a usable name and valid settings. */
+    fun checkedFragments(): List<FragmentConfig> {
+        val fragments = fragments.orEmpty()
+        val names = mutableMapOf<String, String>()
+        for ((i, f) in fragments.withIndex()) {
+            if (f.fileName.isEmpty()) throw RepetitorException("Fragment ${i + 1} in 'fragments:' has no name")
+            fun fail(why: String): Nothing = throw RepetitorException("Fragment '${f.name}': $why")
+            names.put(f.fileName.lowercase(), f.name!!)?.let { fail("its files would have the same names as those of fragment '$it'") }
+            if (f.startBeat != null && f.startMeasure == null) fail("startBeat needs startMeasure")
+            if (f.endBeforeBeat != null && f.endMeasure == null) fail("endBeforeBeat needs endMeasure")
+            if (listOfNotNull(f.startBeat, f.endBeforeBeat).any { it < BigDecimal.ONE }) fail("beats are counted from 1")
+            f.heldNotes
+        }
+        return fragments
+    }
 
     @get:JsonIgnore
     val pianoEnabled: Boolean get() = part?.piano ?: false
