@@ -7,6 +7,7 @@ import org.yaml.snakeyaml.nodes.MappingNode
 import org.yaml.snakeyaml.nodes.Node
 import org.yaml.snakeyaml.nodes.NodeTuple
 import org.yaml.snakeyaml.nodes.ScalarNode
+import org.yaml.snakeyaml.nodes.SequenceNode
 import org.yaml.snakeyaml.nodes.Tag
 import repetitor.core.YamlDocument.Companion.mapping
 import repetitor.core.YamlDocument.Companion.plain
@@ -81,6 +82,9 @@ object ScoreConfigFile {
         if (old is MappingNode && old.value.isNotEmpty()) {
             old.value = old.value.map { withValue(it, value) }
             return entry
+        }
+        if (old is SequenceNode && value.isArray) {
+            return NodeTuple(key, SequenceNode(Tag.SEQ, value.map(::scalar), old.flowStyle).also { it.inLineComments = old.inLineComments })
         }
         val comments = old.inLineComments ?: key.inLineComments
         val new = if (value.isObject) quoted(value.properties().associate { it.key to it.value.asText() }) else scalar(value)

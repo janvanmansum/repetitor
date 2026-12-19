@@ -140,7 +140,7 @@ class MuseScore(val executable: Path) {
 class Renderer(private val museScore: MuseScore) {
     companion object {
         fun outputFile(score: Score, variant: Variant, outputDir: Path): Path =
-            outputDir.resolve("${score.baseName}-${variant.label}.mp3")
+            outputDir.resolve("${score.baseName}-${variant.fileLabel}.mp3")
     }
 
     /**
@@ -159,7 +159,7 @@ class Renderer(private val museScore: MuseScore) {
         val work = workDir?.also { Files.createDirectories(it) } ?: Files.createTempDirectory("repetitor-")
         try {
             val jobs = variants.map { variant ->
-                val input = work.resolve("${score.baseName}-${variant.label}.mscz")
+                val input = work.resolve("${score.baseName}-${variant.fileLabel}.mscz")
                 Files.write(input, (variant.score ?: score).withMix(variant.mix))
                 ExportJob(input, outputFile(score, variant, outputDir))
             }

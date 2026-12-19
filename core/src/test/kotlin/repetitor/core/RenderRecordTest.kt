@@ -30,7 +30,7 @@ class RenderRecordTest {
     @Test
     fun `render yml read as the score's settings gives the same settings`() {
         val config = Config.DEFAULTS.overriddenBy(Config(
-            part = PartFileConfig(mix = MixConfig(pan = 0.6), dynamics = DynamicsConfig(others = "cap"), beat = true),
+            part = PartFileConfig(speeds = listOf("100%", "0.75").map(Speed::parse), mix = MixConfig(pan = 0.6), dynamics = DynamicsConfig(others = "cap"), beat = true),
             tutti = TuttiFileConfig(dynamics = TuttiDynamicsConfig(range = "p-f")),
             bitrate = 192,
         ))

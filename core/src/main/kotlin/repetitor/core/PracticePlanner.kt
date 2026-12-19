@@ -7,8 +7,19 @@ import kotlin.math.log10
  *
  * @param score the score to use for this file when it differs from the others (e.g. changed dynamics); null for the common one
  * @param voice the voice the file is for; null for the tutti file
+ * @param speed the speed of the file; [score] already has it
  */
-data class Variant(val label: String, val description: String, val mix: Mix, val score: Score? = null, val voice: Part? = null)
+data class Variant(
+    val label: String,
+    val description: String,
+    val mix: Mix,
+    val score: Score? = null,
+    val voice: Part? = null,
+    val speed: Speed = Speed.NORMAL,
+) {
+    /** What comes after the name of the score in the file name: "S1", or "S1_75pc" at another speed. */
+    val fileLabel: String get() = label + speed.suffix
+}
 
 enum class Role { VOICE, ACCOMPANIMENT, BEAT, PIANO, SKIPPED }
 
@@ -26,6 +37,11 @@ class PracticePlanner(private val config: Config) {
     val dynamics: DynamicsSettings = (config.part?.dynamics ?: DynamicsConfig()).settings()
     /** The dynamics of the tutti file. */
     val tuttiDynamics: DynamicsSettings = (config.tutti?.dynamics ?: TuttiDynamicsConfig()).settings()
+
+    /** The speeds of the part files. */
+    val speeds: List<Speed> = config.partSpeeds
+    /** The speeds of the tutti file. */
+    val tuttiSpeeds: List<Speed> = config.tuttiSpeeds
 
     fun role(part: Part): Role = when {
         part.name in config.skip -> Role.SKIPPED
@@ -122,6 +138,8 @@ class PracticePlanner(private val config: Config) {
     fun label(part: Part): String = config.labels[part.name] ?: abbreviate(part.name)
 
     /**
+     * A file for each voice and the tutti file, each at all of its speeds.
+     *
      * @param only labels or part names (any case) to make files for; empty means all voices. [TUTTI] (any case)
      *   asks for the tutti file, also when [tutti] is false.
      * @param tutti also make the tutti file: all voices as balanced in the score
@@ -159,14 +177,19 @@ class PracticePlanner(private val config: Config) {
         return buildList {
             for (voice in selected) {
                 val label = labels.getValue(voice)
-                add(Variant(label, "${voice.name} prominent", focusMix(score, voice, sectionDb),
-                    if (dynamics.changesScore) Dynamics.apply(score, dynamics, voice, ::role) else null, voice))
+                addAll(atSpeeds(score, speeds, Variant(label, "${voice.name} prominent", focusMix(score, voice, sectionDb),
+                    if (dynamics.changesScore) Dynamics.apply(score, dynamics, voice, ::role) else null, voice)))
             }
             if ((tutti || tuttiAsked.isNotEmpty()) && voices.size > 1) {
-                add(Variant(TUTTI_LABEL, "all voices", tuttiMix(score, sectionDb),
-                    if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, null, ::role) else null))
+                addAll(atSpeeds(score, tuttiSpeeds, Variant(TUTTI_LABEL, "all voices", tuttiMix(score, sectionDb),
+                    if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, null, ::role) else null)))
             }
         }
+    }
+
+    /** [variant] of [score] at each of [speeds]. */
+    private fun atSpeeds(score: Score, speeds: List<Speed>, variant: Variant): List<Variant> = speeds.map { speed ->
+        if (speed.isNormal) variant else variant.copy(score = Tempo.apply(variant.score ?: score, speed), speed = speed)
     }
 
     /**

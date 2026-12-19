@@ -86,6 +86,10 @@ class Score private constructor(
     /** The mixer settings (audiosettings.json), or null when the file has none. */
     val audioSettingsCopy: ObjectNode? get() = audioSettings?.deepCopy()
 
+    /** A value from the style of the score, or null when it is not there. */
+    internal fun styleValue(name: String): String? = entries.entries.firstOrNull { it.key.endsWith(".mss") && '/' !in it.key }
+        ?.let { parseXml(it.value).documentElement.getElementsByTagName(name).item(0)?.textContent?.trim() }
+
     /** A copy of this score (same path) with a new .mscx and, if given, new mixer settings. Nothing is written to disk. */
     fun with(scoreXml: ByteArray, audioSettings: ObjectNode? = this.audioSettings): Score {
         val changed = entries + (rootFile to scoreXml) +

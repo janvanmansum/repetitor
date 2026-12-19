@@ -15,6 +15,8 @@ import repetitor.core.Score
 import repetitor.core.ScoreConfigFile
 import repetitor.core.Section
 import repetitor.core.Settings
+import repetitor.core.Speed
+import repetitor.core.TuttiFileConfig
 import repetitor.core.sizeText
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
@@ -24,8 +26,10 @@ import com.github.ajalt.clikt.core.parse
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.optional
+import com.github.ajalt.clikt.parameters.options.convert
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.split
 import com.github.ajalt.clikt.parameters.options.switch
@@ -116,7 +120,9 @@ class RenderCommand : CliktCommand(name = "render") {
 
         Levels are relative to the mix saved in the score, so balance the voices in MuseScore's mixer first.
         The options for levels, dynamics, piano and beat are for the part files; the tutti file has its own
-        settings under 'tutti:'.
+        settings under 'tutti:'. Only --speed is for both.
+
+        With several speeds, every file is made at each of them: Name-S1.mp3 at 100%, Name-S1_75pc.mp3 at 75%.
 
         With --all, every score in the scores directory ('scoresDir' in settings.yml) is rendered to 'outputDir',
         or to the directory given with -o.
@@ -129,6 +135,9 @@ class RenderCommand : CliktCommand(name = "render") {
         "'tutti' for the tutti file").split(",").default(emptyList())
     private val noTutti by option("--no-tutti", help = "Don't make the tutti file (unless -p asks for it)").flag()
     private val tutti by option("--tutti", help = "Make the tutti file also when using --parts").flag()
+    private val speeds by speedOption("--speed", "Speed of all files, e.g. 75% or 0.75; repeat for several speeds")
+    private val partSpeeds by speedOption("--part-speed", "Speed of the part files, instead of --speed; can be repeated")
+    private val tuttiSpeeds by speedOption("--tutti-speed", "Speed of the tutti file, instead of --speed; can be repeated")
     private val pan by option("--pan", help = "0..1: put the voice left and the other voices right").double()
     private val focusDb by option("--focus-db", help = "Gain of the practised voice in dB").double()
     private val othersDb by option("--others-db", help = "Gain of the other voices in dB").double()
@@ -196,11 +205,13 @@ class RenderCommand : CliktCommand(name = "render") {
             bitrate = bitrate,
             scoreSounds = scoreSounds.takeIf { it },
             part = PartFileConfig(
+                speeds = partSpeeds.ifEmpty { speeds }.ifEmpty { null },
                 mix = MixConfig(focusDb = focusDb, otherVoicesDb = othersDb, accompanimentDb = accompanimentDb, pan = pan, beatDb = beatDb, pianoDb = pianoDb),
                 dynamics = DynamicsConfig(range = dynamicsRange, others = others, capLevels = capLevels, piano = pianoDynamics),
                 piano = piano,
                 beat = beat,
             ),
+            tutti = TuttiFileConfig(speeds = tuttiSpeeds.ifEmpty { speeds }.ifEmpty { null }),
         )
         val config = Config.forScore(scorePath).overriddenBy(fromCommandLine)
         val planner = PracticePlanner(config)
@@ -212,14 +223,16 @@ class RenderCommand : CliktCommand(name = "render") {
         echo("Part files:  voice %+.1f dB, other voices %+.1f dB, accompaniment %+.1f dB, pan %.2f; dynamics %s".format(
             levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan, planner.dynamics.describe()))
         echo("Tutti file:  accompaniment %+.1f dB; dynamics %s".format(tuttiLevels.accompanimentDb, planner.tuttiDynamics.describe()))
+        echo("Speeds:      part files ${planner.speeds.joinToString()}; tutti file ${planner.tuttiSpeeds.joinToString()}")
         echo("Sections:    ${describeSections(planner.sections(score))}")
         val pianoSkipReason = planner.pianoSkipReason(original)
         echo(if (pianoSkipReason == null) "Piano:       plays along, %+.1f dB".format(levels.pianoDb) else "Piano:       not added ($pianoSkipReason)")
         val beatSkipReason = planner.beatSkipReason(original)
         echo(if (beatSkipReason == null) "Beat track:  ${describeBeat(config)}" else "Beat track:  not added ($beatSkipReason)")
+        val checked = mutableSetOf<String>() // the conflicts of a voice are the same at every speed
         for (v in variants) {
             echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
-            v.voice?.let { voice -> planner.conflicts(v.score ?: score, voice).forEach { echo("             may be drowned out in $it") } }
+            v.voice?.takeIf { checked.add(v.label) }?.let { voice -> planner.conflicts(v.score ?: score, voice).forEach { echo("             may be drowned out in $it") } }
         }
         if (dryRun) return
 
@@ -309,6 +322,15 @@ private fun describeBeat(config: Config): String = listOfNotNull(
     "part files %+.1f dB".format(config.levels.beatDb).takeIf { config.beatInParts },
     "tutti file %+.1f dB".format(config.tuttiLevels.beatDb).takeIf { config.beatInTutti },
 ).joinToString(", ")
+
+/** An option for a speed that can be given more than once. */
+private fun CliktCommand.speedOption(name: String, help: String) = option(name, help = help, metavar = "SPEED").convert {
+    try {
+        Speed.parse(it)
+    } catch (e: RepetitorException) {
+        fail(e.message!!)
+    }
+}.multiple()
 
 /** Asks [question] until the answer is yes or no. No input (end of input, e.g. when not run from a terminal) counts as no. */
 private fun CliktCommand.confirm(question: String): Boolean {

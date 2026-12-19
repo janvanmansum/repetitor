@@ -67,8 +67,10 @@ data class DynamicsConfig(
 }
 
 /** The part files: one for each voice, with that voice louder than the others. */
-@JsonPropertyOrder("mix", "dynamics", "piano", "beat")
+@JsonPropertyOrder("speeds", "mix", "dynamics", "piano", "beat")
 data class PartFileConfig(
+    /** A file is made at each of these speeds. Replaced as a whole by a later layer. */
+    val speeds: List<Speed>? = null,
     val mix: MixConfig? = null,
     val dynamics: DynamicsConfig? = null,
     /** Add a piano that plays along with the voice of each file (see [PianoTrack]). */
@@ -77,6 +79,7 @@ data class PartFileConfig(
     val beat: Boolean? = null,
 ) {
     fun overriddenBy(other: PartFileConfig?): PartFileConfig = if (other == null) this else PartFileConfig(
+        speeds = other.speeds ?: speeds,
         mix = (mix ?: MixConfig()).overriddenBy(other.mix),
         dynamics = (dynamics ?: DynamicsConfig()).overriddenBy(other.dynamics),
         piano = other.piano ?: piano,
@@ -110,14 +113,17 @@ data class TuttiDynamicsConfig(
 }
 
 /** The tutti file: all voices, as balanced in the score (and by the sections). */
-@JsonPropertyOrder("mix", "dynamics", "beat")
+@JsonPropertyOrder("speeds", "mix", "dynamics", "beat")
 data class TuttiFileConfig(
+    /** A file is made at each of these speeds. Replaced as a whole by a later layer. */
+    val speeds: List<Speed>? = null,
     val mix: TuttiMixConfig? = null,
     val dynamics: TuttiDynamicsConfig? = null,
     /** Add a beat track (see [BeatTrack]). */
     val beat: Boolean? = null,
 ) {
     fun overriddenBy(other: TuttiFileConfig?): TuttiFileConfig = if (other == null) this else TuttiFileConfig(
+        speeds = other.speeds ?: speeds,
         mix = (mix ?: TuttiMixConfig()).overriddenBy(other.mix),
         dynamics = (dynamics ?: TuttiDynamicsConfig()).overriddenBy(other.dynamics),
         beat = other.beat ?: beat,
@@ -204,6 +210,16 @@ data class Config(
     @get:JsonIgnore
     val beatGroups: Map<String, String> get() = beat?.groups.orEmpty()
 
+    /** The speeds of the part files, each once. */
+    @get:JsonIgnore
+    val partSpeeds: List<Speed> get() = speeds("part", part?.speeds)
+    /** The speeds of the tutti file, each once. */
+    @get:JsonIgnore
+    val tuttiSpeeds: List<Speed> get() = speeds("tutti", tutti?.speeds)
+
+    private fun speeds(section: String, speeds: List<Speed>?): List<Speed> = (speeds ?: listOf(Speed.NORMAL)).distinct()
+        .ifEmpty { throw RepetitorException("'$section: speeds:' is empty; give at least one speed, or leave it out") }
+
     @get:JsonIgnore
     val levels: Levels
         get() {
@@ -253,7 +269,8 @@ data class Config(
             return try {
                 yaml.treeToValue(tree, Config::class.java)
             } catch (e: Exception) {
-                throw RepetitorException("Error in $path: ${e.message?.lineSequence()?.first()}", e)
+                val own = generateSequence<Throwable>(e) { it.cause }.firstOrNull { it is RepetitorException } // e.g. from Speed
+                throw RepetitorException("Error in $path: ${(own ?: e).message?.lineSequence()?.first()}", e)
             }
         }
 

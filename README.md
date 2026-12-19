@@ -38,6 +38,7 @@ repetitor render --all -o ~/tmp/mp3   # alle partituren naar een andere director
 repetitor render Stuk.mscz -p S1,A --pan 0.6 -b 192
 repetitor render Stuk.mscz -p tutti   # alleen het tutti-bestand
 repetitor render -n Stuk.mscz         # alleen tonen wat er gemaakt zou worden
+repetitor render --speed 100% --speed 75% Stuk.mscz  # elk bestand in twee tempo's
 repetitor render --beat Stuk.mscz     # met een beatspoor (zie hieronder)
 repetitor render --piano Stuk.mscz    # met een piano die de eigen stem meespeelt
 repetitor render --score-sounds Stuk.mscz  # klanken uit de partituur, niet uit de instellingen
@@ -83,6 +84,7 @@ tutti-bestand geldt onder `tutti:`. Bovenaan staat wat voor alle bestanden geldt
 
 ```yaml
 part:
+  speeds: [100%]          # zie "Tempo"
   mix:
     focusDb: 0.0          # de eigen stem
     otherVoicesDb: -16.0  # de andere stemmen
@@ -98,6 +100,7 @@ part:
   piano: no               # meespelende piano
   beat: no                # beatspoor
 tutti:
+  speeds: [100%]
   mix:
     accompanimentDb: 0.0  # de begeleiding; standaard zoals in de partituur
     beatDb: -3.0
@@ -111,8 +114,28 @@ beat:
 In het tutti-bestand staan de stemmen zoals in de mixer van de partituur, alleen gecorrigeerd voor de secties; er
 speelt geen meespelende piano. De opties van `render` voor niveaus, dynamiek, piano en beat (`--focus-db`,
 `--accompaniment-db`, `--dynamics-range`, `--piano`, `--beat`, ...) gelden voor de partijbestanden; het tutti-bestand
-stel je in onder `tutti:`. Een bestand in het oude formaat (`mix:`, `dynamics:` of `piano:` bovenaan, of
+stel je in onder `tutti:`. Alleen `--speed` geldt voor allebei. Een bestand in het oude formaat (`mix:`, `dynamics:` of `piano:` bovenaan, of
 `beat: enabled:`) geeft een foutmelding; `repetitor config --init` en `repetitor init` schrijven het nieuwe formaat.
+
+## Tempo
+
+Met `speeds` maak je elk bestand in een of meer tempo's, als percentage van het tempo in de partituur. De toonhoogte
+blijft gelijk. `part:` en `tutti:` hebben elk hun eigen lijst:
+
+```yaml
+part:
+  speeds: [100%, 75%]   # Stuk-S1.mp3 en Stuk-S1_75pc.mp3, en zo voor elke stem
+tutti:
+  speeds: [100%]        # alleen Stuk-TUTTI.mp3; weglaten mag ook
+```
+
+- Een snelheid is een percentage (`75%`) of een fractie (`0.75`, `1.5`), van 10% tot en met 400%.
+- Een lijst vervangt die uit de vorige laag helemaal. Zonder `speeds` geldt de vorige laag; standaard is dat 100%.
+- Bij `render` vervangt `--speed` beide lijsten, `--part-speed` alleen die van de partijbestanden en `--tutti-speed`
+  alleen die van het tutti-bestand. Alle drie mag je herhalen. `--speed 75% --tutti-speed 100%` geeft de partijen op
+  75% en het tutti-bestand op 100%.
+- repetitor past in de tijdelijke kopie de tempotekens aan, en de pauzes bij ademtekens en sectie-einden. Ritenuto's en
+  fermates gaan vanzelf mee, net als het beatspoor en de meespelende piano.
 
 ## Gebruikte instellingen
 

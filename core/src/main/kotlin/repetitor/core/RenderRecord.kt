@@ -66,6 +66,7 @@ object RenderRecord {
             voices = voices.map { it.name },
             skip = config.skip.filter { it in names },
             part = PartFileConfig(
+                speeds = config.partSpeeds,
                 mix = Config.DEFAULT_MIX.overriddenBy(config.part?.mix),
                 dynamics = DynamicsConfig(range = "written", others = "written", capLevels = 0, piano = "written")
                     .overriddenBy(config.part?.dynamics),
@@ -73,6 +74,7 @@ object RenderRecord {
                 beat = config.beatInParts,
             ),
             tutti = TuttiFileConfig(
+                speeds = config.tuttiSpeeds,
                 mix = Config.DEFAULT_TUTTI_MIX.overriddenBy(config.tutti?.mix),
                 dynamics = TuttiDynamicsConfig(range = "written").overriddenBy(config.tutti?.dynamics),
                 beat = config.beatInTutti,
