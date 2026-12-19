@@ -147,11 +147,12 @@ class PracticePlanner(private val config: Config) {
     /**
      * A file for each voice and the tutti file, each at all of its speeds.
      *
-     * @param only labels or part names (any case) to make files for; empty means all voices. [TUTTI] (any case)
-     *   asks for the tutti file, also when [tutti] is false.
-     * @param tutti also make the tutti file: all voices as balanced in the score
+     * @param only labels or part names (any case) to make files for; empty means all voices
+     * @param parts make the part files
+     * @param tutti make the tutti file: all voices as balanced in the score. By default only when no voices are chosen.
+     *   With one voice there is no tutti file; that is an error when it is all that is asked for.
      */
-    fun plan(score: Score, only: Collection<String> = emptyList(), tutti: Boolean = true): List<Variant> {
+    fun plan(score: Score, only: Collection<String> = emptyList(), parts: Boolean = true, tutti: Boolean = only.isEmpty()): List<Variant> {
         val voices = voices(score)
         score.parts.forEach(::sound) // fails early on a sound name that does not exist
         if (voices.isEmpty()) {
@@ -159,7 +160,7 @@ class PracticePlanner(private val config: Config) {
         }
         val labels = voices.associateWith(::label)
         val duplicates = labels.values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys +
-            labels.values.filter { it.equals(TUTTI, true) } // the tutti file has that label
+            labels.values.filter { it.equals(TUTTI_LABEL, true) } // the tutti file has that label
         if (duplicates.isNotEmpty()) {
             throw RepetitorException(
                 "Several voices get the label ${duplicates.joinToString()}. " +
@@ -167,18 +168,18 @@ class PracticePlanner(private val config: Config) {
             )
         }
 
-        val (tuttiAsked, voiceNames) = only.partition { it.equals(TUTTI, true) }
-        val unknown = voiceNames.filter { name -> voices.none { it.name.equals(name, true) || labels[it].equals(name, true) } }
+        val unknown = only.filter { name -> voices.none { it.name.equals(name, true) || labels[it].equals(name, true) } }
         if (unknown.isNotEmpty()) {
-            val known = (labels.values + listOfNotNull(TUTTI.takeIf { voices.size > 1 })).joinToString()
-            throw RepetitorException("Unknown voice(s): ${unknown.joinToString()}. Known: $known")
+            throw RepetitorException("Unknown voice(s): ${unknown.joinToString()}. Known: ${labels.values.joinToString()}")
         }
-        if (tuttiAsked.isNotEmpty() && voices.size < 2) {
+        if (tutti && !parts && voices.size < 2) {
             throw RepetitorException("${score.path.fileName} has one voice, so there is no file with all voices")
         }
         val sectionDb = sections(score).flatMap { s -> s.voices.map { it to s.gainDb } }.toMap()
-        val selected = if (only.isEmpty()) voices else voices.filter { v ->
-            voiceNames.any { v.name.equals(it, true) || labels[v].equals(it, true) }
+        val selected = when {
+            !parts -> emptyList()
+            only.isEmpty() -> voices
+            else -> voices.filter { v -> only.any { v.name.equals(it, true) || labels[v].equals(it, true) } }
         }
 
         return buildList {
@@ -187,7 +188,7 @@ class PracticePlanner(private val config: Config) {
                 addAll(files(score, speeds, lead, Variant(label, "${voice.name} prominent", focusMix(score, voice, sectionDb),
                     if (dynamics.changesScore) Dynamics.apply(score, dynamics, voice, ::role) else null, voice, soundProfile = config.partSoundProfile)))
             }
-            if ((tutti || tuttiAsked.isNotEmpty()) && voices.size > 1) {
+            if (tutti && voices.size > 1) {
                 addAll(files(score, tuttiSpeeds, tuttiLead, Variant(TUTTI_LABEL, "all voices", tuttiMix(score, sectionDb),
                     if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, null, ::role) else null, soundProfile = config.tuttiSoundProfile)))
             }
@@ -244,9 +245,6 @@ class PracticePlanner(private val config: Config) {
     private fun beatSetting(on: Boolean, gainDb: Double) = if (on) TrackSetting(gainDb) else TrackSetting(mute = true)
 
     companion object {
-        /** In [plan]'s `only` (any case): the tutti file. */
-        const val TUTTI = "tutti"
-
         /** The label of the tutti file, as in Stuk-TUTTI.mp3. */
         const val TUTTI_LABEL = "TUTTI"
 

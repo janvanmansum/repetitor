@@ -33,10 +33,12 @@ repetitor init -f Stuk.mscz           # begin opnieuw: overschrijf Stuk.repetito
 repetitor render Stuk.mscz            # per stem een MP3 + Stuk-TUTTI.mp3, naar de outputDir uit settings.yml
 repetitor render Stuk.mscz -o uit/    # naar een andere directory dan outputDir
 repetitor render --all                # alle partituren in de scoresDir uit settings.yml
-repetitor render --all -p tutti       # van elk stuk alleen het tutti-bestand
+repetitor render --all --tutti-only   # van elk stuk alleen het tutti-bestand
 repetitor render --all -o ~/tmp/mp3   # alle partituren naar een andere directory dan outputDir
 repetitor render Stuk.mscz -p S1,A --pan 0.6 -b 192
-repetitor render Stuk.mscz -p tutti   # alleen het tutti-bestand
+repetitor render Stuk.mscz -p S1,A    # alleen deze partijen, zonder tutti-bestand
+repetitor render Stuk.mscz --parts-only  # alle partijen, zonder tutti-bestand
+repetitor render Stuk.mscz --tutti-only  # alleen het tutti-bestand
 repetitor render -n Stuk.mscz         # alleen tonen wat er gemaakt zou worden
 repetitor render --speed 100% --speed 75% Stuk.mscz  # elk bestand in twee tempo's
 repetitor render --beat Stuk.mscz     # met een beatspoor (zie hieronder)
@@ -57,7 +59,8 @@ In `~/.config/repetitor/` staan twee bestanden:
   Elke bestandsnaam begint met de naam van de partituur, dus één directory voor alle stukken gaat goed.
   `render --all` rendert alle `.mscz` die direct in `scoresDir` staan (geen submappen) naar `outputDir`, of naar de
   directory van `-o`; de andere
-  opties, zoals `-p tutti` of `-n`, gelden voor elk stuk. Mislukt een stuk, dan gaat repetitor door met de rest en
+  opties, zoals `--tutti-only` of `-n`, gelden voor elk stuk. Met `--tutti-only` worden stukken met één stem
+  overgeslagen: die hebben geen tutti-bestand. Mislukt een stuk, dan gaat repetitor door met de rest en
   meldt het aan het eind welke stukken niet gelukt zijn.
   `renderSettingsDir` is de map waarin `render` de gebruikte instellingen bewaart (zie hieronder); een relatief pad
   geldt ten opzichte van `scoresDir`.
@@ -179,7 +182,7 @@ Na een geslaagde `render` bewaart repetitor de instellingen waarmee gerenderd is
 dit stuk. Het bestand heet naar het stuk en de tijd van de render, zoals `Stuk-2026-12-16_213005.render.yml`. Het
 formaat is dat van `Stuk.repetitor.yml`: kopieer het daarheen, naast de partituur, om verder te gaan vanaf die render.
 Het bestand in `renderSettingsDir` zelf wordt **niet** gelezen. Bovenaan staan als commentaar de datum, de opdrachtregel
-(met wat geen instelling is, zoals `-p` en `--no-tutti`), de versies, een hash van de partituur, de output directory en
+(met wat geen instelling is, zoals `-p` en `--tutti-only`), de versies, een hash van de partituur, de output directory en
 de gemaakte bestanden.
 
 Render je opnieuw met dezelfde instellingen als de vorige keer, dan vervangt het nieuwe bestand het vorige. De MP3's

@@ -133,10 +133,9 @@ class RenderCommand : CliktCommand(name = "render") {
     private val scorePath by argument("SCORE", help = "The score; leave out with --all").path(mustExist = true, canBeDir = false).optional()
     private val outputDir by option("-o", "--output", help = "Output directory; default: 'outputDir' in settings.yml").path()
     private val all by option("--all", help = "Render every score (*.mscz) in the scores directory").flag()
-    private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A; " +
-        "'tutti' for the tutti file").split(",").default(emptyList())
-    private val noTutti by option("--no-tutti", help = "Don't make the tutti file (unless -p asks for it)").flag()
-    private val tutti by option("--tutti", help = "Make the tutti file also when using --parts").flag()
+    private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A; no tutti file").split(",").default(emptyList())
+    private val partsOnly by option("--parts-only", help = "Make only the part files, not the tutti file").flag()
+    private val tuttiOnly by option("--tutti-only", help = "Make only the tutti file, not the part files").flag()
     private val speeds by speedOption("--speed", "Speed of all files, e.g. 75% or 0.75; repeat for several speeds")
     private val partSpeeds by speedOption("--part-speed", "Speed of the part files, instead of --speed; can be repeated")
     private val tuttiSpeeds by speedOption("--tutti-speed", "Speed of the tutti file, instead of --speed; can be repeated")
@@ -173,6 +172,9 @@ class RenderCommand : CliktCommand(name = "render") {
     private val dryRun by option("-n", "--dry-run", help = "Only show what would be made").flag()
 
     override fun run() {
+        if (tuttiOnly && partsOnly) throw UsageError("Use either --parts-only or --tutti-only, not both")
+        if (parts.any { it.equals(PracticePlanner.TUTTI_LABEL, true) }) throw UsageError("The tutti file is not a part; use --tutti-only instead of -p")
+        if (tuttiOnly && parts.isNotEmpty()) throw UsageError("Use either --parts or --tutti-only, not both")
         val settings = Settings.load().let { it.copy(musescore = museScorePath ?: it.musescore) }
         val out = outputDir ?: settings.outputPath
         echo("Output: ${out.toAbsolutePath().normalize()}")
@@ -192,11 +194,12 @@ class RenderCommand : CliktCommand(name = "render") {
         echo("${scores.size} score(s) in $scoresDir")
 
         val failed = linkedMapOf<Path, String>()
+        var skipped = 0
         for (score in scores) {
             echo()
             echo("== ${score.name}")
             try {
-                renderScore(score, settings, out)
+                if (!renderScore(score, settings, out)) skipped++
             } catch (e: Exception) { // e.g. a damaged score: go on with the others
                 val why = (e as? RepetitorException)?.message ?: e.toString()
                 echo("Error: $why", err = true)
@@ -204,15 +207,19 @@ class RenderCommand : CliktCommand(name = "render") {
             }
         }
         echo()
-        val done = scores.size - failed.size
-        echo("${if (dryRun) "Checked" else "Rendered"} $done of ${scores.size} score(s).")
+        val done = scores.size - failed.size - skipped
+        echo("${if (dryRun) "Checked" else "Rendered"} $done of ${scores.size} score(s)${if (skipped > 0) ", skipped $skipped" else ""}.")
         if (failed.isNotEmpty()) {
             throw RepetitorException("${failed.size} score(s) failed:\n" + failed.entries.joinToString("\n") { (score, why) -> "  ${score.name}: $why" })
         }
     }
 
-    /** Shows what will be made for [scorePath] and, unless --dry-run, makes it and keeps the settings used. */
-    private fun renderScore(scorePath: Path, settings: Settings, out: Path) {
+    /**
+     * Shows what will be made for [scorePath] and, unless --dry-run, makes it and keeps the settings used.
+     *
+     * @return false if the score was skipped: with --all and --tutti-only, a score with one voice
+     */
+    private fun renderScore(scorePath: Path, settings: Settings, out: Path): Boolean {
         val fromCommandLine = Config(
             bitrate = bitrate,
             scoreSounds = scoreSounds.takeIf { it },
@@ -238,8 +245,12 @@ class RenderCommand : CliktCommand(name = "render") {
         val config = Config.forScore(scorePath).overriddenBy(fromCommandLine)
         val planner = PracticePlanner(config)
         val original = Score.open(scorePath)
+        if (all && tuttiOnly && planner.voices(original).size == 1) {
+            echo("Skipped: one voice, so there is no tutti file")
+            return false
+        }
         val score = planner.prepare(original)
-        val variants = planner.plan(score, only = parts, tutti = !noTutti && (parts.isEmpty() || tutti))
+        val variants = planner.plan(score, only = parts, parts = !tuttiOnly, tutti = !partsOnly && parts.isEmpty())
         val levels = config.levels
         val tuttiLevels = config.tuttiLevels
         echo("Part files:  voice %+.1f dB, other voices %+.1f dB, accompaniment %+.1f dB, pan %.2f; dynamics %s".format(
@@ -259,7 +270,7 @@ class RenderCommand : CliktCommand(name = "render") {
             echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
             v.voice?.takeIf { checked.add(v.label) }?.let { voice -> planner.conflicts(v.score ?: score, voice).forEach { echo("             may be drowned out in $it") } }
         }
-        if (dryRun) return
+        if (dryRun) return true
 
         val museScore = this.museScore ?: MuseScore.locate(settings.museScorePath).also {
             this.museScore = it
@@ -275,6 +286,7 @@ class RenderCommand : CliktCommand(name = "render") {
         val header = RenderRecord.Header(now, commandLine, VERSION, museScore.executable, out.toAbsolutePath().normalize(), files)
         val record = RenderRecord.write(scorePath, RenderRecord.text(scorePath, used, header), now, settings.renderSettingsPath)
         echo("Settings used: $record")
+        return true
     }
 
     /** Found at the first score that is exported, then used for the others. */

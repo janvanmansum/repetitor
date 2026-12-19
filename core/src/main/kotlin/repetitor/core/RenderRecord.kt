@@ -98,7 +98,7 @@ object RenderRecord {
         val modified = scorePath.getLastModifiedTime().toInstant().atZone(ZoneId.systemDefault()).toOffsetDateTime()
         appendLine("# Settings ${scorePath.name} was rendered with. To start from them, copy this file to")
         appendLine("# ${Config.scoreConfigPath(scorePath).name} next to the score; this file itself is not read. Options that are not")
-        appendLine("# settings (-p, --tutti, --no-tutti, the output directory) are only in the command line below.")
+        appendLine("# settings (-p, --parts-only, --tutti-only, the output directory) are only in the command line below.")
         appendLine("# rendered: ${header.rendered.truncatedTo(ChronoUnit.SECONDS)}")
         appendLine("# command: ${header.commandLine}")
         appendLine("# repetitor: ${header.repetitorVersion}")
