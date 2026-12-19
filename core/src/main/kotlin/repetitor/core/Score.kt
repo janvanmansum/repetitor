@@ -113,7 +113,8 @@ class Score private constructor(
             soloMute.put("solo", false)
             val setting = mix[track.path("partId").asText()] ?: continue
             val out = track.objectProperty("out")
-            val volume = out.path("volumeDb").asDouble(0.0) + setting.gainDb
+            // MuseScore applies a mute a moment after the export starts, so without this the first notes are heard.
+            val volume = if (setting.mute) MIN_VOLUME_DB else out.path("volumeDb").asDouble(0.0) + setting.gainDb
             out.put("volumeDb", volume.coerceIn(MIN_VOLUME_DB, MAX_VOLUME_DB))
             setting.balance?.let { out.put("balance", it.coerceIn(-1.0, 1.0)) }
             soloMute.put("mute", setting.mute)

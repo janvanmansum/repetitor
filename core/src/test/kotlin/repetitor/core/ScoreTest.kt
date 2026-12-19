@@ -65,6 +65,15 @@ class ScoreTest {
     }
 
     @Test
+    fun `a muted channel is also turned down, as MuseScore mutes it too late`() {
+        val copy = dir.resolve("copy.mscz")
+        Files.write(copy, Score.open(testScore(dir)).withMix(mapOf("1" to TrackSetting(mute = true))))
+        val track = Score.open(copy).mixerTracks.first { it.partId == "1" }
+        assertTrue(track.mute)
+        assertEquals(Score.MIN_VOLUME_DB, track.volumeDb)
+    }
+
+    @Test
     fun `the parts made in MuseScore are not in the copy`() {
         val path = testScore(dir)
         val withParts = dir.resolve("parts.mscz")
