@@ -1,7 +1,7 @@
 package repetitor.core
 
 import java.nio.file.Files
-import java.nio.file.attribute.FileTime
+import java.nio.file.Path
 import java.time.OffsetDateTime
 import kotlin.io.path.Path
 import kotlin.io.path.listDirectoryEntries
@@ -10,14 +10,13 @@ import kotlin.io.path.readText
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RenderRecordTest {
     private val dir = Files.createTempDirectory("repetitor-test")
     private val scorePath = testScore(dir)
     private val score = Score.open(scorePath)
-    private val history = dir.resolve("history")
+    private val rendered = dir.resolve("rendered")
 
     @AfterTest
     fun cleanUp() { dir.toFile().deleteRecursively() }
@@ -40,7 +39,7 @@ class RenderRecordTest {
         Files.writeString(file, RenderRecord.text(scorePath, used, header()))
         val reread = Config.load(file)!!
         assertEquals(used, reread)
-        assertEquals(used, RenderRecord.settingsUsed(Config.DEFAULTS.overriddenBy(reread), score), "renamed, it renders the same")
+        assertEquals(used, RenderRecord.settingsUsed(Config.DEFAULTS.overriddenBy(reread), score), "copied, it renders the same")
     }
 
     @Test
@@ -52,40 +51,46 @@ class RenderRecordTest {
         assertTrue(used.sounds.keys.all { name -> score.parts.any { it.name == name } })
     }
 
+    private fun write(config: Config, at: String, scorePath: Path = this.scorePath) =
+        RenderRecord.write(scorePath, text(config, at), OffsetDateTime.parse(at), rendered)
+
+    private fun names() = rendered.listDirectoryEntries().map { it.name }.sorted()
+
+    private val other = Config.DEFAULTS.overriddenBy(Config(bitrate = 192))
+
     @Test
-    fun `an earlier render with other settings goes to the history, named after its render time`() {
-        assertNull(RenderRecord.write(scorePath, text(Config.DEFAULTS), history))
-        val archived = RenderRecord.write(scorePath, text(Config.DEFAULTS.overriddenBy(Config(bitrate = 192)), "2026-12-17T10:00:00+01:00"), history)
-        assertEquals("${score.baseName}-2026-12-16_213005.render.yml", archived!!.name)
-        assertEquals(history, archived.parent)
-        assertTrue(RenderRecord.path(scorePath).readText().contains("2026-12-17T10:00"))
+    fun `every render with other settings gets a file, named after its time`() {
+        val first = write(Config.DEFAULTS, "2026-12-16T21:30:05+01:00")
+        assertEquals(rendered.resolve("${score.baseName}-2026-12-16_213005.render.yml"), first)
+        val second = write(other, "2026-12-17T10:00:00+01:00")
+        val third = write(Config.DEFAULTS, "2026-12-18T10:00:00+01:00")
+        assertEquals(listOf(first, second, third).map { it.name }, names())
+        assertEquals(listOf(scorePath.name), dir.listDirectoryEntries("*.{mscz,yml}").map { it.name }, "nothing next to the score")
     }
 
     @Test
-    fun `the same settings again are not put in the history`() {
-        RenderRecord.write(scorePath, text(Config.DEFAULTS), history)
-        assertNull(RenderRecord.write(scorePath, text(Config.DEFAULTS, "2026-12-17T10:00:00+01:00"), history))
-        assertTrue(RenderRecord.path(scorePath).readText().contains("2026-12-17T10:00"), "the header is updated")
-        assertTrue(!Files.exists(history))
+    fun `the same settings again replace the previous file`() {
+        write(other, "2026-12-15T10:00:00+01:00")
+        write(Config.DEFAULTS, "2026-12-16T21:30:05+01:00")
+        val last = write(Config.DEFAULTS, "2026-12-17T10:00:00+01:00")
+        assertEquals(listOf("${score.baseName}-2026-12-15_100000.render.yml", last.name), names())
+        assertTrue(last.readText().contains("2026-12-17T10:00"))
     }
 
     @Test
-    fun `without a time in the header the file's modification time is used`() {
-        val file = dir.resolve("old.render.yml")
-        Files.writeString(file, "bitrate: 128\n")
-        val time = OffsetDateTime.parse("2026-01-02T03:04:05Z")
-        Files.setLastModifiedTime(file, FileTime.from(time.toInstant()))
-        assertEquals(time.toInstant(), RenderRecord.renderedAt(file).toInstant())
+    fun `the file of a score with a longer name is left alone`() {
+        val longer = write(Config.DEFAULTS, "2026-12-16T21:30:05+01:00", Files.copy(scorePath, dir.resolve("${score.baseName}-2.mscz")))
+        write(Config.DEFAULTS, "2026-12-17T10:00:00+01:00")
+        assertTrue(Files.exists(longer))
+        assertEquals(2, names().size)
     }
 
     @Test
-    fun `two archives with the same time get a number`() {
-        RenderRecord.write(scorePath, text(Config.DEFAULTS), history)
-        RenderRecord.write(scorePath, text(Config(bitrate = 192).let { Config.DEFAULTS.overriddenBy(it) }), history)
-        RenderRecord.write(scorePath, text(Config(bitrate = 256).let { Config.DEFAULTS.overriddenBy(it) }), history)
-        assertEquals(
-            listOf("${score.baseName}-2026-12-16_213005-2.render.yml", "${score.baseName}-2026-12-16_213005.render.yml"),
-            history.listDirectoryEntries().map { it.name }.sorted(),
-        )
+    fun `two renders at the same time get a number, and the highest is the last`() {
+        val at = "2026-12-16T21:30:05+01:00"
+        write(Config.DEFAULTS, at)
+        write(other, at)
+        write(Config.DEFAULTS, at)
+        assertEquals(listOf("", "-2", "-3").map { "${score.baseName}-2026-12-16_213005$it.render.yml" }.sorted(), names())
     }
 }

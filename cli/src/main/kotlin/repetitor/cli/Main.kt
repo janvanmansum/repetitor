@@ -189,7 +189,7 @@ class RenderCommand : CliktCommand(name = "render") {
         }
     }
 
-    /** Shows what will be made for [scorePath] and, unless --dry-run, makes it and writes its render.yml. */
+    /** Shows what will be made for [scorePath] and, unless --dry-run, makes it and keeps the settings used. */
     private fun renderScore(scorePath: Path, settings: Settings, out: Path) {
         val fromCommandLine = Config(
             soundProfile = soundProfile,
@@ -233,9 +233,10 @@ class RenderCommand : CliktCommand(name = "render") {
         val files = Renderer(museScore).render(score, variants, out, config.soundProfile, config.bitrate, workDir)
         echo("Done in %.1f s.".format((System.nanoTime() - start) / 1e9))
 
-        val header = RenderRecord.Header(OffsetDateTime.now(), commandLine, VERSION, museScore.executable, out.toAbsolutePath().normalize(), files)
-        val archived = RenderRecord.write(scorePath, RenderRecord.text(scorePath, used, header), settings.historyPath)
-        echo("Settings used: ${RenderRecord.path(scorePath)}${archived?.let { " (previous one: $it)" } ?: ""}")
+        val now = OffsetDateTime.now()
+        val header = RenderRecord.Header(now, commandLine, VERSION, museScore.executable, out.toAbsolutePath().normalize(), files)
+        val record = RenderRecord.write(scorePath, RenderRecord.text(scorePath, used, header), now, settings.renderSettingsPath)
+        echo("Settings used: $record")
     }
 
     /** Found at the first score that is exported, then used for the others. */
@@ -245,12 +246,12 @@ class RenderCommand : CliktCommand(name = "render") {
 class InitCommand : CliktCommand(name = "init") {
     override fun help(context: Context) = "Write a settings file next to the score (Name.repetitor.yml) with the parts found."
     private val scorePath by argument("SCORE").path(mustExist = true, canBeDir = false)
-    private val force by option("-f", "--force", help = "Overwrite an existing settings file").flag()
+    private val force by option("-f", "--force", help = "Overwrite an existing settings file; what is in it is lost").flag()
 
     override fun run() {
         val target = Config.scoreConfigPath(scorePath)
         if (target.exists() && !force) throw RepetitorException("$target already exists; use --force to overwrite it")
-        val text = ScoreConfigFile.text(Score.open(scorePath), Config.forScore(scorePath))
+        val text = ScoreConfigFile.text(Score.open(scorePath), Config.forAnyScore()) // not from an existing file: --force starts afresh
         Files.writeString(target, text)
         echo("Wrote $target")
     }
@@ -272,7 +273,7 @@ class ConfigCommand : CliktCommand(name = "config") {
         echo("Score defaults:  ${describeDefaultsFile()}")
         echo("Scores dir:      ${settings.scoresPath}")
         echo("Output dir:      ${settings.outputPath}")
-        echo("History dir:     ${settings.historyPath}")
+        echo("Render settings: ${settings.renderSettingsPath}")
         val museScore = runCatching { MuseScore.locate(settings.museScorePath).executable.toString() }
         echo("MuseScore:       ${museScore.getOrElse { it.message }}")
         MuseScore.candidates().drop(1).forEach { echo("                 (also found: $it)") }

@@ -19,8 +19,8 @@ data class Settings(
     val scoresDir: String,
     /** Where the MP3s go when no output directory is given on the command line. */
     val outputDir: String,
-    /** Where an earlier Name.render.yml goes before a new render. */
-    val historyDir: String,
+    /** Where the settings of each render are kept (see [RenderRecord]). */
+    val renderSettingsDir: String,
 ) {
     /** [musescore], or null to find it automatically. */
     val museScorePath: String? get() = musescore.takeUnless { it == AUTO }
@@ -31,12 +31,12 @@ data class Settings(
     /** [outputDir] with ~ expanded and, when relative, resolved against [scoresPath]. */
     val outputPath: Path get() = scoresPath.resolve(expandHome(outputDir))
 
-    /** [historyDir] with ~ expanded and, when relative, resolved against [scoresPath]. */
-    val historyPath: Path get() = scoresPath.resolve(expandHome(historyDir))
+    /** [renderSettingsDir] with ~ expanded and, when relative, resolved against [scoresPath]. */
+    val renderSettingsPath: Path get() = scoresPath.resolve(expandHome(renderSettingsDir))
 
     companion object {
         const val AUTO = "auto"
-        private val NAMES = listOf("musescore", "scoresDir", "outputDir", "historyDir")
+        private val NAMES = listOf("musescore", "scoresDir", "outputDir", "renderSettingsDir")
         private val yaml = ObjectMapper(YAMLFactory()).registerModule(KotlinModule.Builder().build())
 
         /** The text `config --init` writes to [path]: the resource settings.yml, with MuseScore's scores directory filled in. */

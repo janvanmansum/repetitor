@@ -11,6 +11,6 @@ scoresDir: <museScoreScoresDir>
 # scoresDir. Every file name starts with the name of the score, so one directory for all scores works.
 outputDir: _mp3
 
-# Where an earlier Name.render.yml goes before a new render, named after the score and the time it was
-# rendered. A relative path is taken relative to scoresDir.
-historyDir: _history
+# Where 'repetitor render' keeps the settings of each render, in a file named after the score and the time.
+# A relative path is taken relative to scoresDir.
+renderSettingsDir: _rendered

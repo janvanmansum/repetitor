@@ -12,17 +12,17 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import kotlin.io.path.deleteExisting
 import kotlin.io.path.exists
 import kotlin.io.path.getLastModifiedTime
+import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
-import kotlin.io.path.readLines
 import kotlin.io.path.readText
 
 /**
- * The settings a score was rendered with, kept next to the score as Name.render.yml. It is in the format of
- * Name.repetitor.yml with every value filled in, so renaming it starts from the last render. What is not a setting
- * (when, the command line, the files made) is in comments at the top. An earlier Name.render.yml with other settings
- * is first copied to a history directory (see [Settings.historyPath]).
+ * The settings a score was rendered with, kept in [Settings.renderSettingsPath] as Name-time.render.yml. It is in the
+ * format of Name.repetitor.yml with every value filled in, so copying it there starts from that render. What is not
+ * a setting (when, the command line, the files made) is in comments at the top.
  */
 object RenderRecord {
     /** What goes in the comments at the top. */
@@ -35,7 +35,7 @@ object RenderRecord {
         val files: List<Path>,
     )
 
-    private const val RENDERED = "# rendered: "
+    private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss")
 
     private val yaml = YAMLMapper.builder(
         YAMLFactory.builder()
@@ -48,9 +48,6 @@ object RenderRecord {
         .addModule(KotlinModule.Builder().build())
         .serializationInclusion(JsonInclude.Include.NON_EMPTY)
         .build()
-
-    /** Stuk.mscz -> Stuk.render.yml in the same directory. */
-    fun path(score: Path): Path = score.resolveSibling(score.name.removeSuffix(".mscz") + ".render.yml")
 
     /**
      * [config] with every value filled in for [score] (the score as opened, before a beat track or piano is added),
@@ -90,10 +87,10 @@ object RenderRecord {
 
     fun text(scorePath: Path, settings: Config, header: Header): String = buildString {
         val modified = scorePath.getLastModifiedTime().toInstant().atZone(ZoneId.systemDefault()).toOffsetDateTime()
-        appendLine("# Settings ${scorePath.name} was rendered with. Rename this file to ${Config.scoreConfigPath(scorePath).name}")
-        appendLine("# to start from them; until then it is not read. Options that are not settings (-p, --tutti,")
-        appendLine("# --no-tutti, the output directory) are only in the command line below.")
-        appendLine("$RENDERED${header.rendered.truncatedTo(ChronoUnit.SECONDS)}")
+        appendLine("# Settings ${scorePath.name} was rendered with. To start from them, copy this file to")
+        appendLine("# ${Config.scoreConfigPath(scorePath).name} next to the score; this file itself is not read. Options that are not")
+        appendLine("# settings (-p, --tutti, --no-tutti, the output directory) are only in the command line below.")
+        appendLine("# rendered: ${header.rendered.truncatedTo(ChronoUnit.SECONDS)}")
         appendLine("# command: ${header.commandLine}")
         appendLine("# repetitor: ${header.repetitorVersion}")
         appendLine("# MuseScore: ${header.museScore}")
@@ -106,34 +103,31 @@ object RenderRecord {
     }
 
     /**
-     * Writes [text] to the score's render.yml. An existing one is first copied to [historyDir], named after the score
-     * and the time it was rendered, unless its settings are the same as the new ones.
+     * Writes [text] to a new file in [dir], named after the score and the time it was [rendered]. When the previous
+     * render of the score had the same settings, the new file replaces that one.
      *
-     * @return the file in the history, or null if nothing was moved there
+     * @return the new file
      */
-    fun write(scorePath: Path, text: String, historyDir: Path): Path? {
-        val target = path(scorePath)
-        val archived = if (target.exists() && body(target.readText()) != body(text)) archive(scorePath, target, historyDir) else null
-        Files.writeString(target, text)
-        return archived
-    }
-
-    private fun archive(scorePath: Path, file: Path, dir: Path): Path {
+    fun write(scorePath: Path, text: String, rendered: OffsetDateTime, dir: Path): Path {
         Files.createDirectories(dir)
-        val stamp = renderedAt(file).format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss"))
-        val base = scorePath.name.removeSuffix(".mscz") + "-" + stamp
+        val name = scorePath.name.removeSuffix(".mscz")
+        val same = latest(name, dir)?.takeIf { body(it.readText()) == body(text) }
+        val base = "$name-${rendered.format(STAMP)}"
         val target = generateSequence(1) { it + 1 }
             .map { n -> dir.resolve(if (n == 1) "$base.render.yml" else "$base-$n.render.yml") }
             .first { !it.exists() }
-        Files.copy(file, target)
+        Files.writeString(target, text)
+        same?.deleteExisting()
         return target
     }
 
-    /** The time in the comments at the top, or else the time the file was last changed. */
-    internal fun renderedAt(file: Path): OffsetDateTime =
-        file.readLines().firstOrNull { it.startsWith(RENDERED) }
-            ?.let { runCatching { OffsetDateTime.parse(it.removePrefix(RENDERED).trim()) }.getOrNull() }
-            ?: file.getLastModifiedTime().toInstant().atZone(ZoneId.systemDefault()).toOffsetDateTime()
+    /** The file of the last render of the score called [name] (without .mscz), by the time in the file name. */
+    private fun latest(name: String, dir: Path): Path? {
+        val pattern = Regex(Regex.escape(name) + """-(\d{4}-\d{2}-\d{2}_\d{6})(?:-(\d+))?\.render\.yml""")
+        return dir.listDirectoryEntries()
+            .mapNotNull { file -> pattern.matchEntire(file.name)?.let { file to it.groupValues } }
+            .maxWithOrNull(compareBy({ it.second[1] }, { it.second[2].toIntOrNull() ?: 1 }))?.first
+    }
 
     /** The text without the comments and blank lines at the top. */
     internal fun body(text: String): String = text.lines().dropWhile { it.isBlank() || it.startsWith("#") }.joinToString("\n").trim()

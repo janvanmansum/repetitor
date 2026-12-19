@@ -29,6 +29,7 @@ repetitor config                      # waar staan de instellingen, welke MuseSc
 repetitor config --init               # eerst nodig: schrijf settings.yml en score-defaults.yml
 repetitor info Stuk.mscz              # partijen, rol, label, huidige mixer
 repetitor init Stuk.mscz              # schrijf Stuk.repetitor.yml met de gevonden partijen en labels
+repetitor init -f Stuk.mscz           # begin opnieuw: overschrijf Stuk.repetitor.yml, zonder iets over te nemen
 repetitor render Stuk.mscz            # per stem een MP3 + Stuk-TUTTI.mp3, naar de outputDir uit settings.yml
 repetitor render Stuk.mscz -o uit/    # naar een andere directory dan outputDir
 repetitor render --all                # alle partituren in de scoresDir uit settings.yml
@@ -57,8 +58,8 @@ In `~/.config/repetitor/` staan twee bestanden:
   directory van `-o`; de andere
   opties, zoals `-p tutti` of `-n`, gelden voor elk stuk. Mislukt een stuk, dan gaat repetitor door met de rest en
   meldt het aan het eind welke stukken niet gelukt zijn.
-  `historyDir` is de map voor eerdere `render.yml`'s (zie hieronder); een relatief pad geldt ten opzichte van
-  `scoresDir`.
+  `renderSettingsDir` is de map waarin `render` de gebruikte instellingen bewaart (zie hieronder); een relatief pad
+  geldt ten opzichte van `scoresDir`.
 - `score-defaults.yml`: de standaardwaarden voor elke partituur (mix, dynamiek, klanken, secties, ...). Heette eerder
   `config.yml`; zolang `score-defaults.yml` niet bestaat, wordt `config.yml` nog gelezen.
 
@@ -67,7 +68,7 @@ In `~/.config/repetitor/` staan twee bestanden:
 musescore: auto
 scoresDir: ~/Koor
 outputDir: _mp3         # -> ~/Koor/_mp3
-historyDir: _history    # -> ~/Koor/_history
+renderSettingsDir: _rendered  # -> ~/Koor/_rendered
 ```
 
 De instellingen voor een partituur worden gelaagd: ingebouwde standaardwaarden < `score-defaults.yml` <
@@ -113,17 +114,18 @@ speelt geen meespelende piano. De opties van `render` voor niveaus, dynamiek, pi
 stel je in onder `tutti:`. Een bestand in het oude formaat (`mix:`, `dynamics:` of `piano:` bovenaan, of
 `beat: enabled:`) geeft een foutmelding; `repetitor config --init` en `repetitor init` schrijven het nieuwe formaat.
 
-## Gebruikte instellingen en history
+## Gebruikte instellingen
 
-Na een geslaagde `render` schrijft repetitor `Stuk.render.yml` naast de partituur: de instellingen waarmee gerenderd
-is, na alle lagen en opties op de commandoregel, met alle waarden ingevuld en alleen voor de partijen van dit stuk.
-Het formaat is dat van `Stuk.repetitor.yml`: hernoem het bestand om verder te gaan vanaf de laatste render. Tot dan
-wordt het **niet** gelezen. Bovenaan staan als commentaar de datum, de opdrachtregel (met wat geen instelling is, zoals
-`-p` en `--no-tutti`), de versies, een hash van de partituur, de output directory en de gemaakte bestanden.
+Na een geslaagde `render` bewaart repetitor de instellingen waarmee gerenderd is in `renderSettingsDir` uit
+`settings.yml`: na alle lagen en opties op de commandoregel, met alle waarden ingevuld en alleen voor de partijen van
+dit stuk. Het bestand heet naar het stuk en de tijd van de render, zoals `Stuk-2026-12-16_213005.render.yml`. Het
+formaat is dat van `Stuk.repetitor.yml`: kopieer het daarheen, naast de partituur, om verder te gaan vanaf die render.
+Het bestand in `renderSettingsDir` zelf wordt **niet** gelezen. Bovenaan staan als commentaar de datum, de opdrachtregel
+(met wat geen instelling is, zoals `-p` en `--no-tutti`), de versies, een hash van de partituur, de output directory en
+de gemaakte bestanden.
 
-Stond er al een `Stuk.render.yml` met andere instellingen, dan gaat die eerst naar de history:
-`historyDir` uit `settings.yml`. De naam is `Stuk-2026-12-16_213005.render.yml` (de tijd van die render). Render je opnieuw met dezelfde instellingen,
-dan komt er niets bij in de history. De history bewaart instellingen, niet de MP3's: die worden overschreven.
+Render je opnieuw met dezelfde instellingen als de vorige keer, dan vervangt het nieuwe bestand het vorige. De MP3's
+worden niet bewaard: die worden bij elke render overschreven.
 Bij `-n` wordt niets geschreven.
 
 ## Klank per stem

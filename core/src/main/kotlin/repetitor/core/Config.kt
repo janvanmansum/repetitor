@@ -289,8 +289,10 @@ data class Config(
         /** Stuk.mscz -> Stuk.repetitor.yml in the same directory. */
         fun scoreConfigPath(score: Path): Path = score.resolveSibling(score.name.removeSuffix(".mscz") + ".repetitor.yml")
 
-        fun forScore(score: Path): Config =
-            DEFAULTS.overriddenBy(load(defaultsFile())).overriddenBy(load(scoreConfigPath(score)))
+        /** The settings for a score without a settings file of its own. */
+        fun forAnyScore(): Config = DEFAULTS.overriddenBy(load(defaultsFile()))
+
+        fun forScore(score: Path): Config = forAnyScore().overriddenBy(load(scoreConfigPath(score)))
     }
 }
 

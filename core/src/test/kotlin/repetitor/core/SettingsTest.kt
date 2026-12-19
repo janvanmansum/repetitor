@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 class SettingsTest {
     private val home = System.getProperty("user.home")
     private val file = Files.createTempFile("settings", ".yml")
-    private val settings = Settings(musescore = "auto", scoresDir = "~/Koor", outputDir = "_mp3", historyDir = "_history")
+    private val settings = Settings(musescore = "auto", scoresDir = "~/Koor", outputDir = "_mp3", renderSettingsDir = "_rendered")
 
     @AfterTest
     fun cleanUp() { Files.deleteIfExists(file) }
@@ -23,14 +23,14 @@ class SettingsTest {
     fun `relative dirs are resolved against the scores dir`() {
         assertEquals(Path(home, "Koor"), settings.scoresPath)
         assertEquals(Path(home, "Koor", "_mp3"), settings.outputPath)
-        assertEquals(Path(home, "Koor", "_history"), settings.historyPath)
+        assertEquals(Path(home, "Koor", "_rendered"), settings.renderSettingsPath)
     }
 
     @Test
     fun `absolute dirs are kept`() {
-        val absolute = settings.copy(outputDir = "/data/mp3", historyDir = "~/hist")
+        val absolute = settings.copy(outputDir = "/data/mp3", renderSettingsDir = "~/rendered")
         assertEquals(Path("/data/mp3"), absolute.outputPath)
-        assertEquals(Path(home, "hist"), absolute.historyPath)
+        assertEquals(Path(home, "rendered"), absolute.renderSettingsPath)
     }
 
     @Test
@@ -57,9 +57,9 @@ class SettingsTest {
     @Test
     fun `every setting is required`() {
         val e = assertFailsWith<RepetitorException> { load("musescore: auto\nscoresDir: ~/Koor\noutputDir:\n") }
-        assertTrue(e.message!!.contains(": outputDir, historyDir not set"), e.message)
+        assertTrue(e.message!!.contains(": outputDir, renderSettingsDir not set"), e.message)
         val empty = assertFailsWith<RepetitorException> { load("# scoresDir: ~/Koor\n") }
-        assertTrue(empty.message!!.contains("musescore, scoresDir, outputDir, historyDir not set"), empty.message)
+        assertTrue(empty.message!!.contains("musescore, scoresDir, outputDir, renderSettingsDir not set"), empty.message)
     }
 
     @Test
