@@ -199,6 +199,7 @@ fragments:
     startMeasure: 40
     endMeasure: 47
     heldNotesAtStart: play
+    onlyFor: [T1, T2]      # alleen deze bestanden
     part:
       speeds: [100%, 75%]
       beat: yes
@@ -216,6 +217,11 @@ fragments:
 - `part:` en `tutti:` mogen alles bevatten wat ook bovenaan onder `part:` en `tutti:` mag. Wat er niet staat, komt uit
   de instellingen van het stuk. `speeds`, `leadInMeasures`, `leadOutMeasures` en `fillIncompleteMeasures` mogen ook
   direct in het fragment staan, voor allebei; `part:` en `tutti:` gaan voor. Opties bij `render` gaan boven alles.
+- Met `onlyFor` krijgt een fragment alleen de genoemde bestanden: labels of namen van partijen, en `TUTTI` voor het
+  tutti-bestand (dus `[A, TUTTI]`, of `[TUTTI]` voor alleen dat). Zonder `onlyFor` zijn het ze allemaal. De andere
+  stemmen klinken gewoon mee. `-p`, `--parts-only` en `--tutti-only` beperken dit verder: `-p S1` slaat fragmenten over
+  die niet voor S1 zijn. Noem je het fragment zelf, zoals in `--fragment "Lastig stuk" -p S1`, dan gaan `-p` en
+  `--tutti-only` boven `onlyFor`.
 - Een fragment dat halverwege een maat begint of eindigt, krijgt daar een kortere maat, net als bij een opmaat. Met
   extra maten wordt die aangevuld (zie hierboven).
 - `heldNotesAtStart` gaat over noten die vóór het begin zijn ingezet en dan nog klinken: `omit` (de standaard) laat ze

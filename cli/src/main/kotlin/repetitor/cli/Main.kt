@@ -109,7 +109,10 @@ class InfoCommand : CliktCommand(name = "info") {
         echo("Piano:          ${if (pianoSkipReason == null) "added for ${planner.voices(score).joinToString { it.name }}" else "not added: $pianoSkipReason"}")
         echo("Dynamics:       ${describeConflicts(planner, score, planner.voices(score)).ifEmpty { "no voice is 2 or more levels softer than another" }}")
         for (fragment in config.checkedFragments()) {
-            val problem = runCatching { Fragment.cut(score, fragment) }.exceptionOrNull()?.let { "; ERROR: ${it.message}" }.orEmpty()
+            val problem = runCatching {
+                planner.select(score, fragment, PracticePlanner.Selection(emptyList(), parts = true, tutti = true))
+                Fragment.cut(score, fragment)
+            }.exceptionOrNull()?.let { "; ERROR: ${it.message}" }.orEmpty()
             echo("Fragment:       ${fragment.name}: ${fragment.describe()}$problem")
         }
         val skipReason = planner.beatSkipReason(score)
@@ -134,6 +137,8 @@ class RenderCommand : CliktCommand(name = "render") {
         With several speeds, every file is made at each of them: Name-S1.mp3 at 100%, Name-S1_75pc.mp3 at 75%.
 
         The fragments in the settings of the score ('fragments:') get files of their own, e.g. Name-Fragment-S1.mp3.
+        A fragment with 'onlyFor:' only gets the files in it, unless it is named with --fragment together with
+        -p or --tutti-only.
 
         With --all, every score in the scores directory ('scoresDir' in settings.yml) is rendered to 'outputDir',
         or to the directory given with -o.
@@ -231,7 +236,7 @@ class RenderCommand : CliktCommand(name = "render") {
     /**
      * Shows what will be made for [scorePath] and, unless --dry-run, makes it and keeps the settings used.
      *
-     * @return false if the score was skipped: with --all, a score with one voice (--tutti-only) or without fragments (--fragments-only)
+     * @return false if the score was skipped: with --all, a score with one voice (--tutti-only) or without fragments to make (--fragments-only)
      */
     private fun renderScore(scorePath: Path, settings: Settings, out: Path): Boolean {
         val fromCommandLine = Config(
@@ -272,16 +277,25 @@ class RenderCommand : CliktCommand(name = "render") {
             echo("Skipped: one voice, so there is no tutti file")
             return false
         }
+        val asked = PracticePlanner.Selection(parts, parts = !tuttiOnly, tutti = !partsOnly && parts.isEmpty())
+        val selections = fragments.map { it to PracticePlanner(config).select(original, it, asked) }
+        if (!whole && selections.all { (_, selection) -> selection == null }) {
+            val why = "the files asked for are not in 'onlyFor' of any fragment"
+            if (!all) throw RepetitorException("Nothing to make: $why")
+            echo("Skipped: $why")
+            return false
+        }
         val score = PracticePlanner(config).prepare(original)
         val settingsOfWhole = describeSettings(config, original)
         settingsOfWhole.forEach(::echo)
         val variants = mutableListOf<Variant>()
-        if (whole) variants += plan(config, score, null, out)
-        for (fragment in fragments) {
+        if (whole) variants += plan(config, score, null, asked, out)
+        for ((fragment, selection) in selections) {
+            echo("Fragment:    ${fragment.name}: ${fragment.describe()}${if (selection == null) "; skipped" else ""}")
+            if (selection == null) continue
             val own = config.forFragment(fragment)
-            echo("Fragment:    ${fragment.name}: ${fragment.describe()}")
             (describeSettings(own, original) - settingsOfWhole.toSet()).forEach(::echo)
-            variants += plan(own, PracticePlanner(own).prepare(original), fragment, out)
+            variants += plan(own, PracticePlanner(own).prepare(original), fragment, selection, out)
         }
         if (dryRun) return true
 
@@ -309,13 +323,15 @@ class RenderCommand : CliktCommand(name = "render") {
         if (unknown.isNotEmpty()) {
             throw RepetitorException("Unknown fragment(s): ${unknown.joinToString()}. Known: ${fragments.joinToString { it.name!! }.ifEmpty { "none" }}")
         }
-        return fragments.filter { f -> fragmentNames.any { it.trim().equals(f.name!!.trim(), true) } }
+        val chosen = fragments.filter { f -> fragmentNames.any { it.trim().equals(f.name!!.trim(), true) } }
+        // both the fragment and its files are named on the command line: that goes before its onlyFor
+        return if (parts.isNotEmpty() || tuttiOnly) chosen.map { it.copy(onlyFor = null) } else chosen
     }
 
-    /** Plans the files of [score], or of a [fragment] of it, and shows them. */
-    private fun plan(config: Config, score: Score, fragment: FragmentConfig?, out: Path): List<Variant> {
+    /** Plans the files in [selection] of [score], or of a [fragment] of it, and shows them. */
+    private fun plan(config: Config, score: Score, fragment: FragmentConfig?, selection: PracticePlanner.Selection, out: Path): List<Variant> {
         val planner = PracticePlanner(config)
-        val variants = planner.plan(score, only = parts, parts = !tuttiOnly, tutti = !partsOnly && parts.isEmpty(), fragment = fragment)
+        val variants = planner.plan(score, only = selection.only, parts = selection.parts, tutti = selection.tutti, fragment = fragment)
         variants.flatMap { it.warnings }.distinct().forEach { echo("  Warning: $it") }
         val checked = mutableSetOf<String>() // the conflicts of a voice are the same at every speed
         for (v in variants) {

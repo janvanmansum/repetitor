@@ -61,6 +61,7 @@ object ScoreConfigFile {
                     startMeasure: 16
                     startBeat: 4
                     heldNotesAtStart: omit  # omit | play: notes that still sound from before the start
+                    onlyFor: [S1, TUTTI]    # only these files; without it: every voice and the tutti file
                     part:                   # and tutti: as above, only what is different
                       speeds: [100%, 75%]
             """.trimIndent())

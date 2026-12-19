@@ -246,6 +246,37 @@ class FragmentTest {
     }
 
     @Test
+    fun `a fragment can be for some of the files`() {
+        val file = dir.resolve("x.yml")
+        Files.writeString(file, """
+            voices: [Soprano, Piano]
+            sections: {all: {size: 1, voices: [Soprano, Piano]}}
+            fragments:
+              - {name: voice, startMeasure: 2, onlyFor: [s1]}
+              - {name: both, startMeasure: 2, onlyFor: [Piano, tutti]}
+              - {name: tutti, startMeasure: 2, onlyFor: [TUTTI]}
+              - {name: all, startMeasure: 2}
+              - {name: wrong, startMeasure: 2, onlyFor: [S9]}
+        """.trimIndent())
+        val config = Config.DEFAULTS.overriddenBy(Config.load(file))
+        val planner = PracticePlanner(config)
+        val fragments = config.checkedFragments()
+        fun files(only: List<String> = emptyList(), parts: Boolean = true, tutti: Boolean = only.isEmpty()) = fragments.dropLast(1).map { f ->
+            planner.select(plain, f, PracticePlanner.Selection(only, parts, tutti))
+                ?.let { s -> planner.plan(plain, s.only, s.parts, s.tutti, f).map { it.label } }
+        }
+        assertEquals(listOf(listOf("S1"), listOf("P", "TUTTI"), listOf("TUTTI"), listOf("S1", "P", "TUTTI")), files())
+        assertEquals(listOf(listOf("S1"), null, null, listOf("S1")), files(only = listOf("Soprano")))
+        assertEquals(listOf(listOf("S1"), listOf("P"), null, listOf("S1", "P")), files(tutti = false), "--parts-only")
+        assertEquals(listOf(null, listOf("TUTTI"), listOf("TUTTI"), listOf("TUTTI")), files(parts = false), "--tutti-only")
+        assertFailsWith<RepetitorException> { files(only = listOf("S9")) }
+        assertFailsWith<RepetitorException> { planner.select(plain, fragments.last(), PracticePlanner.Selection(emptyList(), true, true)) }
+
+        val faster = fragments.first().overriddenBy(Config(part = PartFileConfig(speeds = listOf(Speed.parse("50%")))))
+        assertEquals(listOf("s1"), faster.onlyFor, "kept in the settings used")
+    }
+
+    @Test
     fun `fragments need a name of their own`() {
         fun check(vararg f: FragmentConfig) = Config(fragments = f.toList()).checkedFragments()
         assertEquals(2, check(FragmentConfig("a"), FragmentConfig("b")).size)
@@ -253,5 +284,6 @@ class FragmentTest {
         assertFailsWith<RepetitorException> { check(FragmentConfig("a/b"), FragmentConfig("A:B")) }
         assertFailsWith<RepetitorException> { check(fragment(startBeat = "2")) }
         assertFailsWith<RepetitorException> { check(fragment(1, "0")) }
+        assertFailsWith<RepetitorException> { check(FragmentConfig("a", onlyFor = emptyList())) }
     }
 }

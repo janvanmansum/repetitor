@@ -192,6 +192,8 @@ data class FragmentConfig(
     val endBeforeBeat: BigDecimal? = null,
     /** "omit" or "play" (strike again): notes that began before the start and still sound there (see [HeldNotes]). */
     val heldNotesAtStart: String? = null,
+    /** The files to make: labels or names of voices, and "TUTTI" for the tutti file; all files when not set. See [PracticePlanner.select]. */
+    val onlyFor: List<String>? = null,
     /** These four are for the part files and the tutti file; what is in [part] and [tutti] goes before them. */
     val speeds: List<Speed>? = null,
     val leadInMeasures: Int? = null,
@@ -215,11 +217,11 @@ data class FragmentConfig(
     @get:JsonIgnore
     val ownTutti: TuttiFileConfig get() = TuttiFileConfig(speeds, leadInMeasures, leadOutMeasures, fillIncompleteMeasures).overriddenBy(tutti)
 
-    /** "measures 1-16, before beat 4". */
+    /** "measure 1 to measure 16 before beat 4, only for S1, A". */
     fun describe(): String {
         val start = listOfNotNull(startMeasure?.let { "measure $it" } ?: "the start", startBeat?.let { "beat ${it.toPlainString()}" }).joinToString(" ")
         val end = listOfNotNull(endMeasure?.let { "measure $it" } ?: "the end", endBeforeBeat?.let { "before beat ${it.toPlainString()}" }).joinToString(" ")
-        return "$start to $end"
+        return "$start to $end" + onlyFor?.let { ", only for ${it.joinToString()}" }.orEmpty()
     }
 
     /** This fragment with [other] (from the command line) over its own settings for the files. */
@@ -307,6 +309,7 @@ data class Config(
             if (f.startBeat != null && f.startMeasure == null) fail("startBeat needs startMeasure")
             if (f.endBeforeBeat != null && f.endMeasure == null) fail("endBeforeBeat needs endMeasure")
             if (listOfNotNull(f.startBeat, f.endBeforeBeat).any { it < BigDecimal.ONE }) fail("beats are counted from 1")
+            if (f.onlyFor?.isEmpty() == true) fail("onlyFor is empty; leave it out to make all files")
             f.heldNotes
         }
         return fragments

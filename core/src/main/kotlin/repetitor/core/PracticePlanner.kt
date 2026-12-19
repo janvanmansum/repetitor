@@ -148,6 +148,35 @@ class PracticePlanner(private val config: Config) {
 
     fun label(part: Part): String = config.labels[part.name] ?: abbreviate(part.name)
 
+    /** Which files to make: [only], [parts] and [tutti] as in [plan]. */
+    data class Selection(val only: List<String>, val parts: Boolean, val tutti: Boolean)
+
+    /**
+     * What is left of [asked] for [fragment]: the files that are also in its [FragmentConfig.onlyFor].
+     *
+     * @return null when there are none
+     */
+    fun select(score: Score, fragment: FragmentConfig, asked: Selection): Selection? {
+        val chosen = if (asked.only.isEmpty()) voices(score) else findVoices(score, asked.only)
+        val onlyFor = fragment.onlyFor ?: return asked
+        val (tuttiNames, voiceNames) = onlyFor.partition { it.equals(TUTTI_LABEL, true) }
+        val allowed = findVoices(score, voiceNames, "Fragment '${fragment.name}': onlyFor: ", ", $TUTTI_LABEL")
+        val selected = if (asked.parts) chosen.filter { it in allowed } else emptyList()
+        val tutti = asked.tutti && tuttiNames.isNotEmpty()
+        return Selection(selected.map(::label), selected.isNotEmpty(), tutti).takeIf { it.parts || it.tutti }
+    }
+
+    /** The voices with these labels or part names (any case), in the order of the score; an error when one does not exist. */
+    private fun findVoices(score: Score, names: Collection<String>, where: String = "", alsoKnown: String = ""): List<Part> {
+        val voices = voices(score)
+        fun Part.isCalled(wanted: String) = name.equals(wanted, true) || label(this).equals(wanted, true)
+        val unknown = names.filter { wanted -> voices.none { it.isCalled(wanted) } }
+        if (unknown.isNotEmpty()) {
+            throw RepetitorException("${where}Unknown voice(s): ${unknown.joinToString()}. Known: ${voices.joinToString { label(it) }}$alsoKnown")
+        }
+        return voices.filter { v -> names.any { v.isCalled(it) } }
+    }
+
     /**
      * A file for each voice and the tutti file, each at all of its speeds.
      *
@@ -174,19 +203,12 @@ class PracticePlanner(private val config: Config) {
             )
         }
 
-        val unknown = only.filter { name -> voices.none { it.name.equals(name, true) || labels[it].equals(name, true) } }
-        if (unknown.isNotEmpty()) {
-            throw RepetitorException("Unknown voice(s): ${unknown.joinToString()}. Known: ${labels.values.joinToString()}")
-        }
+        val chosen = if (only.isEmpty()) voices else findVoices(score, only)
         if (tutti && !parts && voices.size < 2) {
             throw RepetitorException("${score.path.fileName} has one voice, so there is no file with all voices")
         }
         val sectionDb = sections(score).flatMap { s -> s.voices.map { it to s.gainDb } }.toMap()
-        val selected = when {
-            !parts -> emptyList()
-            only.isEmpty() -> voices
-            else -> voices.filter { v -> only.any { v.name.equals(it, true) || labels[v].equals(it, true) } }
-        }
+        val selected = if (parts) chosen else emptyList()
 
         return buildList {
             for (voice in selected) {
