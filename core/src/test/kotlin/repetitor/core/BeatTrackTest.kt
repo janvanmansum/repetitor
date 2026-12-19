@@ -101,7 +101,7 @@ class BeatTrackTest {
         fun beatOf(part: Boolean, tutti: Boolean): List<TrackSetting> {
             val config = Config.DEFAULTS.overriddenBy(Config(
                 voices = listOf("Soprano", "Piano"), // two voices, so there is a tutti file
-                sections = Config.DEFAULT_SECTIONS + ("piano" to SectionConfig(1.0, listOf("Piano"))),
+                sections = Config.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
                 part = PartFileConfig(beat = part),
                 tutti = TuttiFileConfig(beat = tutti, mix = TuttiMixConfig(beatDb = -10.0)),
             ))

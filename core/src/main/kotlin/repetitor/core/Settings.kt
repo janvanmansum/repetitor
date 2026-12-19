@@ -53,6 +53,9 @@ data class Settings(
         private val yaml = ObjectMapper(YAMLFactory())
             .registerModule(KotlinModule.Builder().enable(KotlinFeature.NullIsSameAsDefault).build())
 
+        /** The text of a settings.yml with every setting as a comment; `config --init` writes it to [path]. */
+        val TEMPLATE_TEXT: String = resourceText("settings.yml")
+
         fun path(): Path = Config.configDir().resolve("settings.yml")
 
         fun load(path: Path = path()): Settings {

@@ -219,54 +219,27 @@ data class Config(
         }
 
     companion object {
+        private val yaml = ObjectMapper(YAMLFactory())
+            .registerModule(KotlinModule.Builder().enable(KotlinFeature.NullIsSameAsDefault).build())
+
+        /** The text of the built-in defaults, with comments; `config --init` writes it to [defaultsPath]. */
+        val DEFAULTS_TEXT: String = resourceText("score-defaults.yml")
+
+        /**
+         * The built-in defaults, from the resource score-defaults.yml. The sounds are as in the old Python version:
+         * "oohs" for the women's voices, "aahs" for the men's. All sections have the same size, so by default only a
+         * split section is corrected.
+         */
+        val DEFAULTS: Config = yaml.readValue(DEFAULTS_TEXT, Config::class.java)
+
         /**
          * The old Python version used MIDI volumes 127 / 50 / 110 (out of 127) for part / other voices / piano.
          * As a MIDI volume of v sounds about 40*log10(v/127) dB, that is about 0 / -16 / -3 dB.
          */
-        val DEFAULT_MIX = MixConfig(focusDb = 0.0, otherVoicesDb = -16.0, accompanimentDb = -3.0, pan = 0.0, beatDb = -3.0, pianoDb = -6.0)
+        val DEFAULT_MIX: MixConfig = DEFAULTS.part!!.mix!!
 
         /** The tutti file: the accompaniment as in the score. */
-        val DEFAULT_TUTTI_MIX = TuttiMixConfig(accompanimentDb = 0.0, beatDb = -3.0)
-
-        val DEFAULT_LABELS = mapOf(
-            "Soprano" to "S1",
-            "Mezzo-soprano" to "S2",
-            "Alto" to "A",
-            "Alto 1" to "A1",
-            "Alto 2" to "A2",
-            "Tenor" to "T",
-            "Tenor 1" to "T1",
-            "Tenor 2" to "T2",
-            "Baritone" to "Bar",
-            "Bass" to "B",
-        )
-
-        /** As in the old Python version: "oohs" for the women's voices, "aahs" for the men's. */
-        val DEFAULT_SOUNDS = mapOf(
-            "Soprano" to "Voice Oohs",
-            "Mezzo-soprano" to "Voice Oohs",
-            "Alto" to "Voice Oohs",
-            "Alto 1" to "Voice Oohs",
-            "Alto 2" to "Voice Oohs",
-            "Tenor" to "Choir Aahs",
-            "Tenor 1" to "Choir Aahs",
-            "Tenor 2" to "Choir Aahs",
-            "Baritone" to "Choir Aahs",
-            "Bass" to "Choir Aahs",
-        )
-
-        /** All sections the same size, so by default only a split section is corrected. */
-        val DEFAULT_SECTIONS = linkedMapOf(
-            "sopranos" to SectionConfig(1.0, listOf("Soprano", "Soprano 1", "Soprano 2", "Soprano 3", "Soprano 4", "Mezzo-soprano")),
-            "altos" to SectionConfig(1.0, listOf("Alto", "Alto 1", "Alto 2", "Contralto")),
-            "tenors" to SectionConfig(1.0, listOf("Tenor", "Tenor 1", "Tenor 2")),
-            "basses" to SectionConfig(1.0, listOf("Baritone", "Bass", "Bass 1", "Bass 2")),
-        )
-
-        val DEFAULTS = Config(part = PartFileConfig(mix = DEFAULT_MIX), tutti = TuttiFileConfig(mix = DEFAULT_TUTTI_MIX), labels = DEFAULT_LABELS, sounds = DEFAULT_SOUNDS, sections = DEFAULT_SECTIONS)
-
-        private val yaml = ObjectMapper(YAMLFactory())
-            .registerModule(KotlinModule.Builder().enable(KotlinFeature.NullIsSameAsDefault).build())
+        val DEFAULT_TUTTI_MIX: TuttiMixConfig = DEFAULTS.tutti!!.mix!!
 
         fun load(path: Path): Config? {
             if (!Files.isRegularFile(path)) return null
@@ -320,3 +293,7 @@ data class Config(
             DEFAULTS.overriddenBy(load(defaultsFile())).overriddenBy(load(scoreConfigPath(score)))
     }
 }
+
+/** The text of the resource [name] in this package. */
+internal fun resourceText(name: String): String =
+    (Config::class.java.getResourceAsStream(name) ?: error("Resource $name is missing")).use { it.readBytes().toString(Charsets.UTF_8) }

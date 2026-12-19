@@ -42,7 +42,7 @@ class PianoTrackTest {
         val config = Config.DEFAULTS.overriddenBy(Config(
             part = PartFileConfig(piano = true, mix = MixConfig(pan = 0.5)),
             voices = listOf("Soprano", "Piano"), // two voices, so there is a file with all voices
-            sections = Config.DEFAULT_SECTIONS + ("piano" to SectionConfig(1.0, listOf("Piano"))),
+            sections = Config.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
         ))
         val planner = PracticePlanner(config)
         val score = planner.prepare(Score.open(scoreWithMeasures(dir)))

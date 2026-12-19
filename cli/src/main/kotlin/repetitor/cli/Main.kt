@@ -276,7 +276,7 @@ class InitCommand : CliktCommand(name = "init") {
             appendLine()
             appendLine("# The part files, the tutti file and the beat track. These are the current values; uncomment to")
             appendLine("# change them for this score only.")
-            appendFileSettings(Config.forScore(scorePath), "# ")
+            appendFileSettings(Config.forScore(scorePath))
         }
         Files.writeString(target, text)
         echo("Wrote $target")
@@ -291,8 +291,8 @@ class ConfigCommand : CliktCommand(name = "config") {
         val settingsPath = Settings.path()
         val defaultsPath = Config.defaultsPath()
         if (init) {
-            write(settingsPath, defaultSettings())
-            write(defaultsPath, defaultScoreDefaults())
+            write(settingsPath, Settings.TEMPLATE_TEXT)
+            write(defaultsPath, Config.DEFAULTS_TEXT)
         }
         val settings = Settings.load(settingsPath)
         echo("Settings:        $settingsPath${if (settingsPath.exists()) "" else " (not present; using defaults)"}")
@@ -332,72 +332,20 @@ class ConfigCommand : CliktCommand(name = "config") {
             echo("Wrote $path")
         }
     }
-
-    private fun defaultSettings(): String = buildString {
-        appendLine("# Settings of repetitor itself. The defaults for scores are in ${Config.defaultsPath().name}.")
-        appendLine()
-        appendLine("# MuseScore executable; found automatically when not set.")
-        appendLine("# musescore: /opt/musescore/MuseScore-Studio.AppImage")
-        appendLine()
-        appendLine("# The directory with your scores. A relative outputDir is taken relative to it.")
-        appendLine("# projectDir: ~/Koor")
-        appendLine()
-        appendLine("# Where 'repetitor render' puts the MP3s when no output directory is given; the current directory")
-        appendLine("# when not set. Every file name starts with the name of the score, so one directory for all scores works.")
-        appendLine("# outputDir: mp3")
-        appendLine()
-        appendLine("# Where an earlier Name.render.yml goes before a new render, named after the score and the time it was")
-        appendLine("# rendered. A relative path is taken relative to projectDir, or else to the directory of the score.")
-        appendLine("# \"history\" next to each score when not set.")
-        appendLine("# historyDir: _history")
-    }
-
-    private fun defaultScoreDefaults(): String = buildString {
-        appendLine("# Defaults for every score. A Name.repetitor.yml next to a score overrides these for that score.")
-        appendLine("# Settings of repetitor itself (MuseScore, directories) are in ${Settings.path().name}.")
-        appendLine()
-        appendLine("# \"MuseScore Basic\" or \"MuseSounds\"; the score's own sound profile when not set.")
-        appendLine("# soundProfile: MuseSounds")
-        appendLine()
-        appendLine("# MP3 bitrate in kbps (MuseScore's default is 128).")
-        appendLine("# bitrate: 192")
-        appendLine()
-        appendFileSettings(Config.DEFAULTS, "")
-        appendLine()
-        appendLine("# Sound per part: a General MIDI name, a number from 0 to 127, or \"score\" for the sound chosen in the")
-        appendLine("# score. Only for the \"MuseScore Basic\" sound profile. Use --score-sounds to ignore these for one run.")
-        appendLine("sounds:")
-        Config.DEFAULT_SOUNDS.forEach { (name, sound) -> appendLine("  ${quote(name)}: ${quote(sound)}") }
-        appendLine()
-        appendLine("# Sections of the choir: the voices that sing in each, and its size (number of singers or a percentage;")
-        appendLine("# only the ratio counts). A section with several voices is shared out among them, so a split section is")
-        appendLine("# not louder. Every voice must be in exactly one section. The practised voice itself is not changed.")
-        appendLine("sections:")
-        Config.DEFAULT_SECTIONS.forEach { (name, section) ->
-            appendLine("  $name:")
-            appendLine("    size: ${sizeText(section.size!!)}")
-            appendLine("    voices:")
-            section.voices.forEach { appendLine("      - ${quote(it)}") }
-        }
-        appendLine()
-        appendLine("# Labels used in file names; parts not listed are abbreviated (\"Soprano 2\" -> \"S2\").")
-        appendLine("labels:")
-        Config.DEFAULT_LABELS.forEach { (name, label) -> appendLine("  ${quote(name)}: ${quote(label)}") }
-    }
 }
 
 /**
- * The part:, tutti: and beat: settings with the values of [config], each line starting with [prefix] ("# " to write
- * them as comments).
+ * The part:, tutti: and beat: settings with the values of [config], written as comments. The same settings, with
+ * their default values, are in the resource score-defaults.yml of core.
  */
-private fun StringBuilder.appendFileSettings(config: Config, prefix: String) {
+private fun StringBuilder.appendFileSettings(config: Config) {
     val m = config.levels
     val d = config.part?.dynamics
     val t = config.tuttiLevels
     fun yesNo(b: Boolean) = if (b) "yes" else "no"
     /** A line with the comment at a fixed column, so that the comments line up. */
     fun line(text: String, comment: String? = null) =
-        appendLine(prefix + if (comment == null) text else text.padEnd(28) + "# " + comment)
+        appendLine("# " + if (comment == null) text else text.padEnd(28) + "# " + comment)
     line("part:", "the part files: one for each voice, that voice louder than the others")
     line("  mix:", "levels in dB, relative to the mixer settings saved in the score")
     line("    focusDb: ${m.focusDb}", "the voice the file is for")
