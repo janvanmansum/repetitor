@@ -97,7 +97,11 @@ class Score private constructor(
         return fromEntries(path, changed)
     }
 
-    /** Returns the bytes of a new .mscz that is this score with [mix] applied. Solo is switched off on every channel. */
+    /**
+     * Returns the bytes of a new .mscz that is this score with [mix] applied. Solo is switched off on every channel.
+     * The parts made in MuseScore (File > Parts) are left out: they are not needed for an export, and MuseScore crashes
+     * when they have other measures than the score, as after adding or removing some.
+     */
     fun withMix(mix: Mix): ByteArray {
         val settings = audioSettings?.deepCopy()
             ?: throw RepetitorException("$path has no $AUDIO_SETTINGS. Open it in MuseScore 4 and save it once.")
@@ -116,7 +120,7 @@ class Score private constructor(
             setting.sound?.let { setSound(track, it) }
         }
         val json = mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(settings)
-        return zip(entries + (AUDIO_SETTINGS to json))
+        return zip(entries.filterKeys { !it.startsWith(EXCERPTS) } + (AUDIO_SETTINGS to json))
     }
 
     /** Chooses a SoundFont sound for a track, as MuseScore's mixer does. Tracks that use Muse Sounds are left alone. */
@@ -133,6 +137,8 @@ class Score private constructor(
 
     companion object {
         const val AUDIO_SETTINGS = "audiosettings.json"
+        /** The directory in the .mscz with the parts made in MuseScore. */
+        private const val EXCERPTS = "Excerpts/"
         private const val SOUND_FONT_TYPE = "fluid_soundfont"
 
         /** The range of MuseScore's mixer faders. */

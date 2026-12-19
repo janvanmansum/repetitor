@@ -65,6 +65,22 @@ class ScoreTest {
     }
 
     @Test
+    fun `the parts made in MuseScore are not in the copy`() {
+        val path = testScore(dir)
+        val withParts = dir.resolve("parts.mscz")
+        ZipOutputStream(Files.newOutputStream(withParts)).use { out ->
+            ZipFile(path.toFile()).use { zip ->
+                for (e in zip.entries()) { out.putNextEntry(ZipEntry(e.name)); zip.getInputStream(e).copyTo(out); out.closeEntry() }
+            }
+            out.putNextEntry(ZipEntry("Excerpts/0_Soprano/0_Soprano.mscx")); out.write("<museScore/>".toByteArray()); out.closeEntry()
+        }
+        val copy = dir.resolve("copy.mscz")
+        Files.write(copy, Score.open(withParts).withMix(emptyMap()))
+        fun names(p: Path) = ZipFile(p.toFile()).use { zip -> zip.entries().toList().map { it.name }.toSet() }
+        assertEquals(names(path), names(copy))
+    }
+
+    @Test
     fun `withMix adds gain to the saved volume, sets balance and mute, clears solo`() {
         val score = Score.open(testScore(dir))
         val bytes = score.withMix(mapOf(
