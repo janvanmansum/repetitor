@@ -80,11 +80,12 @@ De instellingen voor een partituur worden gelaagd: ingebouwde standaardwaarden <
 `render` maakt per stem een **partijbestand** (`Stuk-S1.mp3`: die stem harder dan de andere) en een **tutti-bestand**
 met alle stemmen (`Stuk-TUTTI.mp3`). Wat alleen voor de partijbestanden geldt staat onder `part:`, wat alleen voor het
 tutti-bestand geldt onder `tutti:`. Bovenaan staat wat voor alle bestanden geldt: `voices`, `labels`, `sections`,
-`sounds`, `skip`, `beat: groups`, `soundProfile` en `bitrate`. Aan/uit mag als `yes`/`no` of `true`/`false`.
+`sounds`, `skip`, `beat: groups` en `bitrate`. Aan/uit mag als `yes`/`no` of `true`/`false`.
 
 ```yaml
 part:
   speeds: [100%]          # zie "Tempo"
+  soundProfile: score     # zie "Klankprofiel"
   mix:
     focusDb: 0.0          # de eigen stem
     otherVoicesDb: -16.0  # de andere stemmen
@@ -101,6 +102,7 @@ part:
   beat: no                # beatspoor
 tutti:
   speeds: [100%]
+  soundProfile: score
   mix:
     accompanimentDb: 0.0  # de begeleiding; standaard zoals in de partituur
     beatDb: -3.0
@@ -114,7 +116,7 @@ beat:
 In het tutti-bestand staan de stemmen zoals in de mixer van de partituur, alleen gecorrigeerd voor de secties; er
 speelt geen meespelende piano. De opties van `render` voor niveaus, dynamiek, piano en beat (`--focus-db`,
 `--accompaniment-db`, `--dynamics-range`, `--piano`, `--beat`, ...) gelden voor de partijbestanden; het tutti-bestand
-stel je in onder `tutti:`. Alleen `--speed` geldt voor allebei. Een bestand in het oude formaat (`mix:`, `dynamics:` of `piano:` bovenaan, of
+stel je in onder `tutti:`. Alleen `--speed` en `--sound-profile` gelden voor allebei. Een bestand in het oude formaat (`mix:`, `dynamics:`, `piano:` of `soundProfile:` bovenaan, of
 `beat: enabled:`) geeft een foutmelding; `repetitor config --init` en `repetitor init` schrijven het nieuwe formaat.
 
 ## Tempo
@@ -150,6 +152,25 @@ de gemaakte bestanden.
 Render je opnieuw met dezelfde instellingen als de vorige keer, dan vervangt het nieuwe bestand het vorige. De MP3's
 worden niet bewaard: die worden bij elke render overschreven.
 Bij `-n` wordt niets geschreven.
+
+## Klankprofiel
+
+Met `soundProfile` kies je het klankprofiel van MuseScore, voor `part:` en `tutti:` apart. Zo kan het tutti-bestand
+rijker klinken dan de partijbestanden:
+
+```yaml
+part:
+  soundProfile: MuseScore Basic
+tutti:
+  soundProfile: MuseSounds
+```
+
+- `score` (de standaard) houdt het klankprofiel dat in de partituur gekozen is.
+- `MuseSounds` werkt alleen als Muse Sounds (MuseSampler) geïnstalleerd is. Anders klinkt het bestand zonder
+  foutmelding hetzelfde als met `MuseScore Basic`.
+- Bij `render` geldt `--sound-profile` voor alle bestanden, `--part-sound-profile` alleen voor de partijbestanden en
+  `--tutti-sound-profile` alleen voor het tutti-bestand.
+- MuseScore neemt per run één klankprofiel. Zijn de profielen verschillend, dan start repetitor MuseScore twee keer.
 
 ## Klank per stem
 

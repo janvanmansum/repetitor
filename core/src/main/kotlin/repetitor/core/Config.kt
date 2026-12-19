@@ -67,10 +67,12 @@ data class DynamicsConfig(
 }
 
 /** The part files: one for each voice, with that voice louder than the others. */
-@JsonPropertyOrder("speeds", "mix", "dynamics", "piano", "beat")
+@JsonPropertyOrder("speeds", "soundProfile", "mix", "dynamics", "piano", "beat")
 data class PartFileConfig(
     /** A file is made at each of these speeds. Replaced as a whole by a later layer. */
     val speeds: List<Speed>? = null,
+    /** "MuseScore Basic", "MuseSounds", or "score" for the sound profile of the score. */
+    val soundProfile: String? = null,
     val mix: MixConfig? = null,
     val dynamics: DynamicsConfig? = null,
     /** Add a piano that plays along with the voice of each file (see [PianoTrack]). */
@@ -80,6 +82,7 @@ data class PartFileConfig(
 ) {
     fun overriddenBy(other: PartFileConfig?): PartFileConfig = if (other == null) this else PartFileConfig(
         speeds = other.speeds ?: speeds,
+        soundProfile = other.soundProfile ?: soundProfile,
         mix = (mix ?: MixConfig()).overriddenBy(other.mix),
         dynamics = (dynamics ?: DynamicsConfig()).overriddenBy(other.dynamics),
         piano = other.piano ?: piano,
@@ -113,10 +116,12 @@ data class TuttiDynamicsConfig(
 }
 
 /** The tutti file: all voices, as balanced in the score (and by the sections). */
-@JsonPropertyOrder("speeds", "mix", "dynamics", "beat")
+@JsonPropertyOrder("speeds", "soundProfile", "mix", "dynamics", "beat")
 data class TuttiFileConfig(
     /** A file is made at each of these speeds. Replaced as a whole by a later layer. */
     val speeds: List<Speed>? = null,
+    /** "MuseScore Basic", "MuseSounds", or "score" for the sound profile of the score. */
+    val soundProfile: String? = null,
     val mix: TuttiMixConfig? = null,
     val dynamics: TuttiDynamicsConfig? = null,
     /** Add a beat track (see [BeatTrack]). */
@@ -124,6 +129,7 @@ data class TuttiFileConfig(
 ) {
     fun overriddenBy(other: TuttiFileConfig?): TuttiFileConfig = if (other == null) this else TuttiFileConfig(
         speeds = other.speeds ?: speeds,
+        soundProfile = other.soundProfile ?: soundProfile,
         mix = (mix ?: TuttiMixConfig()).overriddenBy(other.mix),
         dynamics = (dynamics ?: TuttiDynamicsConfig()).overriddenBy(other.dynamics),
         beat = other.beat ?: beat,
@@ -162,10 +168,8 @@ data class TuttiLevels(val accompanimentDb: Double, val beatDb: Double)
  * What only applies to the part files is in [part], what only applies to the tutti file in [tutti].
  * Settings of repetitor itself (MuseScore, directories) are in [Settings].
  */
-@JsonPropertyOrder("voices", "labels", "sections", "sounds", "scoreSounds", "skip", "part", "tutti", "beat", "soundProfile", "bitrate")
+@JsonPropertyOrder("voices", "labels", "sections", "sounds", "scoreSounds", "skip", "part", "tutti", "beat", "bitrate")
 data class Config(
-    /** "MuseScore Basic" or "Muse Sounds"; the score's own profile when not set. */
-    val soundProfile: String? = null,
     /** MP3 bitrate in kbps; MuseScore's default (128) when not set. */
     val bitrate: Int? = null,
     /** Part name -> label used in the file name, e.g. "Soprano" -> "S1". */
@@ -185,7 +189,6 @@ data class Config(
     val beat: BeatConfig? = null,
 ) {
     fun overriddenBy(other: Config?): Config = if (other == null) this else Config(
-        soundProfile = other.soundProfile ?: soundProfile,
         bitrate = other.bitrate ?: bitrate,
         labels = labels + other.labels,
         voices = other.voices ?: voices,
@@ -217,6 +220,15 @@ data class Config(
     @get:JsonIgnore
     val tuttiSpeeds: List<Speed> get() = speeds("tutti", tutti?.speeds)
 
+    /** The sound profile of the part files; null for the one of the score. */
+    @get:JsonIgnore
+    val partSoundProfile: String? get() = soundProfile(part?.soundProfile)
+    /** The sound profile of the tutti file; null for the one of the score. */
+    @get:JsonIgnore
+    val tuttiSoundProfile: String? get() = soundProfile(tutti?.soundProfile)
+
+    private fun soundProfile(setting: String?): String? = setting?.takeUnless { it.equals(SCORE_SOUND_PROFILE, ignoreCase = true) }
+
     private fun speeds(section: String, speeds: List<Speed>?): List<Speed> = (speeds ?: listOf(Speed.NORMAL)).distinct()
         .ifEmpty { throw RepetitorException("'$section: speeds:' is empty; give at least one speed, or leave it out") }
 
@@ -235,6 +247,9 @@ data class Config(
         }
 
     companion object {
+        /** As a sound profile: the one of the score. */
+        const val SCORE_SOUND_PROFILE = "score"
+
         private val yaml = ObjectMapper(YAMLFactory())
             .registerModule(KotlinModule.Builder().enable(KotlinFeature.NullIsSameAsDefault).build())
 
@@ -276,7 +291,7 @@ data class Config(
 
         /** What in [tree] is in the format from before the part: and tutti: sections, or null. */
         private fun oldFormat(tree: JsonNode): String? {
-            val moved = listOf("mix", "dynamics", "piano").filter { tree.has(it) }
+            val moved = listOf("mix", "dynamics", "piano", "soundProfile").filter { tree.has(it) }
             if (moved.isNotEmpty()) return "${moved.joinToString()} now go${if (moved.size == 1) "es" else ""} under 'part:' (and 'tutti:')"
             val beat = tree.get("beat")
             if (beat != null && beat.has("enabled")) return "'beat: enabled:' is now 'part: beat: yes' and 'tutti: beat: yes'; 'groups' stays under 'beat:'"

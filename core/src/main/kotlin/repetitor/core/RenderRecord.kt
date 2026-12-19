@@ -60,13 +60,13 @@ object RenderRecord {
         val withSound = score.parts.filter { planner.role(it) == Role.VOICE || planner.role(it) == Role.ACCOMPANIMENT }
         val groups = config.beatGroups
         return Config(
-            soundProfile = config.soundProfile,
             bitrate = config.bitrate,
             labels = voices.associate { it.name to planner.label(it) },
             voices = voices.map { it.name },
             skip = config.skip.filter { it in names },
             part = PartFileConfig(
                 speeds = config.partSpeeds,
+                soundProfile = config.partSoundProfile ?: Config.SCORE_SOUND_PROFILE,
                 mix = Config.DEFAULT_MIX.overriddenBy(config.part?.mix),
                 dynamics = DynamicsConfig(range = "written", others = "written", capLevels = 0, piano = "written")
                     .overriddenBy(config.part?.dynamics),
@@ -75,6 +75,7 @@ object RenderRecord {
             ),
             tutti = TuttiFileConfig(
                 speeds = config.tuttiSpeeds,
+                soundProfile = config.tuttiSoundProfile ?: Config.SCORE_SOUND_PROFILE,
                 mix = Config.DEFAULT_TUTTI_MIX.overriddenBy(config.tutti?.mix),
                 dynamics = TuttiDynamicsConfig(range = "written").overriddenBy(config.tutti?.dynamics),
                 beat = config.beatInTutti,
@@ -97,7 +98,7 @@ object RenderRecord {
         appendLine("# repetitor: ${header.repetitorVersion}")
         appendLine("# MuseScore: ${header.museScore}")
         appendLine("# score: ${scorePath.name}, modified ${modified.truncatedTo(ChronoUnit.SECONDS)}, sha256 ${sha256(scorePath).take(16)}")
-        appendLine("# sound profile: ${settings.soundProfile ?: "the score's own"}; bitrate: ${settings.bitrate?.let { "$it kbps" } ?: "MuseScore's default"}")
+        appendLine("# bitrate: ${settings.bitrate?.let { "$it kbps" } ?: "MuseScore's default"}")
         appendLine("# output: ${header.outputDir}")
         header.files.forEach { appendLine("#   ${it.name}") }
         appendLine()

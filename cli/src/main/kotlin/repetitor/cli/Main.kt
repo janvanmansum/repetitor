@@ -120,7 +120,7 @@ class RenderCommand : CliktCommand(name = "render") {
 
         Levels are relative to the mix saved in the score, so balance the voices in MuseScore's mixer first.
         The options for levels, dynamics, piano and beat are for the part files; the tutti file has its own
-        settings under 'tutti:'. Only --speed is for both.
+        settings under 'tutti:'. Only --speed and --sound-profile are for both.
 
         With several speeds, every file is made at each of them: Name-S1.mp3 at 100%, Name-S1_75pc.mp3 at 75%.
 
@@ -153,7 +153,10 @@ class RenderCommand : CliktCommand(name = "render") {
     private val pianoDynamics by option(help = "Play-along piano always mf, or with the dynamics of the voice")
         .switch("--piano-steady" to "steady", "--piano-written" to "written")
     private val scoreSounds by option("--score-sounds", help = "Use the sounds chosen in the score; ignore 'sounds' in the settings").flag()
-    private val soundProfile by option("--sound-profile", help = "\"MuseScore Basic\" or \"MuseSounds\"")
+    private val soundProfile by option("--sound-profile", help = "Sound profile of all files: \"MuseScore Basic\", \"MuseSounds\", " +
+        "or \"score\" for the one of the score")
+    private val partSoundProfile by option("--part-sound-profile", help = "Sound profile of the part files, instead of --sound-profile")
+    private val tuttiSoundProfile by option("--tutti-sound-profile", help = "Sound profile of the tutti file, instead of --sound-profile")
     private val bitrate by option("-b", "--bitrate", help = "MP3 bitrate in kbps").int()
     private val museScorePath by option("--musescore", help = "MuseScore executable")
     private val workDir by option("--keep-temp", help = "Keep the temporary scores and MuseScore's log in this directory").path()
@@ -201,17 +204,20 @@ class RenderCommand : CliktCommand(name = "render") {
     /** Shows what will be made for [scorePath] and, unless --dry-run, makes it and keeps the settings used. */
     private fun renderScore(scorePath: Path, settings: Settings, out: Path) {
         val fromCommandLine = Config(
-            soundProfile = soundProfile,
             bitrate = bitrate,
             scoreSounds = scoreSounds.takeIf { it },
             part = PartFileConfig(
                 speeds = partSpeeds.ifEmpty { speeds }.ifEmpty { null },
+                soundProfile = partSoundProfile ?: soundProfile,
                 mix = MixConfig(focusDb = focusDb, otherVoicesDb = othersDb, accompanimentDb = accompanimentDb, pan = pan, beatDb = beatDb, pianoDb = pianoDb),
                 dynamics = DynamicsConfig(range = dynamicsRange, others = others, capLevels = capLevels, piano = pianoDynamics),
                 piano = piano,
                 beat = beat,
             ),
-            tutti = TuttiFileConfig(speeds = tuttiSpeeds.ifEmpty { speeds }.ifEmpty { null }),
+            tutti = TuttiFileConfig(
+                speeds = tuttiSpeeds.ifEmpty { speeds }.ifEmpty { null },
+                soundProfile = tuttiSoundProfile ?: soundProfile,
+            ),
         )
         val config = Config.forScore(scorePath).overriddenBy(fromCommandLine)
         val planner = PracticePlanner(config)
@@ -224,6 +230,8 @@ class RenderCommand : CliktCommand(name = "render") {
             levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan, planner.dynamics.describe()))
         echo("Tutti file:  accompaniment %+.1f dB; dynamics %s".format(tuttiLevels.accompanimentDb, planner.tuttiDynamics.describe()))
         echo("Speeds:      part files ${planner.speeds.joinToString()}; tutti file ${planner.tuttiSpeeds.joinToString()}")
+        val ofScore = "${original.soundProfile ?: "MuseScore's default"} (from the score)"
+        echo("Sounds:      part files ${config.partSoundProfile ?: ofScore}; tutti file ${config.tuttiSoundProfile ?: ofScore}")
         echo("Sections:    ${describeSections(planner.sections(score))}")
         val pianoSkipReason = planner.pianoSkipReason(original)
         echo(if (pianoSkipReason == null) "Piano:       plays along, %+.1f dB".format(levels.pianoDb) else "Piano:       not added ($pianoSkipReason)")
@@ -243,7 +251,7 @@ class RenderCommand : CliktCommand(name = "render") {
         val used = RenderRecord.settingsUsed(config, original)
         echo("Exporting ${variants.size} files with ${museScore.executable} ...")
         val start = System.nanoTime()
-        val files = Renderer(museScore).render(score, variants, out, config.soundProfile, config.bitrate, workDir)
+        val files = Renderer(museScore).render(score, variants, out, config.bitrate, workDir)
         echo("Done in %.1f s.".format((System.nanoTime() - start) / 1e9))
 
         val now = OffsetDateTime.now()

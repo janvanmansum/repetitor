@@ -58,6 +58,17 @@ class ConfigTest {
     }
 
     @Test
+    fun `part and tutti have their own sound profile`() {
+        assertEquals(null, Config.DEFAULTS.partSoundProfile)
+        val config = Config.DEFAULTS.overriddenBy(load("tutti:\n  soundProfile: MuseSounds\n"))
+        assertEquals(null, config.partSoundProfile)
+        assertEquals("MuseSounds", config.tuttiSoundProfile)
+        assertEquals(null, config.overriddenBy(load("tutti:\n  soundProfile: score\n")).tuttiSoundProfile, "back to the score's own")
+        val e = assertFailsWith<RepetitorException> { load("soundProfile: MuseSounds\n") }
+        assertTrue(e.message!!.contains("soundProfile now goes under 'part:'"), e.message)
+    }
+
+    @Test
     fun `an empty file is no settings`() {
         assertEquals(null, load(""))
     }

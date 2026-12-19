@@ -184,6 +184,13 @@ class PracticePlannerTest {
     }
 
     @Test
+    fun `the files have the sound profile of their kind`() {
+        val config = Config.DEFAULTS.overriddenBy(Config(tutti = TuttiFileConfig(soundProfile = "MuseSounds")))
+        val variants = PracticePlanner(config).plan(Score.open(testScore(dir)))
+        assertEquals(listOf(null, null, "MuseSounds"), variants.map { it.soundProfile })
+    }
+
+    @Test
     fun `an unknown sound is reported before rendering`() {
         val config = Config.DEFAULTS.overriddenBy(Config(sounds = mapOf("Piano" to "Grand Pianola")))
         assertFailsWith<RepetitorException> { PracticePlanner(config).plan(Score.open(testScore(dir))) }

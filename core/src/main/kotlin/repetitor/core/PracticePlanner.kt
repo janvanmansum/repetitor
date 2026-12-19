@@ -8,6 +8,7 @@ import kotlin.math.log10
  * @param score the score to use for this file when it differs from the others (e.g. changed dynamics); null for the common one
  * @param voice the voice the file is for; null for the tutti file
  * @param speed the speed of the file; [score] already has it
+ * @param soundProfile the MuseScore sound profile to export the file with; null for the one of the score
  */
 data class Variant(
     val label: String,
@@ -16,6 +17,7 @@ data class Variant(
     val score: Score? = null,
     val voice: Part? = null,
     val speed: Speed = Speed.NORMAL,
+    val soundProfile: String? = null,
 ) {
     /** What comes after the name of the score in the file name: "S1", or "S1_75pc" at another speed. */
     val fileLabel: String get() = label + speed.suffix
@@ -178,11 +180,11 @@ class PracticePlanner(private val config: Config) {
             for (voice in selected) {
                 val label = labels.getValue(voice)
                 addAll(atSpeeds(score, speeds, Variant(label, "${voice.name} prominent", focusMix(score, voice, sectionDb),
-                    if (dynamics.changesScore) Dynamics.apply(score, dynamics, voice, ::role) else null, voice)))
+                    if (dynamics.changesScore) Dynamics.apply(score, dynamics, voice, ::role) else null, voice, soundProfile = config.partSoundProfile)))
             }
             if ((tutti || tuttiAsked.isNotEmpty()) && voices.size > 1) {
                 addAll(atSpeeds(score, tuttiSpeeds, Variant(TUTTI_LABEL, "all voices", tuttiMix(score, sectionDb),
-                    if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, null, ::role) else null)))
+                    if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, null, ::role) else null, soundProfile = config.tuttiSoundProfile)))
             }
         }
     }

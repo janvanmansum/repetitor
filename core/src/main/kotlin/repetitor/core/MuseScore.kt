@@ -19,9 +19,12 @@ class MuseScore(val executable: Path) {
     /**
      * Exports every job in one MuseScore process, using a job file (`-j`), which saves starting MuseScore
      * for each file. MuseScore's output goes to musescore.log in [workDir].
+     *
+     * @param soundProfile for all [jobs], as MuseScore takes one per process; null for the one of each score
+     * @param suffix goes in the names of the job file and the log, to keep those of several exports in [workDir] apart
      */
-    fun export(jobs: List<ExportJob>, workDir: Path, soundProfile: String? = null, bitrate: Int? = null) {
-        val jobFile = workDir.resolve("job.json")
+    fun export(jobs: List<ExportJob>, workDir: Path, soundProfile: String? = null, bitrate: Int? = null, suffix: String = "") {
+        val jobFile = workDir.resolve("job$suffix.json")
         jacksonObjectMapper().writeValue(
             jobFile.toFile(),
             jobs.map { mapOf("in" to it.input.absolutePathString(), "out" to it.output.absolutePathString()) },
@@ -34,7 +37,7 @@ class MuseScore(val executable: Path) {
             soundProfile?.let { addAll(listOf("--sound-profile", it)) }
             bitrate?.let { addAll(listOf("-b", it.toString())) }
         }
-        val log = workDir.resolve("musescore.log")
+        val log = workDir.resolve("musescore$suffix.log")
         val process = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile())
         if (os == Os.LINUX) {
             if (System.getenv("QT_QPA_PLATFORM") == null) {
@@ -136,7 +139,7 @@ class MuseScore(val executable: Path) {
     }
 }
 
-/** Writes a copy of the score for each variant and lets MuseScore export them all to MP3. */
+/** Writes a copy of the score for each variant and lets MuseScore export them to MP3, in one run per sound profile. */
 class Renderer(private val museScore: MuseScore) {
     companion object {
         fun outputFile(score: Score, variant: Variant, outputDir: Path): Path =
@@ -151,7 +154,6 @@ class Renderer(private val museScore: MuseScore) {
         score: Score,
         variants: List<Variant>,
         outputDir: Path,
-        soundProfile: String? = null,
         bitrate: Int? = null,
         workDir: Path? = null,
     ): List<Path> {
@@ -163,7 +165,9 @@ class Renderer(private val museScore: MuseScore) {
                 Files.write(input, (variant.score ?: score).withMix(variant.mix))
                 ExportJob(input, outputFile(score, variant, outputDir))
             }
-            museScore.export(jobs, work, soundProfile, bitrate)
+            jobs.zip(variants).groupBy({ it.second.soundProfile }, { it.first }).entries.forEachIndexed { i, (soundProfile, group) ->
+                museScore.export(group, work, soundProfile, bitrate, if (i == 0) "" else "-${i + 1}")
+            }
             return jobs.map { it.output }
         } finally {
             if (workDir == null) work.toFile().deleteRecursively()
