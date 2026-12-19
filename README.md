@@ -26,12 +26,12 @@ Stemmen worden herkend aan het instrument (alles wat in MuseScore een `voice.*`-
 
 ```shell
 repetitor config                      # waar staan de instellingen, welke MuseScore wordt gebruikt
-repetitor config --init               # schrijf settings.yml en score-defaults.yml met de standaardwaarden
+repetitor config --init               # eerst nodig: schrijf settings.yml en score-defaults.yml
 repetitor info Stuk.mscz              # partijen, rol, label, huidige mixer
 repetitor init Stuk.mscz              # schrijf Stuk.repetitor.yml met de gevonden partijen en labels
 repetitor render Stuk.mscz            # per stem een MP3 + Stuk-TUTTI.mp3, naar de outputDir uit settings.yml
-repetitor render Stuk.mscz -o uit/    # naar een andere directory (zonder outputDir: de huidige directory)
-repetitor render --all                # alle partituren in de projectDir uit settings.yml
+repetitor render Stuk.mscz -o uit/    # naar een andere directory dan outputDir
+repetitor render --all                # alle partituren in de scoresDir uit settings.yml
 repetitor render --all -p tutti       # van elk stuk alleen het tutti-bestand
 repetitor render --all -o ~/tmp/mp3   # alle partituren naar een andere directory dan outputDir
 repetitor render Stuk.mscz -p S1,A --pan 0.6 -b 192
@@ -47,24 +47,27 @@ repetitor render --others cap Stuk.mscz    # andere stemmen nooit harder dan de 
 
 In `~/.config/repetitor/` staan twee bestanden:
 
-- `settings.yml`: instellingen van repetitor zelf: waar MuseScore staat (`musescore`), de projectdirectory met de
-  partituren (`projectDir`) en de directory voor de MP3's (`outputDir`). Geef je bij `render` geen `-o` op,
-  dan gaan de bestanden naar `outputDir`; een relatief pad daarin geldt ten opzichte van `projectDir`. `~` mag.
+- `settings.yml`: instellingen van repetitor zelf. Dit bestand is verplicht, met alle instellingen erin: maak het met
+  `repetitor config --init`. Erin staan waar MuseScore staat (`musescore`; `auto` zoekt de nieuwste versie), de
+  directory met de partituren (`scoresDir`; `--init` vult de map in waar MuseScore partituren standaard opslaat) en de
+  directory voor de MP3's (`outputDir`). Geef je bij `render` geen `-o` op, dan gaan de bestanden naar `outputDir`; een
+  relatief pad daarin geldt ten opzichte van `scoresDir`. `~` mag.
   Elke bestandsnaam begint met de naam van de partituur, dus één directory voor alle stukken gaat goed.
-  `render --all` rendert alle `.mscz` die direct in `projectDir` staan (geen submappen) naar `outputDir`, of naar de
+  `render --all` rendert alle `.mscz` die direct in `scoresDir` staan (geen submappen) naar `outputDir`, of naar de
   directory van `-o`; de andere
   opties, zoals `-p tutti` of `-n`, gelden voor elk stuk. Mislukt een stuk, dan gaat repetitor door met de rest en
   meldt het aan het eind welke stukken niet gelukt zijn.
   `historyDir` is de map voor eerdere `render.yml`'s (zie hieronder); een relatief pad geldt ten opzichte van
-  `projectDir`, of zonder `projectDir` ten opzichte van de map van de partituur.
+  `scoresDir`.
 - `score-defaults.yml`: de standaardwaarden voor elke partituur (mix, dynamiek, klanken, secties, ...). Heette eerder
   `config.yml`; zolang `score-defaults.yml` niet bestaat, wordt `config.yml` nog gelezen.
 
 ```yaml
 # settings.yml
-projectDir: ~/Koor
-outputDir: mp3          # -> ~/Koor/mp3
-historyDir: _history    # -> ~/Koor/_history; standaard history/ naast elke partituur
+musescore: auto
+scoresDir: ~/Koor
+outputDir: _mp3         # -> ~/Koor/_mp3
+historyDir: _history    # -> ~/Koor/_history
 ```
 
 De instellingen voor een partituur worden gelaagd: ingebouwde standaardwaarden < `score-defaults.yml` <
@@ -118,8 +121,8 @@ Het formaat is dat van `Stuk.repetitor.yml`: hernoem het bestand om verder te ga
 wordt het **niet** gelezen. Bovenaan staan als commentaar de datum, de opdrachtregel (met wat geen instelling is, zoals
 `-p` en `--no-tutti`), de versies, een hash van de partituur, de output directory en de gemaakte bestanden.
 
-Stond er al een `Stuk.render.yml` met andere instellingen, dan gaat die eerst naar de history: `history/` naast de partituur,
-of `historyDir` uit `settings.yml`. De naam is `Stuk-2026-12-16_213005.render.yml` (de tijd van die render). Render je opnieuw met dezelfde instellingen,
+Stond er al een `Stuk.render.yml` met andere instellingen, dan gaat die eerst naar de history:
+`historyDir` uit `settings.yml`. De naam is `Stuk-2026-12-16_213005.render.yml` (de tijd van die render). Render je opnieuw met dezelfde instellingen,
 dan komt er niets bij in de history. De history bewaart instellingen, niet de MP3's: die worden overschreven.
 Bij `-n` wordt niets geschreven.
 

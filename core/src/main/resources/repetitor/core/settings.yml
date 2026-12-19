@@ -1,16 +1,16 @@
 # Settings of repetitor itself. The defaults for scores are in score-defaults.yml.
+# Every setting is required. ~ is your home directory.
 
-# MuseScore executable; found automatically when not set.
-# musescore: /opt/musescore/MuseScore-Studio.AppImage
+# MuseScore executable, or "auto" to use the newest version found.
+musescore: auto
 
-# The directory with your scores. A relative outputDir is taken relative to it.
-# projectDir: ~/Koor
+# The directory with your scores.
+scoresDir: <museScoreScoresDir>
 
-# Where 'repetitor render' puts the MP3s when no output directory is given; the current directory
-# when not set. Every file name starts with the name of the score, so one directory for all scores works.
-# outputDir: mp3
+# Where 'repetitor render' puts the MP3s when no output directory is given. A relative path is taken relative to
+# scoresDir. Every file name starts with the name of the score, so one directory for all scores works.
+outputDir: _mp3
 
 # Where an earlier Name.render.yml goes before a new render, named after the score and the time it was
-# rendered. A relative path is taken relative to projectDir, or else to the directory of the score.
-# "history" next to each score when not set.
-# historyDir: _history
+# rendered. A relative path is taken relative to scoresDir.
+historyDir: _history

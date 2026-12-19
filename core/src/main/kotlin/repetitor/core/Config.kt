@@ -297,3 +297,6 @@ data class Config(
 /** The text of the resource [name] in this package. */
 internal fun resourceText(name: String): String =
     (Config::class.java.getResourceAsStream(name) ?: error("Resource $name is missing")).use { it.readBytes().toString(Charsets.UTF_8) }
+
+/** The size of a section as written in a settings file: 12, not 12.0. */
+fun sizeText(size: Double): String = if (size == Math.floor(size)) size.toLong().toString() else size.toString()

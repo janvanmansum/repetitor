@@ -9,6 +9,7 @@ kotlin {
 dependencies {
     implementation(libs.jackson.kotlin)
     implementation(libs.jackson.yaml)
+    implementation(libs.snakeyaml)
     testImplementation(kotlin("test"))
 }
 

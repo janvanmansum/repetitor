@@ -31,9 +31,8 @@ tutti:                      # the tutti file: all voices, as balanced in the sco
     range: written          # or e.g. p-f
   beat: no
 
-beat:                       # the beat track: high on 1, accents on the main beats, from the time
-  groups:                   # signatures; not added to a score that has its own wood blocks
-    # "7/8": "3+2+2"        # defaults: 4/4 = 2+2, 6/8 = 3+3, 5/8 = 3+2, 7/8 = 2+2+3
+beat:                       # the beat track: accents from the time signature; not added to a score with its own wood blocks
+  groups: {}                # e.g. {"7/8": "3+2+2"}; defaults: 4/4 = 2+2, 6/8 = 3+3, 5/8 = 3+2, 7/8 = 2+2+3
 
 # Sound per part: a General MIDI name, a number from 0 to 127, or "score" for the sound chosen in the
 # score. Only for the "MuseScore Basic" sound profile. Use --score-sounds to ignore these for one run.

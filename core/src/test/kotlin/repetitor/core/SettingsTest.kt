@@ -1,53 +1,72 @@
 package repetitor.core
 
+import java.nio.file.Files
 import kotlin.io.path.Path
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SettingsTest {
     private val home = System.getProperty("user.home")
+    private val file = Files.createTempFile("settings", ".yml")
+    private val settings = Settings(musescore = "auto", scoresDir = "~/Koor", outputDir = "_mp3", historyDir = "_history")
+
+    @AfterTest
+    fun cleanUp() { Files.deleteIfExists(file) }
+
+    private fun load(text: String): Settings = Settings.load(file.also { Files.writeString(it, text) })
 
     @Test
-    fun `relative output dir is resolved against the project dir`() {
-        assertEquals(Path(home, "Koor", "mp3"), Settings(projectDir = "~/Koor", outputDir = "mp3").outputPath)
+    fun `relative dirs are resolved against the scores dir`() {
+        assertEquals(Path(home, "Koor"), settings.scoresPath)
+        assertEquals(Path(home, "Koor", "_mp3"), settings.outputPath)
+        assertEquals(Path(home, "Koor", "_history"), settings.historyPath)
     }
 
     @Test
-    fun `absolute output dir is kept`() {
-        assertEquals(Path("/data/mp3"), Settings(projectDir = "~/Koor", outputDir = "/data/mp3").outputPath)
-        assertEquals(Path(home, "mp3"), Settings(projectDir = "/elders", outputDir = "~/mp3").outputPath)
+    fun `absolute dirs are kept`() {
+        val absolute = settings.copy(outputDir = "/data/mp3", historyDir = "~/hist")
+        assertEquals(Path("/data/mp3"), absolute.outputPath)
+        assertEquals(Path(home, "hist"), absolute.historyPath)
     }
 
     @Test
-    fun `without a project dir a relative output dir stays relative`() {
-        assertEquals(Path("mp3"), Settings(outputDir = "mp3").outputPath)
-        assertNull(Settings(projectDir = "~/Koor").outputPath)
+    fun `auto finds MuseScore`() {
+        assertNull(settings.museScorePath)
+        assertEquals("/opt/mscore", settings.copy(musescore = "/opt/mscore").museScorePath)
     }
 
     @Test
-    fun `later layer wins`() {
-        assertEquals("b", Settings(musescore = "a", outputDir = "x").overriddenBy(Settings(musescore = "b")).musescore)
-        assertEquals("x", Settings(musescore = "a", outputDir = "x").overriddenBy(Settings(musescore = "b")).outputDir)
+    fun `the initial file is complete`() {
+        val initial = load(Settings.initialText())
+        assertEquals(MuseScoreSettings.defaultScoresDir(), initial.scoresPath)
+        assertTrue(initial.scoresPath.endsWith(Path("MuseScore4", "Scores")), "${initial.scoresPath}")
+        assertEquals(settings.copy(scoresDir = initial.scoresDir), initial)
     }
 
     @Test
-    fun `history dir`() {
-        val score = Path("/koor/kerst/Stuk.mscz")
-        assertEquals(Path("/koor/kerst/history"), Settings().historyPath(score), "default: next to the score")
-        assertEquals(Path(home, "Koor", "_history"), Settings(projectDir = "~/Koor", historyDir = "_history").historyPath(score))
-        assertEquals(Path("/koor/kerst/.history"), Settings(historyDir = ".history").historyPath(score), "relative to the score without a project dir")
-        assertEquals(Path(home, "hist"), Settings(projectDir = "/koor", historyDir = "~/hist").historyPath(score))
+    fun `without the file, config --init is needed`() {
+        Files.delete(file)
+        val e = assertFailsWith<RepetitorException> { Settings.load(file) }
+        assertTrue(e.message!!.contains("config --init"), e.message)
     }
 
     @Test
-    fun `a settings file with only comments is no settings`() {
-        val file = java.nio.file.Files.createTempFile("settings", ".yml")
-        try {
-            java.nio.file.Files.writeString(file, "# projectDir: ~/Koor\n")
-            assertEquals(Settings(), Settings.load(file))
-        } finally {
-            java.nio.file.Files.delete(file)
-        }
+    fun `every setting is required`() {
+        val e = assertFailsWith<RepetitorException> { load("musescore: auto\nscoresDir: ~/Koor\noutputDir:\n") }
+        assertTrue(e.message!!.contains(": outputDir, historyDir not set"), e.message)
+        val empty = assertFailsWith<RepetitorException> { load("# scoresDir: ~/Koor\n") }
+        assertTrue(empty.message!!.contains("musescore, scoresDir, outputDir, historyDir not set"), empty.message)
+    }
+
+    @Test
+    fun `documents dir from user-dirs`() {
+        val text = "# XDG_DOCUMENTS_DIR=\"/nee\"\nXDG_MUSIC_DIR=\"\$HOME/Muziek\"\nXDG_DOCUMENTS_DIR=\"\$HOME/Documenten\"\n"
+        assertEquals(Path(home, "Documenten"), MuseScoreSettings.documentsDir(text))
+        assertEquals(Path("/data/docs"), MuseScoreSettings.documentsDir("XDG_DOCUMENTS_DIR=\"/data/docs\""))
+        assertNull(MuseScoreSettings.documentsDir("XDG_MUSIC_DIR=\"/data\""))
     }
 }

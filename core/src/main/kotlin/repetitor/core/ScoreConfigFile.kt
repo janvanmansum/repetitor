@@ -1,0 +1,98 @@
+package repetitor.core
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.module.kotlin.KotlinModule
+import org.yaml.snakeyaml.nodes.MappingNode
+import org.yaml.snakeyaml.nodes.Node
+import org.yaml.snakeyaml.nodes.NodeTuple
+import org.yaml.snakeyaml.nodes.ScalarNode
+import org.yaml.snakeyaml.nodes.Tag
+import repetitor.core.YamlDocument.Companion.mapping
+import repetitor.core.YamlDocument.Companion.plain
+import repetitor.core.YamlDocument.Companion.quoted
+import repetitor.core.YamlDocument.Companion.sequence
+
+/** The settings file that `repetitor init` writes next to a score (see [Config.scoreConfigPath]). */
+object ScoreConfigFile {
+    private const val CURRENT = "These are the current values; uncomment to change them for this score only."
+    private val json = ObjectMapper().registerModule(KotlinModule.Builder().build())
+
+    /**
+     * The text of the file for [score]. What is specific to the score is written out; the values of [config] that
+     * hold for every score are comments, so that a later change of the defaults still counts.
+     */
+    fun text(score: Score, config: Config): String {
+        val planner = PracticePlanner(config)
+        val voices = planner.voices(score)
+        val others = score.parts.filter { planner.role(it) != Role.VOICE }
+        val withSound = score.parts.filter { planner.role(it) == Role.VOICE || planner.role(it) == Role.ACCOMPANIMENT }
+        val (sections, complete) = planner.sectionsForInit(score)
+
+        return YamlDocument().apply {
+            comment("repetitor settings for ${score.path.fileName}. These override ${Config.defaultsFile()}.")
+            entry("voices", sequence(voices.map { quoted(it.name) }), "Parts that get their own practice file.")
+            entry("labels", quoted(voices.associate { it.name to planner.label(it) }),
+                "Label per voice, used in the file names. Labels must be unique.")
+            entry("sections", sections(sections), """
+                Sections of the choir: the voices in each and its size (only the ratio of the sizes counts). A section
+                with several voices is shared out among them. Every voice must be in exactly one section.
+                ${if (complete) CURRENT else "Some voices were in no section; each got a section of its own below. Check the sizes."}
+            """.trimIndent(), commentedOut = complete)
+            entry("sounds", quoted(withSound.associate { it.name to (planner.sound(it)?.name ?: Sound.SCORE) }), """
+                Sound per part: a General MIDI name ("Voice Oohs", "Choir Aahs", ...), a number from 0 to 127,
+                or "score" for the sound chosen in the score. Only for the "MuseScore Basic" sound profile.
+                $CURRENT
+            """.trimIndent(), commentedOut = true)
+            entry("skip", sequence(emptyList()),
+                "Parts to mute in every file. Other parts: ${others.joinToString { it.name }.ifEmpty { "none" }}")
+            fileSettings(config).forEachIndexed { i, entry ->
+                entry(entry, """
+                    The part files, the tutti file and the beat track. These are the current values; uncomment to
+                    change them for this score only.
+                """.trimIndent().takeIf { i == 0 }, commentedOut = true)
+            }
+        }.toString()
+    }
+
+    private fun sections(sections: Map<String, SectionConfig>): Node = mapping(sections.map { (name, section) ->
+        NodeTuple(plain(name), mapping(listOf(
+            NodeTuple(plain("size"), (section.size ?: 1.0).let { plain(sizeText(it), if (it == Math.floor(it)) Tag.INT else Tag.FLOAT) }),
+            NodeTuple(plain("voices"), sequence(section.voices.map(::quoted))),
+        )))
+    })
+
+    /** part:, tutti: and beat: with their comments from the resource score-defaults.yml, and the values of [config]. */
+    private fun fileSettings(config: Config): List<NodeTuple> {
+        val values = json.valueToTree<JsonNode>(config)
+        return YamlDocument.read(Config.DEFAULTS_TEXT).value
+            .filter { (it.keyNode as ScalarNode).value in listOf("part", "tutti", "beat") }
+            .map { entry ->
+                entry.keyNode.blockComments = null // what is above it in the resource
+                withValue(entry, values)
+            }
+    }
+
+    /** [entry] with its value from [parent], or as it is when that has none. */
+    private fun withValue(entry: NodeTuple, parent: JsonNode): NodeTuple {
+        val key = entry.keyNode as ScalarNode
+        val old = entry.valueNode
+        val value = parent.get(key.value)?.takeUnless { it.isNull || it.isEmpty && it.isContainerNode } ?: return entry
+        if (old is MappingNode && old.value.isNotEmpty()) {
+            old.value = old.value.map { withValue(it, value) }
+            return entry
+        }
+        val comments = old.inLineComments ?: key.inLineComments
+        val new = if (value.isObject) quoted(value.properties().associate { it.key to it.value.asText() }) else scalar(value)
+        key.inLineComments = comments.takeIf { value.isObject } // "groups: # comment", with the mapping below it
+        new.inLineComments = comments.takeIf { !value.isObject }
+        return NodeTuple(key, new)
+    }
+
+    private fun scalar(value: JsonNode): Node = when {
+        value.isBoolean -> plain(if (value.booleanValue()) "yes" else "no", Tag.BOOL)
+        value.isIntegralNumber -> plain(value.asText(), Tag.INT)
+        value.isNumber -> plain(value.asText(), Tag.FLOAT)
+        else -> plain(value.asText())
+    }
+}

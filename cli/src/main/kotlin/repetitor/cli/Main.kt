@@ -12,9 +12,10 @@ import repetitor.core.RenderRecord
 import repetitor.core.Renderer
 import repetitor.core.Role
 import repetitor.core.Score
+import repetitor.core.ScoreConfigFile
 import repetitor.core.Section
 import repetitor.core.Settings
-import repetitor.core.Sound
+import repetitor.core.sizeText
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
@@ -42,7 +43,11 @@ import kotlin.system.exitProcess
 
 class RepetitorCommand : CliktCommand(name = "repetitor") {
     override fun help(context: Context) = "Makes practice tracks for every voice of a choir piece from a MuseScore 4 score."
-    override fun run() = Unit
+
+    /** Every command needs settings.yml, except the one that makes it. */
+    override fun run() {
+        if (currentContext.invokedSubcommand !is ConfigCommand) Settings.load()
+    }
 }
 
 class InfoCommand : CliktCommand(name = "info") {
@@ -113,14 +118,13 @@ class RenderCommand : CliktCommand(name = "render") {
         The options for levels, dynamics, piano and beat are for the part files; the tutti file has its own
         settings under 'tutti:'.
 
-        With --all, every score in the project directory ('projectDir' in settings.yml) is rendered to 'outputDir',
+        With --all, every score in the scores directory ('scoresDir' in settings.yml) is rendered to 'outputDir',
         or to the directory given with -o.
     """.trimIndent()
 
     private val scorePath by argument("SCORE", help = "The score; leave out with --all").path(mustExist = true, canBeDir = false).optional()
-    private val outputDir by option("-o", "--output", help = "Output directory; default: 'outputDir' in settings.yml, " +
-        "else the current directory").path()
-    private val all by option("--all", help = "Render every score (*.mscz) in the project directory").flag()
+    private val outputDir by option("-o", "--output", help = "Output directory; default: 'outputDir' in settings.yml").path()
+    private val all by option("--all", help = "Render every score (*.mscz) in the scores directory").flag()
     private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A; " +
         "'tutti' for the tutti file").split(",").default(emptyList())
     private val noTutti by option("--no-tutti", help = "Don't make the tutti file (unless -p asks for it)").flag()
@@ -147,23 +151,23 @@ class RenderCommand : CliktCommand(name = "render") {
     private val dryRun by option("-n", "--dry-run", help = "Only show what would be made").flag()
 
     override fun run() {
-        val settings = Settings.load().overriddenBy(Settings(musescore = museScorePath))
-        val out = outputDir ?: settings.outputPath ?: Path("")
+        val settings = Settings.load().let { it.copy(musescore = museScorePath ?: it.musescore) }
+        val out = outputDir ?: settings.outputPath
         echo("Output: ${out.toAbsolutePath().normalize()}")
         val single = scorePath
         if (!all) {
-            if (single == null) throw UsageError("Give a SCORE, or use --all for every score in the project directory")
+            if (single == null) throw UsageError("Give a SCORE, or use --all for every score in the scores directory")
             renderScore(single, settings, out)
             return
         }
-        if (single != null) throw UsageError("Give no SCORE with --all; the scores come from 'projectDir' in ${Settings.path()}")
-        val project = settings.projectPath ?: throw RepetitorException("--all needs 'projectDir' in ${Settings.path()}")
-        if (!Files.isDirectory(project)) throw RepetitorException("Project directory $project does not exist")
-        val scores = Files.list(project).use { files ->
+        if (single != null) throw UsageError("Give no SCORE with --all; the scores come from 'scoresDir' in ${Settings.path()}")
+        val scoresDir = settings.scoresPath
+        if (!Files.isDirectory(scoresDir)) throw RepetitorException("Scores directory $scoresDir does not exist; set 'scoresDir' in ${Settings.path()}")
+        val scores = Files.list(scoresDir).use { files ->
             files.filter { Files.isRegularFile(it) && it.name.endsWith(".mscz") && !it.name.startsWith(".") }.sorted().toList()
         }
-        if (scores.isEmpty()) throw RepetitorException("No scores (*.mscz) in $project")
-        echo("${scores.size} score(s) in $project")
+        if (scores.isEmpty()) throw RepetitorException("No scores (*.mscz) in $scoresDir")
+        echo("${scores.size} score(s) in $scoresDir")
 
         val failed = linkedMapOf<Path, String>()
         for (score in scores) {
@@ -219,7 +223,7 @@ class RenderCommand : CliktCommand(name = "render") {
         }
         if (dryRun) return
 
-        val museScore = this.museScore ?: MuseScore.locate(settings.musescore).also {
+        val museScore = this.museScore ?: MuseScore.locate(settings.museScorePath).also {
             this.museScore = it
             it.metronomeWarning()?.let { warning -> echo("Warning: $warning", err = true) }
         }
@@ -230,7 +234,7 @@ class RenderCommand : CliktCommand(name = "render") {
         echo("Done in %.1f s.".format((System.nanoTime() - start) / 1e9))
 
         val header = RenderRecord.Header(OffsetDateTime.now(), commandLine, VERSION, museScore.executable, out.toAbsolutePath().normalize(), files)
-        val archived = RenderRecord.write(scorePath, RenderRecord.text(scorePath, used, header), settings.historyPath(scorePath))
+        val archived = RenderRecord.write(scorePath, RenderRecord.text(scorePath, used, header), settings.historyPath)
         echo("Settings used: ${RenderRecord.path(scorePath)}${archived?.let { " (previous one: $it)" } ?: ""}")
     }
 
@@ -246,38 +250,7 @@ class InitCommand : CliktCommand(name = "init") {
     override fun run() {
         val target = Config.scoreConfigPath(scorePath)
         if (target.exists() && !force) throw RepetitorException("$target already exists; use --force to overwrite it")
-        val score = Score.open(scorePath)
-        val planner = PracticePlanner(Config.forScore(scorePath))
-        val voices = planner.voices(score)
-        val others = score.parts.filter { planner.role(it) != Role.VOICE }
-
-        val text = buildString {
-            appendLine("# repetitor settings for ${scorePath.name}. These override ${Config.defaultsFile()}.")
-            appendLine()
-            appendLine("# Parts that get their own practice file.")
-            appendLine("voices:")
-            voices.forEach { appendLine("  - ${quote(it.name)}") }
-            appendLine()
-            appendLine("# Label per voice, used in the file names. Labels must be unique.")
-            appendLine("labels:")
-            voices.forEach { appendLine("  ${quote(it.name)}: ${quote(planner.label(it))}") }
-            appendLine()
-            appendSections(planner.sectionsForInit(score))
-            appendLine("# Sound per part: a General MIDI name (\"Voice Oohs\", \"Choir Aahs\", ...), a number from 0 to 127,")
-            appendLine("# or \"score\" for the sound chosen in the score. Only for the \"MuseScore Basic\" sound profile.")
-            appendLine("# These are the current values; uncomment to change them for this score only.")
-            appendLine("# sounds:")
-            score.parts.filter { planner.role(it) == Role.VOICE || planner.role(it) == Role.ACCOMPANIMENT }.forEach { part ->
-                appendLine("#   ${quote(part.name)}: ${quote(planner.sound(part)?.name ?: Sound.SCORE)}")
-            }
-            appendLine()
-            appendLine("# Parts to mute in every file. Other parts: ${others.joinToString { it.name }.ifEmpty { "none" }}")
-            appendLine("skip: []")
-            appendLine()
-            appendLine("# The part files, the tutti file and the beat track. These are the current values; uncomment to")
-            appendLine("# change them for this score only.")
-            appendFileSettings(Config.forScore(scorePath))
-        }
+        val text = ScoreConfigFile.text(Score.open(scorePath), Config.forScore(scorePath))
         Files.writeString(target, text)
         echo("Wrote $target")
     }
@@ -291,25 +264,18 @@ class ConfigCommand : CliktCommand(name = "config") {
         val settingsPath = Settings.path()
         val defaultsPath = Config.defaultsPath()
         if (init) {
-            write(settingsPath, Settings.TEMPLATE_TEXT)
+            write(settingsPath, Settings.initialText())
             write(defaultsPath, Config.DEFAULTS_TEXT)
         }
         val settings = Settings.load(settingsPath)
-        echo("Settings:        $settingsPath${if (settingsPath.exists()) "" else " (not present; using defaults)"}")
+        echo("Settings:        $settingsPath")
         echo("Score defaults:  ${describeDefaultsFile()}")
-        echo("Project dir:     ${settings.projectPath ?: "(not set)"}")
-        echo("Output dir:      ${settings.outputPath ?: "(not set; the current directory)"}")
-        echo("History dir:     ${describeHistoryDir(settings)}")
-        val museScore = runCatching { MuseScore.locate(settings.musescore).executable.toString() }
+        echo("Scores dir:      ${settings.scoresPath}")
+        echo("Output dir:      ${settings.outputPath}")
+        echo("History dir:     ${settings.historyPath}")
+        val museScore = runCatching { MuseScore.locate(settings.museScorePath).executable.toString() }
         echo("MuseScore:       ${museScore.getOrElse { it.message }}")
         MuseScore.candidates().drop(1).forEach { echo("                 (also found: $it)") }
-    }
-
-    private fun describeHistoryDir(settings: Settings): String {
-        val dir = settings.historyDir ?: return "(not set; history/ next to each score)"
-        val example = Path("score.mscz").toAbsolutePath()
-        val path = settings.historyPath(example)
-        return if (path.startsWith(example.parent) && settings.projectPath == null) "$dir/ next to each score" else path.toString()
     }
 
     private fun describeDefaultsFile(): String {
@@ -334,48 +300,6 @@ class ConfigCommand : CliktCommand(name = "config") {
     }
 }
 
-/**
- * The part:, tutti: and beat: settings with the values of [config], written as comments. The same settings, with
- * their default values, are in the resource score-defaults.yml of core.
- */
-private fun StringBuilder.appendFileSettings(config: Config) {
-    val m = config.levels
-    val d = config.part?.dynamics
-    val t = config.tuttiLevels
-    fun yesNo(b: Boolean) = if (b) "yes" else "no"
-    /** A line with the comment at a fixed column, so that the comments line up. */
-    fun line(text: String, comment: String? = null) =
-        appendLine("# " + if (comment == null) text else text.padEnd(28) + "# " + comment)
-    line("part:", "the part files: one for each voice, that voice louder than the others")
-    line("  mix:", "levels in dB, relative to the mixer settings saved in the score")
-    line("    focusDb: ${m.focusDb}", "the voice the file is for")
-    line("    otherVoicesDb: ${m.otherVoicesDb}", "the other voices")
-    line("    accompanimentDb: ${m.accompanimentDb}", "piano, wood blocks, ... of the score")
-    line("    pan: ${m.pan}", "0..1: the voice to the left, the others to the right")
-    line("    beatDb: ${m.beatDb}", "the beat track, if added")
-    line("    pianoDb: ${m.pianoDb}", "the play-along piano, if added")
-    line("  dynamics:", "so that the voice is not drowned out; 'repetitor info' shows where it may be")
-    line("    range: ${d?.range ?: "written"}", "or e.g. p-f: softer and louder markings become p and f")
-    line("    others: ${d?.others ?: "written"}", "written | follow | cap: the other voices")
-    line("    capLevels: ${d?.capLevels ?: 0}", "with cap: how many levels the others may be louder than the voice")
-    line("    piano: ${d?.piano ?: "written"}", "written | steady: the play-along piano always mf")
-    line("  piano: ${yesNo(config.pianoEnabled)}", "a piano that plays along with the voice")
-    line("  beat: ${yesNo(config.beatInParts)}", "wood blocks on every beat")
-    appendLine()
-    line("tutti:", "the tutti file: all voices, as balanced in the score and by the sections")
-    line("  mix:")
-    line("    accompanimentDb: ${t.accompanimentDb}", "piano, wood blocks, ... of the score")
-    line("    beatDb: ${t.beatDb}", "the beat track, if added")
-    line("  dynamics:")
-    line("    range: ${config.tutti?.dynamics?.range ?: "written"}", "or e.g. p-f")
-    line("  beat: ${yesNo(config.beatInTutti)}")
-    appendLine()
-    line("beat:", "the beat track: high on 1, accents on the main beats, from the time")
-    line("  groups:", "signatures; not added to a score that has its own wood blocks")
-    if (config.beatGroups.isEmpty()) line("    # \"7/8\": \"3+2+2\"", "defaults: 4/4 = 2+2, 6/8 = 3+3, 5/8 = 3+2, 7/8 = 2+2+3")
-    config.beatGroups.forEach { (meter, groups) -> line("    ${quote(meter)}: ${quote(groups)}") }
-}
-
 /** "the part files", "the tutti file" or "the part files and the tutti file". */
 private fun beatFiles(config: Config): String =
     listOfNotNull("the part files".takeIf { config.beatInParts }, "the tutti file".takeIf { config.beatInTutti }).joinToString(" and ")
@@ -384,27 +308,6 @@ private fun describeBeat(config: Config): String = listOfNotNull(
     "part files %+.1f dB".format(config.levels.beatDb).takeIf { config.beatInParts },
     "tutti file %+.1f dB".format(config.tuttiLevels.beatDb).takeIf { config.beatInTutti },
 ).joinToString(", ")
-
-/**
- * The sections for the settings file of a score: written as comments when every voice is in a section already
- * (so the global sizes keep counting), else written out, with a section of its own for each missing voice.
- */
-private fun StringBuilder.appendSections(sections: Pair<Map<String, repetitor.core.SectionConfig>, Boolean>) {
-    val (byName, complete) = sections
-    val c = if (complete) "# " else ""
-    appendLine("# Sections of the choir: the voices in each and its size (only the ratio of the sizes counts). A section")
-    appendLine("# with several voices is shared out among them. Every voice must be in exactly one section.")
-    if (complete) appendLine("# These are the current values; uncomment to change them for this score only.")
-    else appendLine("# Some voices were in no section; each got a section of its own below. Check the sizes.")
-    appendLine("${c}sections:")
-    byName.forEach { (name, section) ->
-        appendLine("$c  $name:")
-        appendLine("$c    size: ${sizeText(section.size ?: 1.0)}")
-        appendLine("$c    voices:")
-        section.voices.forEach { appendLine("$c      - ${quote(it)}") }
-    }
-    appendLine()
-}
 
 /** Asks [question] until the answer is yes or no. No input (end of input, e.g. when not run from a terminal) counts as no. */
 private fun CliktCommand.confirm(question: String): Boolean {
@@ -426,10 +329,6 @@ private fun describeConflicts(planner: PracticePlanner, score: Score, voices: Li
 private fun describeSections(sections: List<Section>): String = sections.joinToString { s ->
     "%s %s (%s)".format(s.name, sizeText(s.size), s.voices.joinToString { "%s %+.1f dB".format(it.name, s.gainDb) })
 }
-
-private fun sizeText(size: Double): String = if (size == Math.floor(size)) size.toLong().toString() else size.toString()
-
-private fun quote(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 /** The version from the jar's manifest; "dev" when run from the IDE. */
 private val VERSION: String = RepetitorCommand::class.java.`package`?.implementationVersion ?: "dev"

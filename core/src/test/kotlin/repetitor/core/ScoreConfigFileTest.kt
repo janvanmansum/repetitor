@@ -1,0 +1,63 @@
+package repetitor.core
+
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class ScoreConfigFileTest {
+    private val dir = Files.createTempDirectory("repetitor-test")
+    private val score = Score.open(testScore(dir))
+
+    @AfterTest
+    fun cleanUp() { dir.toFile().deleteRecursively() }
+
+    private fun load(text: String): Config = Config.load(dir.resolve("copy.yml").also { Files.writeString(it, text) })!!
+
+    /** [text] with the commented-out settings from the line "# [key]:" to the end as real settings. */
+    private fun uncommentFrom(key: String, text: String): String {
+        val lines = text.lines()
+        return lines.drop(lines.indexOfFirst { it.startsWith("# $key:") }).joinToString("\n") { it.removePrefix("# ") }
+    }
+
+    @Test
+    fun `as written, it changes nothing`() {
+        val config = Config.DEFAULTS
+        val reread = config.overriddenBy(load(ScoreConfigFile.text(score, config)))
+        assertEquals(RenderRecord.settingsUsed(config, score), RenderRecord.settingsUsed(reread, score))
+    }
+
+    @Test
+    fun `the commented-out settings have the current values`() {
+        val config = Config.DEFAULTS.overriddenBy(Config(
+            part = PartFileConfig(mix = MixConfig(otherVoicesDb = -20.5), dynamics = DynamicsConfig(range = "p-f", capLevels = 1), piano = true),
+            tutti = TuttiFileConfig(beat = true),
+            beat = BeatConfig(mapOf("7/8" to "3+2+2")),
+        ))
+        val reread = load(uncommentFrom("part", ScoreConfigFile.text(score, config)))
+        assertEquals(config.part, reread.part)
+        assertEquals(config.tutti, reread.tutti)
+        assertEquals(config.beat, reread.beat)
+    }
+
+    @Test
+    fun `the comments come from the defaults and are lined up`() {
+        val lines = ScoreConfigFile.text(score, Config.DEFAULTS).lines()
+        val defaults = Config.DEFAULTS_TEXT.lines()
+        for (key in listOf("part:", "tutti:", "beat:")) {
+            val block = defaults.dropWhile { !it.startsWith(key) }.takeWhile { it.isNotBlank() }.map { "# $it" }
+            assertTrue(block.size > 1)
+            assertEquals(block, lines.dropWhile { !it.startsWith("# $key") }.takeWhile { it.isNotBlank() })
+        }
+    }
+
+    @Test
+    fun `values are quoted when needed, and a hash in a value is not a comment`() {
+        val document = YamlDocument().apply {
+            entry("a", YamlDocument.plain("x # y"), "Why")
+            entry("b", YamlDocument.quoted(mapOf("No \"1\"" to "é: b")), commentedOut = true)
+        }
+        assertEquals("# Why\na: 'x # y'\n\n# b:\n#   \"No \\\"1\\\"\": \"é: b\"\n", document.toString())
+    }
+}

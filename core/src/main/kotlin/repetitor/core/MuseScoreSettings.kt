@@ -29,6 +29,22 @@ object MuseScoreSettings {
         MuseScore.Companion.Os.WINDOWS -> Path(System.getenv("APPDATA") ?: home, "MuseScore", INI)
     }.takeIf { it.isRegularFile() }
 
+    /** The directory MuseScore 4 saves scores in by default: MuseScore4/Scores in the user's documents directory. */
+    fun defaultScoresDir(): Path = documentsDir().resolve("MuseScore4").resolve("Scores")
+
+    /** On Linux the name of the documents directory depends on the language; it is in user-dirs.dirs. */
+    private fun documentsDir(): Path {
+        val userDirs = linuxConfigHome().resolve("user-dirs.dirs")
+        val fromFile = if (MuseScore.os == MuseScore.Companion.Os.LINUX && userDirs.isRegularFile()) documentsDir(Files.readString(userDirs)) else null
+        return fromFile ?: Path(home, "Documents")
+    }
+
+    /** The documents directory in the text of a user-dirs.dirs, or null if it is not there. */
+    internal fun documentsDir(userDirs: String): Path? =
+        Regex("""^\s*XDG_DOCUMENTS_DIR\s*=\s*"(.+)"\s*$""", RegexOption.MULTILINE).find(userDirs)
+            ?.let { it.groupValues[1].replaceFirst("\$HOME", home) }
+            ?.let { Path(it) }
+
     fun metronomeEnabled(ini: Path): Boolean = metronomeEnabled(Files.readString(ini))
 
     internal fun metronomeEnabled(ini: String): Boolean =
