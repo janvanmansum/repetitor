@@ -1,3 +1,18 @@
+/*
+ * Copyright (C) 2026 Jan van Mansum
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package repetitor.core
 
 import com.fasterxml.jackson.annotation.JsonIgnore
@@ -407,7 +422,7 @@ data class Config(
                 throw RepetitorException("Error in $path: ${e.message?.lineSequence()?.first()}", e)
             }
             if (tree == null || tree.isMissingNode || tree.isNull) return null // an empty file
-            oldFormat(tree)?.let { throw RepetitorException("Error in $path: $it. See \"Instellingen\" in the README.") }
+            oldFormat(tree)?.let { throw RepetitorException("Error in $path: $it. See docs/en/settings.md.") }
             return try {
                 yaml.treeToValue(tree, Config::class.java)
             } catch (e: Exception) {
