@@ -1,9 +1,9 @@
 # repetitor
 
 repetitor makes practice files for choir singers. You give it a score from
-[MuseScore Studio 4](https://musescore.org/en), and get an MP3 for every voice in which that voice clearly stands out and
-the other voices sound more softly. This way you learn your own part while hearing how it fits into the whole. repetitor
-also makes a tutti file, with all voices in balance.
+[MuseScore Studio 4](https://musescore.org/en), and get an MP3 for every voice in which that voice clearly stands out
+and the other voices sound more softly. This way you learn your own part while hearing how it fits into the whole.
+repetitor also makes a tutti file, with all voices in balance.
 
 To help you practise, repetitor can also:
 
@@ -13,11 +13,11 @@ To help you practise, repetitor can also:
 - have a piano double your own voice;
 - adjust the balance, the sound and the dynamics of the voices.
 
-The score itself is not changed. You write down the settings once, for all pieces or per piece. When the score changes, a
-single command makes all the files again.
+The score itself is not changed. You write down the settings once, for all pieces or per piece. When the score changes,
+a single command makes all the files again.
 
-repetitor is a command-line program for Linux, Windows and macOS. MuseScore produces the sound, so it has to be installed.
-Start with [Installation](installation.md) and [Usage](usage.md).
+repetitor is a command-line program for Linux, Windows and macOS. MuseScore produces the sound, so it has to be
+installed. Start with [Installation](installation.md) and [Usage](usage.md).
 
 ## How it works
 
@@ -27,5 +27,5 @@ left/right. MuseScore then exports all copies to MP3 in one go (`-j job.json`).
 The levels are **relative** to the mixer in the score, so balance the voices in MuseScore first.
 Solo settings in the score are ignored.
 
-Voices are recognised by their instrument (everything that is a `voice.*` instrument in MuseScore). Other parts
-(piano, wood blocks) count as accompaniment.
+Voices are recognised by their instrument (everything that is a `voice.*` instrument in MuseScore). Other parts (piano,
+wood blocks) count as accompaniment.
