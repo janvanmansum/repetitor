@@ -24,8 +24,10 @@ Rules for AI agents that work on `repetitor`. How to build the project, and how 
 
 ## Documentation
 
-- English (`docs/en`, with American spelling) is the main language, Dutch (`docs/nl`) the translation. Change both, and
-  give a page the same file name in both languages. Menu names are in `mkdocs.yml`, with their translations.
+- The English text (`docs/en`, with American spelling) is the master. Dutch (`docs/nl`) and any other languages follow it:
+  when the English text changes, also when the user edited it, update the translations to match. Work the other way
+  around only when the user explicitly asks for that.
+- Give a page the same file name in all languages. Menu names are in `mkdocs.yml`, with their translations.
 - When an option, a setting or the behavior of the program changes, change the documentation with it.
 - Addresses of other websites are variables under `extra:` in `mkdocs.yml`, and those links open in a new tab:
   `[MkDocs]({{ mkdocs_url }}){:target=_blank}`. Links between pages are ordinary links: `[Usage](usage.md)`.

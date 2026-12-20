@@ -17,14 +17,18 @@
     renderSettingsDir: _rendered  # -> ~/Koor/_rendered
     ```
 
-- `score-defaults.yml`: de standaardwaarden voor de **partituurinstellingen**. Een partituur kan daarvoor een eigen bestand
-  naast zich hebben, met de mix, dynamiek, klanken, secties enzovoort: `Stuk.repetitor.yml` voor `Stuk.mscz`. Maak het met
-  `repetitor init`. Wat er niet in staat, komt uit `score-defaults.yml`, en wat ook daar niet staat, heeft een ingebouwde
-  waarde.
+- `score-defaults.yml`: de standaardwaarden voor de
+  [**instellingenbestanden van partituren**](#instellingenbestand-van-een-partituur). Ook dit bestand wordt gemaakt met
+  `repetitor config --init`, samen met `settings.yml`. Wat niet in `score-defaults.yml` staat, komt uit de ingebouwde
+  standaardwaarden.
 
 Opties op de commandoregel gaan boven de instellingen in deze bestanden.
 
-## Partijbestanden en tutti-bestand
+## Instellingenbestand van een partituur
+
+Een partituur kan een eigen instellingenbestand naast zich hebben, bijvoorbeeld `Stuk.repetitor.yml` voor `Stuk.mscz`.
+Maak het met `repetitor init <stuk>`. Wat er niet in staat, komt uit `score-defaults.yml`, en wat ook daar niet staat,
+heeft een ingebouwde waarde.
 
 `render` maakt per stem een **partijbestand** (`Stuk-S1.mp3`: die stem harder dan de andere) en een **tutti-bestand**
 met alle stemmen (`Stuk-TUTTI.mp3`). Wat alleen voor de partijbestanden geldt staat onder `part:`, wat alleen voor het
