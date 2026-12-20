@@ -22,8 +22,7 @@ tutti:
 ## Klank per stem
 
 Per partij kun je een klank kiezen: een General MIDI-naam ("Voice Oohs", "Choir Aahs", "Cello", ...) of een nummer
-van 0 tot 127. Standaard krijgen de vrouwenstemmen "Voice Oohs" en de mannenstemmen "Choir Aahs", zoals in de oude
-Python-versie. Een instelling gaat boven de klank die in de mixer van MuseScore gekozen is.
+van 0 tot 127. Standaard krijgen de vrouwenstemmen "Voice Oohs" en de mannenstemmen "Choir Aahs". Een instelling gaat boven de klank die in de mixer van MuseScore gekozen is.
 
 ```yaml
 sounds:

@@ -22,7 +22,7 @@ tutti:
 ## Sound per voice
 
 You can choose a sound for each part: a General MIDI name ("Voice Oohs", "Choir Aahs", "Cello", ...) or a number from 0
-to 127. By default the women's voices get "Voice Oohs" and the men's voices "Choir Aahs", as in the old Python version. A
+to 127. By default the women's voices get "Voice Oohs" and the men's voices "Choir Aahs". A
 setting overrides the sound chosen in MuseScore's mixer.
 
 ```yaml

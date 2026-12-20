@@ -1,8 +1,23 @@
 # repetitor
 
-Makes practice files (MP3) for every choir part, straight from a MuseScore 4 score (`.mscz`).
-MIDI, Fluidsynth and FFmpeg are no longer needed: only MuseScore Studio 4. See [Installation](installation.md) and
-[Usage](usage.md) to get started.
+repetitor makes practice files for choir singers. You give it a score from
+[MuseScore Studio 4](https://musescore.org/en), and get an MP3 for every voice in which that voice clearly stands out and
+the other voices sound more softly. This way you learn your own part while hearing how it fits into the whole. repetitor
+also makes a tutti file, with all voices in balance.
+
+To help you practise, repetitor can also:
+
+- make files at a lower (or higher) speed, at the same pitch;
+- make separate files of hard passages, or of the songs in a medley;
+- add a ticking beat, and extra measures at the start to help you come in;
+- have a piano double your own voice;
+- adjust the balance, the sound and the dynamics of the voices.
+
+The score itself is not changed. You write down the settings once, for all pieces or per piece. When the score changes, a
+single command makes all the files again.
+
+repetitor is a command-line program for Linux, Windows and macOS. MuseScore produces the sound, so it has to be installed.
+Start with [Installation](installation.md) and [Usage](usage.md).
 
 ## How it works
 

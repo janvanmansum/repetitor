@@ -1,8 +1,23 @@
 # repetitor
 
-Maakt oefenbestanden (MP3) voor elke koorpartij, rechtstreeks vanuit een MuseScore 4-partituur (`.mscz`).
-Er is geen MIDI, Fluidsynth of FFmpeg meer nodig: alleen MuseScore Studio 4. Zie [Installatie](installation.md) en
-[Gebruik](usage.md) om te beginnen.
+repetitor maakt oefenbestanden voor koorzangers. Je geeft het een partituur uit
+[MuseScore Studio 4](https://musescore.org/nl), en krijgt voor elke stem een MP3 waarin die stem er duidelijk uitspringt
+en de andere stemmen zachter meeklinken. Zo leer je je eigen partij, terwijl je hoort hoe die in het geheel past. Daarnaast
+maakt repetitor een tutti-bestand, met alle stemmen in balans.
+
+Als het oefenen daarom vraagt, kan repetitor ook:
+
+- bestanden in een lager (of hoger) tempo maken, met dezelfde toonhoogte;
+- lastige passages, of de liedjes van een medley, als aparte bestanden maken;
+- een tikkende tel toevoegen, en extra maten vooraf om in te komen;
+- een piano de eigen stem laten meespelen;
+- de balans, de klank en de dynamiek van de stemmen aanpassen.
+
+De partituur zelf verandert daarbij niet. Je legt de instellingen één keer vast, voor alle stukken of per stuk. Wijzigt de
+partituur, dan maak je met één opdracht alle bestanden opnieuw.
+
+repetitor is een programma voor de commandoregel, voor Linux, Windows en macOS. MuseScore verzorgt het geluid en moet dus
+geïnstalleerd zijn. Begin bij [Installatie](installation.md) en [Gebruik](usage.md).
 
 ## Hoe het werkt
 
