@@ -34,6 +34,7 @@ nav:
       - Fragments: fragments.md
       - Sound and balance: sound-and-balance.md
       - Piano and beat track: piano-and-beat.md
+      - Frequently asked questions: faq.md
   - Development:
       - Building and structure: development.md
       - Releasing a version: releasing.md
@@ -41,6 +42,8 @@ nav:
 # The addresses of other websites, for the pages: [text]({{ mkdocs_url }}){:target=_blank}
 # Addresses that differ per language are under 'languages' below.
 extra:
+  source_url: https://github.com/janvanmansum/repetitor
+  license_url: https://github.com/janvanmansum/repetitor/blob/master/LICENSE
   releases_url: https://github.com/janvanmansum/repetitor/releases
   issues_url: https://github.com/janvanmansum/repetitor/issues
   mkdocs_url: https://www.mkdocs.org/
@@ -76,12 +79,14 @@ plugins:
           extra:
             musescore_url: https://musescore.org/en
             musescore_download_url: https://musescore.org/en/download
+            repetitor_wikipedia_url: https://en.wikipedia.org/wiki/R%C3%A9p%C3%A9titeur
         - locale: nl
           name: Nederlands
           build: true
           extra:
             musescore_url: https://musescore.org/nl
             musescore_download_url: https://musescore.org/nl/download
+            repetitor_wikipedia_url: https://nl.wikipedia.org/wiki/Correpetitor
           nav_translations:
             Manual: Handleiding
             Description: Beschrijving
@@ -94,6 +99,7 @@ plugins:
             Fragments: Fragmenten
             Sound and balance: Klank en balans
             Piano and beat track: Piano en beatspoor
+            Frequently asked questions: Veelgestelde vragen
             Development: Ontwikkeling
             Building and structure: Bouwen en structuur
             Releasing a version: Een versie uitbrengen
