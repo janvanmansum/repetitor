@@ -1,0 +1,5 @@
+/* The link to the other language, in the top right corner above the breadcrumbs. */
+.wy-nav-content { position: relative; padding-top: 3.2em; }
+.language-switch { position: absolute; top: .9em; right: 3.236em; }
+.language-switch svg { width: 1.5em; height: 1em; margin-right: .3em; vertical-align: -.1em; outline: 1px solid #ccc; }
+@media screen and (max-width: 768px) { .language-switch { right: 1.618em; } }

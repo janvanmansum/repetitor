@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{#- Drawn here, because Windows does not show flag emoji. -#}
+{% macro flag(language) %}
+{%- if language == "nl" -%}
+<svg viewBox="0 0 9 6" aria-hidden="true"><path fill="#fff" d="M0 0h9v6H0z"/><path fill="#ae1c28" d="M0 0h9v2H0z"/><path fill="#21468b" d="M0 4h9v2H0z"/></svg>
+{%- elif language == "en" -%}
+<svg viewBox="0 0 60 40" aria-hidden="true"><path fill="#012169" d="M0 0h60v40H0z"/><path stroke="#fff" stroke-width="8" d="m0 0 60 40m0-40L0 40"/><path stroke="#c8102e" stroke-width="3" d="m0 0 60 40m0-40L0 40"/><path stroke="#fff" stroke-width="13" d="M30 0v40M0 20h60"/><path stroke="#c8102e" stroke-width="8" d="M30 0v40M0 20h60"/></svg>
+{%- endif -%}
+{% endmacro %}
+
+{% block extrahead %}
+<link href="{{ 'css/language.css'|url }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+{%- if page and page.file.alternates %}
+  {%- for language, translation in page.file.alternates|dictsort if language != i18n_page_locale %}
+    <a class="language-switch" href="{{ translation.url|url }}" hreflang="{{ language }}" lang="{{ language }}">
+      {{- flag(language) }}{{ {"nl": "Nederlands", "en": "English"}[language] -}}
+    </a>
+  {%- endfor %}
+{%- endif %}
+{{ super() }}
+{% endblock %}

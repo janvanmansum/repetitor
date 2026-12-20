@@ -1,0 +1,88 @@
+# Sound and balance
+
+## Sound profile
+
+With `soundProfile` you choose MuseScore's sound profile, separately for `part:` and `tutti:`. This way the tutti file
+can sound richer than the part files:
+
+```yaml
+part:
+  soundProfile: MuseScore Basic
+tutti:
+  soundProfile: MuseSounds
+```
+
+- `score` (the default) keeps the sound profile chosen in the score.
+- `MuseSounds` works only if Muse Sounds (MuseSampler) is installed. Otherwise the file sounds the same as with
+  `MuseScore Basic`, without an error message.
+- With `render`, `--sound-profile` applies to all files, `--part-sound-profile` only to the part files and
+  `--tutti-sound-profile` only to the tutti file.
+- MuseScore takes one sound profile per run. If the profiles differ, repetitor starts MuseScore twice.
+
+## Sound per voice
+
+You can choose a sound for each part: a General MIDI name ("Voice Oohs", "Choir Aahs", "Cello", ...) or a number from 0
+to 127. By default the women's voices get "Voice Oohs" and the men's voices "Choir Aahs", as in the old Python version. A
+setting overrides the sound chosen in MuseScore's mixer.
+
+```yaml
+sounds:
+  Tenor: score      # keep the sound from the score
+  Bass: Cello
+```
+
+With `repetitor render --score-sounds` you use all the sounds from the score for one run. `repetitor info` shows for each
+part which sound is used and what the score has. This works only with the sound profile "MuseScore Basic"; tracks that use
+Muse Sounds stay as they are.
+
+## Sections
+
+If the sopranos are divided (Soprano and Mezzo-soprano), the soprano section as a whole sounds louder than an undivided
+section: measured in MuseScore, +4.4 dB for two parts that sing mostly in unison (+5.3 dB in full unison, in theory +3 dB
+with different notes). That is why every voice belongs to a section, and every section has a size:
+
+```yaml
+sections:
+  sopranos:
+    size: 12          # number of singers or percentage; only the ratio matters
+    voices:
+      - "Soprano"
+      - "Mezzo-soprano"
+  altos:
+    size: 8
+    voices:
+      - "Alto"
+```
+
+- A voice gets 10·log10(size / number of voices in the section) dB, relative to the average size of the sections in the
+  piece. With equal sizes, two voices in one section each get −3 dB.
+- The voice being practised itself stays at `focusDb`; the sections determine the balance of the other voices and of the
+  file with all voices. They come on top of the volume in the mixer of the score.
+- Every voice must be in exactly one section, and `size` is required; otherwise `render` stops with a message. By default
+  there are four sections of size 1 (sopranos, altos, tenors, basses) with the usual names.
+- `sections` in `Piece.repetitor.yml` completely replaces the global list. `repetitor init` puts the sections of the score
+  in the file, and makes a separate section for a voice that is not in any section yet.
+- `repetitor info` shows the section of each voice and the volume that follows from it.
+
+## Dynamics
+
+MuseScore simply plays the dynamics in the score (pp ... ff), in the practice files too. Measured with MuseScore Basic,
+pp and ff differ by about 25 dB: pp −18, p −10, mp −5, f +4, ff +7 dB relative to mf.
+Without a dynamic marking a voice sounds like mp. The other voices are 16 dB softer by default, so if your own voice sings
+p while another sings f, it hardly stands out any more. `repetitor info` and `repetitor render -n` show where this
+happens (a difference of two levels or more).
+
+MuseScore 4 uses only the marking itself; it ignores the velocity stored in a dynamic marking. repetitor therefore works
+with the markings, in the temporary copy. Everything is off by default; you can switch it on per piece or per run:
+
+| Setting (`part: dynamics:`) | Option of `render` | What it does |
+|---|---|---|
+| `range: p-f` | `--dynamics-range p-f` | softer markings become p, louder ones f (all parts) |
+| `others: follow` | `--others follow` | the other voices get the dynamics of your own voice |
+| `others: cap` | `--others cap` | the other voices keep their own dynamics, but never louder than your own voice |
+| `capLevels: 1` | `--cap-levels 1` | with `cap`: this many levels louder is allowed |
+| `piano: steady` | `--piano-steady` | the doubling piano always plays mf |
+
+The tutti file has only `tutti: dynamics: range:`, independent of the part files; by default it sounds as written.
+With `cap`, a crescendo of another voice that would go over the limit is dropped. The warnings look at the markings in
+the order of the score, without taking rests and repeats into account.

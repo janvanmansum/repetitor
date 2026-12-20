@@ -1,0 +1,42 @@
+# Building and structure
+
+## Building
+
+```shell
+./gradlew installDist        # -> cli/build/install/repetitor/bin/repetitor
+./gradlew test
+./gradlew packageBundle      # -> cli/build/packages/: repetitor with its own Java, for this operating system
+```
+
+### License headers
+
+Every source file starts with a license header. `./gradlew build` checks this, and stops if one is missing. To add or
+update them:
+
+```shell
+./gradlew spotlessApply
+```
+
+The text is in `gradle/license-header.txt`.
+
+## Structure
+
+- `core`: reading the score (`Score`), deciding which files get which mix (`PracticePlanner`), settings (`Config`),
+  making the beat track and the doubling piano (`BeatTrack`, `PianoTrack`, with `ScoreEdit`), fragments (`Fragment`),
+  dynamics (`Dynamics`), finding and calling MuseScore (`MuseScore`, `Renderer`). A GUI can be built on this later.
+- `cli`: the commands (Clikt).
+
+## Documentation
+
+This documentation is in `docs/nl` (Dutch) and `docs/en` (English) and is made with [MkDocs](https://www.mkdocs.org/). A
+page has the same file name in both languages; that is how MkDocs finds the translation for the link with the flag. So
+when you change something, change both languages. To view the documentation locally, at <http://127.0.0.1:8000>:
+
+```shell
+python3 -m venv .venv
+.venv/bin/pip install -r .github/workflows/mkdocs/requirements.txt
+.venv/bin/mkdocs serve
+```
+
+On every push, GitHub Actions (`.github/workflows/docs.yml`) checks that the documentation can be built without warnings,
+which includes the links between the pages.

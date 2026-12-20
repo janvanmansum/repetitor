@@ -1,0 +1,82 @@
+#
+# Copyright (C) 2026 Jan van Mansum
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+site_name: repetitor
+theme:
+  name: readthedocs
+  locale: nl
+  custom_dir: docs-theme
+
+repo_name: janvanmansum/repetitor
+repo_url: https://github.com/janvanmansum/repetitor
+
+nav:
+  - Handleiding:
+      - Beschrijving: index.md
+      - Installatie: installation.md
+      - Gebruik: usage.md
+      - Instellingen: settings.md
+      - Tempo en extra maten: tempo-and-extra-measures.md
+      - Fragmenten: fragments.md
+      - Klank en balans: sound-and-balance.md
+      - Piano en beatspoor: piano-and-beat.md
+  - Ontwikkeling:
+      - Bouwen en structuur: development.md
+      - Een versie uitbrengen: releasing.md
+
+# With --strict these stop the build, also for a link to a heading that does not exist.
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+plugins:
+  - search:
+      lang: [nl, en]
+  - i18n: # docs/nl -> /, docs/en -> /en/; docs-theme/main.html makes the link between them
+      docs_structure: folder
+      fallback_to_default: false
+      languages:
+        - locale: nl
+          name: Nederlands
+          default: true
+          build: true
+        - locale: en
+          name: English
+          build: true
+          nav_translations:
+            Handleiding: Manual
+            Beschrijving: Description
+            Installatie: Installation
+            Gebruik: Usage
+            Instellingen: Settings
+            Tempo en extra maten: Tempo and extra measures
+            Fragmenten: Fragments
+            Klank en balans: Sound and balance
+            Piano en beatspoor: Piano and beat track
+            Ontwikkeling: Development
+            Bouwen en structuur: Building and structure
+            Een versie uitbrengen: Releasing a version
+
+markdown_extensions:
+  - attr_list
+  - admonition
+  - codehilite:
+      guess_lang: False
+      use_pygments: False
+  - pymdownx.superfences
+  - toc:
+      permalink: True
