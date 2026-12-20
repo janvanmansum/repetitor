@@ -1,7 +1,7 @@
 # Installatie
 
-Je hebt [MuseScore Studio 4](https://musescore.org/nl/download) nodig. Van repetitor zelf zijn er twee soorten
-bestanden, op de [releases-pagina](https://github.com/janvanmansum/repetitor/releases):
+Je hebt [MuseScore Studio 4]({{ musescore_download_url }}){:target=_blank} nodig. Van repetitor zelf zijn er twee soorten
+bestanden, op de [releases-pagina]({{ releases_url }}){:target=_blank}:
 
 | Bestand | Voor |
 |---|---|

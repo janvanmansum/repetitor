@@ -28,15 +28,18 @@ The text is in `gradle/license-header.txt`.
 
 ## Documentation
 
-This documentation is in `docs/nl` (Dutch) and `docs/en` (English) and is made with [MkDocs](https://www.mkdocs.org/). A
+This documentation is in `docs/nl` (Dutch) and `docs/en` (English) and is made with [MkDocs]({{ mkdocs_url }}){:target=_blank}. A
 page has the same file name in both languages; that is how MkDocs finds the translation for the link with the flag. So
-when you change something, change both languages. To view the documentation locally, at <http://127.0.0.1:8000>:
+when you change something, change both languages. To view the documentation locally, at <{{ docs_preview_url }}>{:target=_blank}:
 
 ```shell
 python3 -m venv .venv
 .venv/bin/pip install -r .github/workflows/mkdocs/requirements.txt
 .venv/bin/mkdocs serve
 ```
+
+The addresses of other websites are variables in `mkdocs.yml`, under `extra:`. If an address differs per language, it is
+listed there with the language. Such a link is followed by `{:target=_blank}`, so that it opens in a new tab.
 
 On every push, GitHub Actions (`.github/workflows/docs.yml`) checks that the documentation can be built without warnings,
 which includes the links between the pages.

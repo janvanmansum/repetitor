@@ -1,7 +1,7 @@
 # repetitor
 
 repetitor maakt oefenbestanden voor koorzangers. Je geeft het een partituur uit
-[MuseScore Studio 4](https://musescore.org/nl), en krijgt voor elke stem een MP3 waarin die stem er duidelijk uitspringt
+[MuseScore Studio 4]({{ musescore_url }}){:target=_blank}, en krijgt voor elke stem een MP3 waarin die stem er duidelijk uitspringt
 en de andere stemmen zachter meeklinken. Zo leer je je eigen partij, terwijl je hoort hoe die in het geheel past. Daarnaast
 maakt repetitor een tutti-bestand, met alle stemmen in balans.
 

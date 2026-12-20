@@ -1,12 +1,12 @@
 repetitor
 =========
 
-Maakt oefenbestanden voor koorzangers: uit een partituur van MuseScore Studio 4 krijg je voor elke stem een MP3 waarin die
-stem er duidelijk uitspringt, en een tutti-bestand met alle stemmen in balans.
+Makes practice files for choir singers: from a MuseScore Studio 4 score you get an MP3 for every voice in which that voice
+clearly stands out, and a tutti file with all voices in balance.
 
-Documentatie: zie [docs](docs/nl/index.md), te beginnen met [Installatie](docs/nl/installation.md) en
-[Gebruik](docs/nl/usage.md). Zelf bouwen: zie [Bouwen en structuur](docs/nl/development.md).
+Documentation: see [docs](docs/en/index.md), starting with [Installation](docs/en/installation.md) and
+[Usage](docs/en/usage.md). To build it yourself, see [Building and structure](docs/en/development.md).
 
-Documentation in English: see [docs/en](docs/en/index.md).
+Documentatie in het Nederlands: zie [docs/nl](docs/nl/index.md).
 
-Licentie / license: [Apache License 2.0](LICENSE).
+License: [Apache License 2.0](LICENSE).

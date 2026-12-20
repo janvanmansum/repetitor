@@ -1,7 +1,7 @@
 # repetitor
 
 repetitor makes practice files for choir singers. You give it a score from
-[MuseScore Studio 4](https://musescore.org/en), and get an MP3 for every voice in which that voice clearly stands out
+[MuseScore Studio 4]({{ musescore_url }}){:target=_blank}, and get an MP3 for every voice in which that voice clearly stands out
 and the other voices sound more softly. This way you learn your own part while hearing how it fits into the whole.
 repetitor also makes a tutti file, with all voices in balance.
 

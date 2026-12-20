@@ -36,3 +36,6 @@ jobs:
           cache-dependency-path: .github/workflows/mkdocs/requirements.txt
       - run: pip install -r .github/workflows/mkdocs/requirements.txt
       - run: mkdocs build --strict
+      - name: No unknown variables (mkdocs leaves those in the text, also with --strict)
+        run: |
+          if grep -rnE '\{\{|%7B%7B' site --include='*.html'; then exit 1; fi

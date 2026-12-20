@@ -16,25 +16,32 @@
 site_name: repetitor
 theme:
   name: readthedocs
-  locale: nl
+  locale: en
   custom_dir: docs-theme
 
 repo_name: janvanmansum/repetitor
 repo_url: https://github.com/janvanmansum/repetitor
 
 nav:
-  - Handleiding:
-      - Beschrijving: index.md
-      - Installatie: installation.md
-      - Gebruik: usage.md
-      - Instellingen: settings.md
-      - Tempo en extra maten: tempo-and-extra-measures.md
-      - Fragmenten: fragments.md
-      - Klank en balans: sound-and-balance.md
-      - Piano en beatspoor: piano-and-beat.md
-  - Ontwikkeling:
-      - Bouwen en structuur: development.md
-      - Een versie uitbrengen: releasing.md
+  - Manual:
+      - Description: index.md
+      - Installation: installation.md
+      - Usage: usage.md
+      - Settings: settings.md
+      - Tempo and extra measures: tempo-and-extra-measures.md
+      - Fragments: fragments.md
+      - Sound and balance: sound-and-balance.md
+      - Piano and beat track: piano-and-beat.md
+  - Development:
+      - Building and structure: development.md
+      - Releasing a version: releasing.md
+
+# The addresses of other websites, for the pages: [text]({{ mkdocs_url }}){:target=_blank}
+# Addresses that differ per language are under 'languages' below.
+extra:
+  releases_url: https://github.com/janvanmansum/repetitor/releases
+  mkdocs_url: https://www.mkdocs.org/
+  docs_preview_url: http://127.0.0.1:8000
 
 # With --strict these stop the build, also for a link to a heading that does not exist.
 validation:
@@ -43,33 +50,43 @@ validation:
   unrecognized_links: warn
   anchors: warn
 
+hooks:
+  - docs-theme/hooks.py # keeps the search page in English
+
 plugins:
+  - markdownextradata
   - search:
-      lang: [nl, en]
-  - i18n: # docs/nl -> /, docs/en -> /en/; docs-theme/main.html makes the link between them
+      lang: [en, nl]
+  - i18n: # docs/en -> /, docs/nl -> /nl/; docs-theme/main.html makes the link between them
       docs_structure: folder
       fallback_to_default: false
       languages:
-        - locale: nl
-          name: Nederlands
-          default: true
-          build: true
         - locale: en
           name: English
+          default: true
           build: true
+          extra:
+            musescore_url: https://musescore.org/en
+            musescore_download_url: https://musescore.org/en/download
+        - locale: nl
+          name: Nederlands
+          build: true
+          extra:
+            musescore_url: https://musescore.org/nl
+            musescore_download_url: https://musescore.org/nl/download
           nav_translations:
-            Handleiding: Manual
-            Beschrijving: Description
-            Installatie: Installation
-            Gebruik: Usage
-            Instellingen: Settings
-            Tempo en extra maten: Tempo and extra measures
-            Fragmenten: Fragments
-            Klank en balans: Sound and balance
-            Piano en beatspoor: Piano and beat track
-            Ontwikkeling: Development
-            Bouwen en structuur: Building and structure
-            Een versie uitbrengen: Releasing a version
+            Manual: Handleiding
+            Description: Beschrijving
+            Installation: Installatie
+            Usage: Gebruik
+            Settings: Instellingen
+            Tempo and extra measures: Tempo en extra maten
+            Fragments: Fragmenten
+            Sound and balance: Klank en balans
+            Piano and beat track: Piano en beatspoor
+            Development: Ontwikkeling
+            Building and structure: Bouwen en structuur
+            Releasing a version: Een versie uitbrengen
 
 markdown_extensions:
   - attr_list

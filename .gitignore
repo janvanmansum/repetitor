@@ -6,3 +6,4 @@ build/
 site/
 .venv/
 .venv-mkdocs/
+__pycache__/

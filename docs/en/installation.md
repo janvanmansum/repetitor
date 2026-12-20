@@ -1,7 +1,7 @@
 # Installation
 
-You need [MuseScore Studio 4](https://musescore.org/en/download). For repetitor itself there are two kinds of files on
-the [releases page](https://github.com/janvanmansum/repetitor/releases):
+You need [MuseScore Studio 4]({{ musescore_download_url }}){:target=_blank}. For repetitor itself there are two kinds of files on
+the [releases page]({{ releases_url }}){:target=_blank}:
 
 | File | For |
 |---|---|
