@@ -29,53 +29,23 @@ A score can have its own settings file next to it, e.g., `Piece.repetitor.yml` f
 `repetitor init <piece>`. What is not in it comes from `score-defaults.yml`, and what is not there either has a built-in
 value.
 
-For every voice, `render` makes a **part file** (`Piece-S1.mp3`: that voice louder than the others), and also a **tutti
-file** with all voices (`Piece-TUTTI.mp3`). What applies only to the part files goes under `part:`, what applies
-only to the tutti file under `tutti:`. At the top level is what applies to all files: `voices`, `labels`, `sections`,
-`sounds`, `skip`, `beat: groups`, `bitrate`, `wholeScore` and `fragments`. On/off can be written as `yes`/`no` or
-`true`/`false`.
+The file can have these settings. All of them are optional:
 
-```yaml
-part:
-  speeds: [ 100% ]          # see "Tempo"
-  leadInMeasures: 0       # see "Extra measures before and after the piece"
-  leadOutMeasures: 0
-  fillIncompleteMeasures: auto  # auto | always
-  soundProfile: score     # see "Sound profile"
-  mix:
-    focusDb: 0.0          # your own voice
-    otherVoicesDb: -16.0  # the other voices
-    accompanimentDb: -3.0 # the accompaniment in the score (piano, wood blocks, ...)
-    pan: 0.0              # 0..1: your own voice left, the others right
-    beatDb: -3.0          # the beat track
-    pianoDb: -6.0         # the doubling piano
-  dynamics:
-    range: written        # or for example p-f
-    others: written       # written | follow | cap
-    capLevels: 0
-    piano: written        # written | steady
-  piano: no               # doubling piano
-  beat: no                # beat track
-tutti:
-  speeds: [ 100% ]
-  leadInMeasures: 0
-  leadOutMeasures: 0
-  fillIncompleteMeasures: auto
-  soundProfile: score
-  mix:
-    accompanimentDb: 0.0  # the accompaniment; by default as in the score
-    beatDb: -3.0
-  dynamics:
-    range: written
-  beat: no
-beat:
-  groups: { }              # grouping per time signature, see "Beat track"
-```
+| Setting | What it is for | Explained in |
+|---|---|---|
+| `part` | the part files: speed, levels, dynamics, piano, beat, ... | [Part files and tutti file](part-and-tutti.md) |
+| `tutti` | the same for the tutti file | [Part files and tutti file](part-and-tutti.md) |
+| `beat` | how the beats are grouped in each time signature | [Piano and beat track](piano-and-beat.md#beat-track) |
+| `sounds` | the sound of each part | [Sound and balance](sound-and-balance.md#sound-per-voice) |
+| `sections` | the sections of the choir and their sizes | [Sound and balance](sound-and-balance.md#sections) |
+| `fragments` | separate files for portions of the score | [Fragments](fragments.md) |
+| `wholeScore` | whether to export the whole piece, too | [Fragments](fragments.md) |
+| `voices` | the parts that get a file of their own | [Voices and file names](voices-and-file-names.md#voices) |
+| `labels` | the short names of the parts in the file names | [Voices and file names](voices-and-file-names.md#labels) |
+| `skip` | the parts that are silent in every file | [Voices and file names](voices-and-file-names.md#skip) |
+| `bitrate` | the bitrate of the MP3s in kbps | [Voices and file names](voices-and-file-names.md#bitrate) |
 
-In the tutti file the voices are as in the mixer of the score, corrected only for the sections; there is no doubling
-piano. The `render` options for levels, dynamics, piano and beat (`--focus-db`, `--accompaniment-db`,
-`--dynamics-range`, `--piano`, `--beat`, ...) apply to the part files; the tutti file is set up under `tutti:`. Only
-`--speed` and `--sound-profile` apply to both.
+On/off can be written as `yes`/`no` or `true`/`false`.
 
 ## Settings used
 

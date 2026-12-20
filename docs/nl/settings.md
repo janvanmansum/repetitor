@@ -30,52 +30,23 @@ Een partituur kan een eigen instellingenbestand naast zich hebben, bijvoorbeeld 
 Maak het met `repetitor init <stuk>`. Wat er niet in staat, komt uit `score-defaults.yml`, en wat ook daar niet staat,
 heeft een ingebouwde waarde.
 
-`render` maakt per stem een **partijbestand** (`Stuk-S1.mp3`: die stem harder dan de andere) en een **tutti-bestand**
-met alle stemmen (`Stuk-TUTTI.mp3`). Wat alleen voor de partijbestanden geldt staat onder `part:`, wat alleen voor het
-tutti-bestand geldt onder `tutti:`. Bovenaan staat wat voor alle bestanden geldt: `voices`, `labels`, `sections`,
-`sounds`, `skip`, `beat: groups`, `bitrate`, `wholeScore` en `fragments`. Aan/uit mag als `yes`/`no` of `true`/`false`.
+Het bestand kan deze instellingen hebben. Ze mogen allemaal weggelaten worden:
 
-```yaml
-part:
-  speeds: [100%]          # zie "Tempo"
-  leadInMeasures: 0       # zie "Extra maten voor en na het stuk"
-  leadOutMeasures: 0
-  fillIncompleteMeasures: auto  # auto | always
-  soundProfile: score     # zie "Klankprofiel"
-  mix:
-    focusDb: 0.0          # de eigen stem
-    otherVoicesDb: -16.0  # de andere stemmen
-    accompanimentDb: -3.0 # de begeleiding uit de partituur (piano, wood blocks, ...)
-    pan: 0.0              # 0..1: de eigen stem links, de andere rechts
-    beatDb: -3.0          # het beatspoor
-    pianoDb: -6.0         # de meespelende piano
-  dynamics:
-    range: written        # of bijvoorbeeld p-f
-    others: written       # written | follow | cap
-    capLevels: 0
-    piano: written        # written | steady
-  piano: no               # meespelende piano
-  beat: no                # beatspoor
-tutti:
-  speeds: [100%]
-  leadInMeasures: 0
-  leadOutMeasures: 0
-  fillIncompleteMeasures: auto
-  soundProfile: score
-  mix:
-    accompanimentDb: 0.0  # de begeleiding; standaard zoals in de partituur
-    beatDb: -3.0
-  dynamics:
-    range: written
-  beat: no
-beat:
-  groups: {}              # groepering per maatsoort, zie "Beatspoor"
-```
+| Instelling | Waarvoor | Uitleg |
+|---|---|---|
+| `part` | de partijbestanden: tempo, niveaus, dynamiek, piano, beat, ... | [Partijbestanden en tutti-bestand](part-and-tutti.md) |
+| `tutti` | hetzelfde voor het tutti-bestand | [Partijbestanden en tutti-bestand](part-and-tutti.md) |
+| `beat` | hoe de tellen per maatsoort gegroepeerd zijn | [Piano en beatspoor](piano-and-beat.md#beatspoor) |
+| `sounds` | de klank van elke partij | [Klank en balans](sound-and-balance.md#klank-per-stem) |
+| `sections` | de secties van het koor en hun grootte | [Klank en balans](sound-and-balance.md#secties) |
+| `fragments` | aparte bestanden voor delen van de partituur | [Fragmenten](fragments.md) |
+| `wholeScore` | of ook het hele stuk wordt geëxporteerd | [Fragmenten](fragments.md) |
+| `voices` | de partijen die een eigen bestand krijgen | [Stemmen en bestandsnamen](voices-and-file-names.md#stemmen) |
+| `labels` | de korte namen van de partijen in de bestandsnamen | [Stemmen en bestandsnamen](voices-and-file-names.md#labels) |
+| `skip` | de partijen die in geen enkel bestand klinken | [Stemmen en bestandsnamen](voices-and-file-names.md#overslaan) |
+| `bitrate` | de bitrate van de MP3's in kbps | [Stemmen en bestandsnamen](voices-and-file-names.md#bitrate) |
 
-In het tutti-bestand staan de stemmen zoals in de mixer van de partituur, alleen gecorrigeerd voor de secties; er
-speelt geen meespelende piano. De opties van `render` voor niveaus, dynamiek, piano en beat (`--focus-db`,
-`--accompaniment-db`, `--dynamics-range`, `--piano`, `--beat`, ...) gelden voor de partijbestanden; het tutti-bestand
-stel je in onder `tutti:`. Alleen `--speed` en `--sound-profile` gelden voor allebei.
+Aan/uit mag als `yes`/`no` of `true`/`false`.
 
 ## Gebruikte instellingen
 

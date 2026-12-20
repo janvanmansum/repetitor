@@ -9,3 +9,6 @@
 
 /* Code blocks in a list would get the line height of the list; use the same one as outside lists. */
 .rst-content pre { line-height: normal; }
+
+/* Wrap the text in table cells, instead of making the table scroll sideways. */
+.wy-table-responsive table td, .wy-table-responsive table th { white-space: normal; }

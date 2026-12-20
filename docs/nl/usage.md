@@ -58,7 +58,7 @@ repetitor render --whole-only Stuk.mscz
 # Elk bestand in twee tempo's
 repetitor render --speed 100% --speed 75% Stuk.mscz
 
-# Met een beatspoor (zie "Beatspoor")
+# Met een beatspoor (zie "Piano en beatspoor")
 repetitor render --beat Stuk.mscz
 
 # Met een piano die de eigen stem meespeelt
@@ -75,5 +75,6 @@ repetitor render --others cap Stuk.mscz
 elk stuk. Met `--tutti-only` worden stukken met één stem overgeslagen: die hebben geen tutti-bestand. Mislukt een stuk, dan
 gaat `repetitor` door met de rest en meldt het aan het eind welke stukken niet gelukt zijn.
 
-Meer over de opties: [Instellingen](settings.md), [Tempo en extra maten](tempo-and-extra-measures.md),
+Meer over de opties: [Instellingen](settings.md), [Partijbestanden en tutti-bestand](part-and-tutti.md),
+[Stemmen en bestandsnamen](voices-and-file-names.md), [Tempo en extra maten](tempo-and-extra-measures.md),
 [Fragmenten](fragments.md), [Klank en balans](sound-and-balance.md) en [Piano en beatspoor](piano-and-beat.md).

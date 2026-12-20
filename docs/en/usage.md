@@ -58,7 +58,7 @@ repetitor render --whole-only Piece.mscz
 # Every file at two speeds
 repetitor render --speed 100% --speed 75% Piece.mscz
 
-# With a beat track (see "Beat track")
+# With a beat track (see "Piano and beat track")
 repetitor render --beat Piece.mscz
 
 # With a piano that doubles your own voice
@@ -75,5 +75,6 @@ repetitor render --others cap Piece.mscz
 piece. With `--tutti-only`, pieces with one voice are skipped: they have no tutti file. If a piece fails, `repetitor`
 continues with the rest and reports at the end which pieces failed.
 
-More about the options: [Settings](settings.md), [Tempo and extra measures](tempo-and-extra-measures.md),
+More about the options: [Settings](settings.md), [Part files and tutti file](part-and-tutti.md),
+[Voices and file names](voices-and-file-names.md), [Tempo and extra measures](tempo-and-extra-measures.md),
 [Fragments](fragments.md), [Sound and balance](sound-and-balance.md) and [Piano and beat track](piano-and-beat.md).

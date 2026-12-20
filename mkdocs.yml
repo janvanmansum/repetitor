@@ -28,6 +28,8 @@ nav:
       - Installation: installation.md
       - Usage: usage.md
       - Settings: settings.md
+      - Part files and tutti file: part-and-tutti.md
+      - Voices and file names: voices-and-file-names.md
       - Tempo and extra measures: tempo-and-extra-measures.md
       - Fragments: fragments.md
       - Sound and balance: sound-and-balance.md
@@ -85,6 +87,8 @@ plugins:
             Installation: Installatie
             Usage: Gebruik
             Settings: Instellingen
+            Part files and tutti file: Partijbestanden en tutti-bestand
+            Voices and file names: Stemmen en bestandsnamen
             Tempo and extra measures: Tempo en extra maten
             Fragments: Fragmenten
             Sound and balance: Klank en balans
