@@ -80,6 +80,11 @@ object ScoreConfigFile {
                     onlyFor: [S1, TUTTI]    # only these files; without it: every voice and the tutti file
                     part:                   # and tutti: as above, only what is different
                       speeds: [100%, 75%]
+                    overrides:              # voices that start or end elsewhere, or are not in it
+                      - voices: [basses]    # sections, labels or names of parts
+                        startMeasure: 17    # also: startBeat, endMeasure, endBeforeBeat, heldNotesAtStart
+                      - voices: [A2]
+                        skip: yes           # silent, and no file
             """.trimIndent())
             fileSettings(config).forEachIndexed { i, entry ->
                 entry(entry, """

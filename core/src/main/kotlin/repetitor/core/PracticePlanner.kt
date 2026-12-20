@@ -109,9 +109,11 @@ class PracticePlanner(private val config: Config) {
         return if (setting.equals(Sound.SCORE, ignoreCase = true)) null else Sound.parse(setting)
     }
 
-    /** Where a voice may be drowned out by a louder voice in [score] (as given, so with the dynamics of one file). */
-    fun conflicts(score: Score, voice: Part): List<Conflict> =
-        Dynamics.conflicts(score, voice, voices(score).filter { it != voice })
+    /** Where a voice may be drowned out by a louder voice in [score] (as given, so with the dynamics of one file of [fragment]). */
+    fun conflicts(score: Score, voice: Part, fragment: FragmentConfig? = null): List<Conflict> {
+        val skipped = fragment?.let { skippedIn(score, it) }.orEmpty()
+        return Dynamics.conflicts(score, voice, voices(score).filter { it != voice && it !in skipped })
+    }
 
     /**
      * The sections of [score] that have voices in it. Fails when a voice is in no section or in two, or a section
@@ -167,19 +169,65 @@ class PracticePlanner(private val config: Config) {
     data class Selection(val only: List<String>, val parts: Boolean, val tutti: Boolean)
 
     /**
-     * What is left of [asked] for [fragment]: the files that are also in its [FragmentConfig.onlyFor].
+     * What is left of [asked] for [fragment]: the files that are also in its [FragmentConfig.onlyFor], without those of
+     * the voices that are skipped in it.
      *
      * @return null when there are none
      */
     fun select(score: Score, fragment: FragmentConfig, asked: Selection): Selection? {
         val chosen = if (asked.only.isEmpty()) voices(score) else findVoices(score, asked.only)
-        val onlyFor = fragment.onlyFor ?: return asked
+        val skipped = skippedIn(score, fragment)
+        if (fragment.onlyFor == null && skipped.isEmpty()) return asked
+        val onlyFor = fragment.onlyFor ?: (voices(score).map(::label) + TUTTI_LABEL)
         val (tuttiNames, voiceNames) = onlyFor.partition { it.equals(TUTTI_LABEL, true) }
         val allowed = findVoices(score, voiceNames, "Fragment '${fragment.name}': onlyFor: ", ", $TUTTI_LABEL")
-        val selected = if (asked.parts) chosen.filter { it in allowed } else emptyList()
+        val selected = if (asked.parts) chosen.filter { it in allowed && it !in skipped } else emptyList()
         val tutti = asked.tutti && tuttiNames.isNotEmpty()
         return Selection(selected.map(::label), selected.isNotEmpty(), tutti).takeIf { it.parts || it.tutti }
     }
+
+    /**
+     * The overrides of [fragment], by the id of the part they are for. A name in [FragmentOverride.voices] is the label
+     * of a voice, the name of a part, or else the name of a section. A play-along piano has the override of its voice.
+     */
+    fun overrides(score: Score, fragment: FragmentConfig): Map<String, FragmentOverride> {
+        val overrides = fragment.overrides.orEmpty()
+        if (overrides.isEmpty()) return emptyMap()
+        fun fail(why: String): Nothing = throw RepetitorException("Fragment '${fragment.name}': overrides: $why")
+        val voices = voices(score)
+        val parts = score.parts.filter { !it.isGeneratedBeat && PianoTrack.voiceOf(it) == null }
+        val sections = config.sections.orEmpty().mapValues { (_, s) -> voices.filter { it.name in s.voices } }.filterValues { it.isNotEmpty() }
+
+        fun find(wanted: String): List<Part> =
+            parts.filter { it.name.equals(wanted, true) || it in voices && label(it).equals(wanted, true) }
+                .ifEmpty { sections.filterKeys { it.equals(wanted, true) }.values.flatten() }
+                .ifEmpty {
+                    val known = voices.map(::label) + (parts - voices.toSet()).map { it.name } + sections.keys
+                    fail("unknown voice: $wanted. Known: ${known.joinToString()}")
+                }
+
+        val result = mutableMapOf<String, FragmentOverride>()
+        for (override in overrides) for (part in override.voices.flatMap(::find).distinct()) {
+            if (result.put(part.id, override) != null) fail("${part.name} is in more than one of them")
+        }
+        if (voices.isNotEmpty() && voices.all { result[it.id]?.skip == true }) fail("every voice is skipped")
+        for (part in score.parts) when (role(part)) {
+            Role.PIANO -> voices.firstOrNull { it.name == PianoTrack.voiceOf(part) }?.let { result[it.id] }?.let { result[part.id] = it }
+            // Does not sound in any file, so the fragment need not be long enough for it.
+            Role.SKIPPED -> result[part.id] = FragmentOverride(skip = true)
+            else -> Unit
+        }
+        return result
+    }
+
+    /** The voices that are silent in the whole [fragment]. */
+    private fun skippedIn(score: Score, fragment: FragmentConfig): List<Part> {
+        val overrides = overrides(score, fragment)
+        return voices(score).filter { overrides[it.id]?.skip == true }
+    }
+
+    /** [fragment] cut out of [score], with its overrides. */
+    fun cut(score: Score, fragment: FragmentConfig): Cut = Fragment.cut(score, fragment, overrides(score, fragment))
 
     /** The voices with these labels or part names (any case), in the order of the score; an error when one does not exist. */
     private fun findVoices(score: Score, names: Collection<String>, where: String = "", alsoKnown: String = ""): List<Part> {
@@ -241,7 +289,7 @@ class PracticePlanner(private val config: Config) {
     /** [variant] of [score], or of a [fragment] of it, with the measures of [lead] added, at each of [speeds]. */
     private fun files(score: Score, speeds: List<Speed>, lead: Lead, fragment: FragmentConfig?, variant: Variant): List<Variant> {
         val own = variant.score ?: score
-        val cut = fragment?.let { Fragment.cut(own, it) }
+        val cut = fragment?.let { cut(own, it) }
         val withLead = LeadMeasures.addTo(cut?.score ?: own, lead.leadIn, lead.leadOut, config.beatGroups, lead.fill, cut?.let { it.start to it.end })
         return speeds.map { speed ->
             variant.copy(score = Tempo.apply(withLead, speed).takeIf { it !== score }, speed = speed,

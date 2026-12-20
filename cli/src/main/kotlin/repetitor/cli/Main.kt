@@ -21,7 +21,6 @@ import repetitor.core.BeatTrack
 import repetitor.core.Config
 import repetitor.core.DynamicsConfig
 import repetitor.core.FillMeasures
-import repetitor.core.Fragment
 import repetitor.core.FragmentConfig
 import repetitor.core.Lead
 import repetitor.core.MixConfig
@@ -126,7 +125,7 @@ class InfoCommand : CliktCommand(name = "info") {
         for (fragment in config.checkedFragments()) {
             val problem = runCatching {
                 planner.select(score, fragment, PracticePlanner.Selection(emptyList(), parts = true, tutti = true))
-                Fragment.cut(score, fragment)
+                planner.cut(score, fragment)
             }.exceptionOrNull()?.let { "; ERROR: ${it.message}" }.orEmpty()
             echo("Fragment:       ${fragment.name}: ${fragment.describe()}$problem")
         }
@@ -295,7 +294,7 @@ class RenderCommand : CliktCommand(name = "render") {
         val asked = PracticePlanner.Selection(parts, parts = !tuttiOnly, tutti = !partsOnly && parts.isEmpty())
         val selections = fragments.map { it to PracticePlanner(config).select(original, it, asked) }
         if (!whole && selections.all { (_, selection) -> selection == null }) {
-            val why = "the files asked for are not in 'onlyFor' of any fragment"
+            val why = "no fragment has the files asked for (see 'onlyFor' and 'overrides')"
             if (!all) throw RepetitorException("Nothing to make: $why")
             echo("Skipped: $why")
             return false
@@ -351,7 +350,7 @@ class RenderCommand : CliktCommand(name = "render") {
         val checked = mutableSetOf<String>() // the conflicts of a voice are the same at every speed
         for (v in variants) {
             echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
-            v.voice?.takeIf { checked.add(v.label) }?.let { voice -> planner.conflicts(v.score ?: score, voice).forEach { echo("             may be drowned out in $it") } }
+            v.voice?.takeIf { checked.add(v.label) }?.let { voice -> planner.conflicts(v.score ?: score, voice, fragment).forEach { echo("             may be drowned out in $it") } }
         }
         return variants
     }

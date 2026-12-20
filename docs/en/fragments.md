@@ -50,3 +50,41 @@ fragments:
   that is only partly in the fragment is dropped. Repeats and jumps (D.C., D.S.) are kept only if they are entirely in it.
   If this can make the fragment sound different from the whole piece, `repetitor` gives a warning.
 - A fragment cannot start or end in the middle of a triplet (or other tuplet).
+
+## Voices that start or end elsewhere
+
+In a medley, one voice sometimes holds its last note while the others have already started the next song. With
+`overrides`, some voices get a start or end of their own:
+
+```yaml
+fragments:
+  - name: "Song 1"
+    startMeasure: 1
+    endMeasure: 16
+    endBeforeBeat: 4
+    overrides:
+      - voices: [basses]   # a section, a label or the name of a part
+        endMeasure: 17
+        endBeforeBeat: 3
+  - name: "Song 2"
+    startMeasure: 16
+    startBeat: 4
+    overrides:
+      - voices: [basses]
+        startMeasure: 17
+        startBeat: 3
+      - voices: [A2]
+        skip: yes          # not in this song
+```
+
+- The fragment runs from the earliest start to the latest end of any part that is not skipped, in all its files. Outside
+  its own range a part is silent. Parts without an override, the accompaniment too, follow the fragment.
+- `voices` contains labels, names of parts (also of accompaniment, such as `"Piano"`) or names of `sections`. If a name is
+  both, the label or part is meant. A part can be in only one override of a fragment.
+- `startMeasure` and `startBeat` belong together, and so do `endMeasure` and `endBeforeBeat`. An override with only
+  `endMeasure: 17` runs to the end of measure 17, also if the fragment has an `endBeforeBeat`. Without `startMeasure` or
+  `endMeasure`, the start or end of the fragment applies.
+- `heldNotesAtStart` can be set in an override too; it applies at the start of those voices.
+- With `skip: yes` a voice is silent in the whole fragment and gets no part file for it.
+- A doubling piano follows its voice. The beat track, the tempo and extra measures follow the whole fragment.
+- Voices that are one part in the score, on the same staff, cannot have different starts or ends.

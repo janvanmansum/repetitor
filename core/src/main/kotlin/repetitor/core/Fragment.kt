@@ -35,13 +35,36 @@ data class Cut(val score: Score, val start: Frac, val end: Frac, val warnings: L
  * jumps stay when they are completely inside the fragment.
  */
 object Fragment {
-    /** Cuts [fragment] out of a copy of [score]. Do this after adding parts and changing dynamics, and before adding measures or changing the tempo. */
-    fun cut(score: Score, fragment: FragmentConfig): Cut {
+    /** What sounds of a part: from where to where (null for nothing), and what happens to the notes held at its start. */
+    private class Audible(val range: Range?, val heldNotes: HeldNotes)
+
+    /**
+     * Cuts [fragment] out of a copy of [score]. Do this after adding parts and changing dynamics, and before adding
+     * measures or changing the tempo. It goes from the earliest start to the latest end of any part; a part that starts
+     * later or ends earlier has rests there.
+     *
+     * @param overrides by the id of a part, what is different for it; see [PracticePlanner.overrides]
+     */
+    fun cut(score: Score, fragment: FragmentConfig, overrides: Map<String, FragmentOverride> = emptyMap()): Cut {
         val edit = ScoreEdit(score)
-        val range = Range.of(edit, fragment)
-        val beatStaves = score.parts.filter { it.isGeneratedBeat }.flatMap { edit.stavesOf(it.id) }
-        val cutter = Cutter(edit, range, "Fragment '${fragment.name}'")
-        cutter.run { staff -> if (staff in beatStaves) HeldNotes.OMIT else fragment.heldNotes }
+        val where = "Fragment '${fragment.name}'"
+        val common = Audible(Range.of(edit, fragment, where), fragment.heldNotes)
+        val audible = score.parts.filter { !it.isGeneratedBeat }.associateWith { part ->
+            val override = overrides[part.id] ?: return@associateWith common
+            if (override.skip == true) return@associateWith Audible(null, HeldNotes.OMIT)
+            val own = fragment.forVoices(override)
+            Audible(Range.of(edit, own, "$where: override for ${part.name}"), own.heldNotes)
+        }
+        val ranges = audible.values.mapNotNull { it.range }
+        if (ranges.isEmpty()) throw RepetitorException("$where: every part is skipped in it")
+        val range = Range.around(ranges)
+        val cutter = Cutter(edit, range, where)
+        val heldNotes = mutableMapOf<Element, HeldNotes>()
+        for ((part, own) in audible) for (staff in edit.stavesOf(part.id)) {
+            heldNotes[staff] = own.heldNotes
+            cutter.silenceOutside(staff, own.range, own.heldNotes)
+        }
+        cutter.run { staff -> heldNotes[staff] ?: HeldNotes.OMIT } // omit for the beat track
         return Cut(edit.result(), range.startPosition, range.endPosition, cutter.warnings.distinct())
     }
 
@@ -85,8 +108,15 @@ internal class Range private constructor(
     val firstNumber: Int,
 ) {
     companion object {
-        fun of(edit: ScoreEdit, fragment: FragmentConfig): Range {
-            val where = "Fragment '${fragment.name}'"
+        /** From the earliest start to the latest end of [ranges]. */
+        fun around(ranges: List<Range>): Range {
+            val s = ranges.minWith(compareBy({ it.first }, { it.from }))
+            val e = ranges.maxWith(compareBy({ it.last }, { it.to }))
+            return Range(s.first, s.from, e.last, e.to, s.wholeStart, e.wholeEnd, s.startPosition, e.endPosition, s.firstNumber)
+        }
+
+        /** @param where what the range is of, for the errors */
+        fun of(edit: ScoreEdit, fragment: FragmentConfig, where: String): Range {
             fun fail(why: String): Nothing = throw RepetitorException("$where: $why")
             val whole = 4 * edit.division
             val measures = BeatTrack.measures(edit.scoreElement)
@@ -178,6 +208,93 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
             (atStart[i] + listOfNotNull(tempo.takeIf { i == 0 })).forEach { voice.insertBefore(it, firstEvent) }
         }
         keepNumbers(staves.first().children("Measure").first())
+    }
+
+    // ---- Voices that start later or end earlier than the fragment
+
+    /** Makes [staff] silent outside [own], or everywhere when that is null. Everything but the notes stays, such as dynamics and tempos. */
+    fun silenceOutside(staff: Element, own: Range?, held: HeldNotes) {
+        // Nothing is from 0 until 0.
+        val from = own?.let { stream.tick(it.first, it.from) } ?: Frac.ZERO
+        val to = own?.let { stream.tick(it.last, it.to) } ?: Frac.ZERO
+        if (from == start && to == end) return
+        if (own != null && held == HeldNotes.OMIT) omitTied(stream.events(staff), from, to)
+
+        for (l in stream.events(staff).flatMap(::linesOf).filter { it.onNote }) {
+            val here = tick(l.event)
+            val there = stream.tick(l.otherMeasure, l.otherOffset)
+            val (lineStart, lineEnd) = if (l.isStart) here to there else there to here
+            if (lineStart >= from && lineEnd < to) continue
+            if (l.type != "Tie" || held != HeldNotes.PLAY || lineStart >= from || lineEnd <= from || lineEnd >= to) {
+                stream.remove(l.element)
+                continue
+            }
+            // A note that is struck again keeps its tie to the next one, from the last of the notes it is written as.
+            val moved = lineEnd - durations(lineEnd - from).last().length - lineStart
+            setLocation(l.element, l.isStart, l.otherMeasure - l.event.measure,
+                l.otherOffset - l.event.offset + if (l.isStart) -moved else moved)
+        }
+        for ((voice, events) in stream.events(staff).groupBy { it.voice }) {
+            val measure = events.first().measure
+            val measureStart = stream.tick(measure, Frac.ZERO)
+            val full = measureInfo[measure].length
+            if (measureStart >= from && measureStart + full <= to) continue
+            silenceVoice(voice, events, from - measureStart, to - measureStart, full, measure, held)
+        }
+    }
+
+    /** Replaces the notes in a [voice] of a measure with length [full] by rests, except from [from] to [to]. */
+    private fun silenceVoice(voice: Element, events: List<DynamicsEdit.Event>, from: Frac, to: Frac, full: Frac, measure: Int, held: HeldNotes) {
+        val items = mutableListOf<Item>()
+        var silentTupletEnd: DynamicsEdit.Event? = null
+        events.forEachIndexed { i, event ->
+            val element = event.element
+            val offset = event.offset
+            val silent = offset < from || offset >= to
+            silentTupletEnd?.let { last ->
+                if (event === last) silentTupletEnd = null
+                if (element.tagName in listOf("Chord", "Rest", "Tuplet", "endTuplet")) return@forEachIndexed
+            }
+            when (element.tagName) {
+                "location" -> Unit
+                "Tuplet" -> {
+                    val last = tupletEnd(events, i)
+                    val end = last?.offset ?: full
+                    checkTuplet(offset, end, from, to, measure)
+                    if (silent) {
+                        // Without the tuplet, the fragment can start or end in the middle of it for the other voices.
+                        items += rests(offset, end, wholeMeasure = false)
+                        silentTupletEnd = last ?: events.last()
+                    } else items += Item(element, offset)
+                }
+                "Rest" -> items += Item(element, offset, if (event.duration == Frac.ZERO) full else event.duration)
+                "Chord" -> {
+                    val end = offset + event.duration
+                    val soundFrom = maxOf(offset, from)
+                    val soundTo = minOf(end, to)
+                    when {
+                        DynamicsEdit.isGrace(element) -> if (!silent) items += Item(element, offset)
+                        soundFrom >= soundTo || offset < from && held == HeldNotes.OMIT -> items += Item(restFor(element), offset, event.duration)
+                        soundFrom == offset && soundTo == end -> items += Item(element, offset, event.duration)
+                        else -> {
+                            items += rests(offset, soundFrom, wholeMeasure = false)
+                            items += shorten(element, soundFrom, soundTo, struckAgain = offset < from)
+                            items += rests(soundTo, end, wholeMeasure = false)
+                        }
+                    }
+                }
+                // Chord symbols sound too, and so does a sign that repeats the measure before it.
+                "Harmony", "FretDiagram" -> if (!silent) items += Item(element, offset)
+                "MeasureRepeat" -> items += if (silent) rests(Frac.ZERO, full, wholeMeasure = true) else listOf(Item(element, offset))
+                else -> items += Item(element, offset)
+            }
+        }
+        write(voice, items, Frac.ZERO)
+    }
+
+    /** A rest as long as [chord], which loses its note value to it. */
+    private fun restFor(chord: Element): Element = edit.doc.element("Rest").also { rest ->
+        (chord.children("dots") + chord.children("durationType")).forEach(rest::appendChild)
     }
 
     private fun isKeptAtStart(e: DynamicsEdit.Event) = e.measure == range.first && e.offset == range.from
@@ -359,11 +476,11 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
     }
 
     /**
-     * Removes the notes that are tied to a note from before the start. A chord without notes becomes a rest.
+     * Removes the notes from [start] to [end] that are tied to a note from before [start]. A chord without notes becomes a rest.
      *
      * @return the rests, by the chord they replace
      */
-    private fun omitTied(events: List<DynamicsEdit.Event>): Map<Element, Element> {
+    private fun omitTied(events: List<DynamicsEdit.Event>, start: Frac = this.start, end: Frac = this.end): Map<Element, Element> {
         val replaced = mutableMapOf<Element, Element>()
         val omitted = mutableSetOf<Pair<Frac, String?>>()
         for (e in events.filter { it.element.tagName == "Chord" && tick(it) >= start && tick(it) < end }.sortedBy(::tick)) {
@@ -376,8 +493,7 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
             }
             tied.forEach { omitted += tick(e) to it.childText("pitch"); e.element.removeChild(it) }
             if (tied.isEmpty() || tied.size < notes.size) continue
-            val rest = edit.doc.element("Rest")
-            (e.element.children("dots") + e.element.children("durationType")).forEach(rest::appendChild)
+            val rest = restFor(e.element)
             generateSequence(e.element.previousSibling) { it.previousSibling }.filterIsInstance<Element>()
                 .takeWhile(DynamicsEdit::isGrace).toList().forEach { it.parentNode.removeChild(it) }
             e.voice.replaceChild(rest, e.element)
@@ -489,16 +605,8 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
             when (element.tagName) {
                 "location" -> Unit
                 "Tuplet" -> {
-                    var depth = 0
-                    val end = events.drop(i).firstOrNull { e ->
-                        if (e.element.tagName == "Tuplet") depth++
-                        if (e.element.tagName == "endTuplet") depth--
-                        depth == 0
-                    }?.offset ?: full
-                    for (edge in listOf(from, to)) if (offset < edge && edge < end) {
-                        throw RepetitorException("$where ${if (edge == from) "starts" else "ends"} in the middle of a tuplet in measure " +
-                            "${stream.measureNumber(stream.tick(measure, Frac.ZERO))}; choose another beat")
-                    }
+                    val end = tupletEnd(events, i)?.offset ?: full
+                    checkTuplet(offset, end, from, to, measure)
                     val keep = offset >= from && end <= to
                     tuplets.addLast(keep)
                     if (keep) items += Item(element, offset)
@@ -527,6 +635,29 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
                 else -> if (offset >= from && (offset < to || offset == to && to == full)) items += Item(element, offset)
             }
         }
+        write(voice, items, from)
+    }
+
+    /** The end of the tuplet that starts at index [start] of [events]. */
+    private fun tupletEnd(events: List<DynamicsEdit.Event>, start: Int): DynamicsEdit.Event? {
+        var depth = 0
+        return events.drop(start).firstOrNull { e ->
+            if (e.element.tagName == "Tuplet") depth++
+            if (e.element.tagName == "endTuplet") depth--
+            depth == 0
+        }
+    }
+
+    /** Fails when [from] or [to] is in the middle of the tuplet from [start] to [end]. */
+    private fun checkTuplet(start: Frac, end: Frac, from: Frac, to: Frac, measure: Int) {
+        for (edge in listOf(from, to)) if (start < edge && edge < end) {
+            throw RepetitorException("$where ${if (edge == from) "starts" else "ends"} in the middle of a tuplet in measure " +
+                "${stream.measureNumber(stream.tick(measure, Frac.ZERO))}; choose another beat")
+        }
+    }
+
+    /** Makes [items] the contents of [voice], which starts at [from]. */
+    private fun write(voice: Element, items: List<Item>, from: Frac) {
         while (voice.firstChild != null) voice.removeChild(voice.firstChild)
         var cursor = from
         for (item in items) {

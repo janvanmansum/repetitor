@@ -189,6 +189,20 @@ data class SectionConfig(
     val voices: List<String> = emptyList(),
 )
 
+/** What is different for some of the voices in a fragment; see [FragmentConfig.forVoices]. */
+data class FragmentOverride(
+    /** Labels or names of parts, or names of sections; see [PracticePlanner.overrides]. */
+    val voices: List<String> = emptyList(),
+    /** These are as in [FragmentConfig]. */
+    val startMeasure: Int? = null,
+    val startBeat: BigDecimal? = null,
+    val endMeasure: Int? = null,
+    val endBeforeBeat: BigDecimal? = null,
+    val heldNotesAtStart: String? = null,
+    /** Silent in the whole fragment, and no part file. */
+    val skip: Boolean? = null,
+)
+
 /**
  * A part of the score that gets files of its own (see [Fragment]), e.g. a difficult passage or a song from a medley.
  * Measures are numbered as in MuseScore, beats as in the time signature.
@@ -217,6 +231,8 @@ data class FragmentConfig(
     val part: PartFileConfig? = null,
     /** What is different in the tutti file of this fragment. */
     val tutti: TuttiFileConfig? = null,
+    /** The voices that start or end elsewhere, or are not in this fragment. */
+    val overrides: List<FragmentOverride>? = null,
 ) {
     @get:JsonIgnore
     val heldNotes: HeldNotes get() = DynamicsSettings.parseEnum("Fragment '$name': heldNotesAtStart", heldNotesAtStart, HeldNotes.OMIT)
@@ -231,11 +247,28 @@ data class FragmentConfig(
     @get:JsonIgnore
     val ownTutti: TuttiFileConfig get() = TuttiFileConfig(speeds, leadInMeasures, leadOutMeasures, fillIncompleteMeasures).overriddenBy(tutti)
 
-    /** "measure 1 to measure 16 before beat 4, only for S1, A". */
-    fun describe(): String {
+    /** This fragment for the voices of [override]. A measure and its beat go together, so a new measure does not get the old beat. */
+    fun forVoices(override: FragmentOverride): FragmentConfig {
+        val ownStart = override.startMeasure != null
+        val ownEnd = override.endMeasure != null
+        return copy(
+            startMeasure = if (ownStart) override.startMeasure else startMeasure,
+            startBeat = if (ownStart) override.startBeat else startBeat,
+            endMeasure = if (ownEnd) override.endMeasure else endMeasure,
+            endBeforeBeat = if (ownEnd) override.endBeforeBeat else endBeforeBeat,
+            heldNotesAtStart = override.heldNotesAtStart ?: heldNotesAtStart,
+        )
+    }
+
+    /** "measure 1 to measure 16 before beat 4, only for S1, A; B: measure 1 to measure 17; A2: skipped". */
+    fun describe(): String = (listOf(describeRange() + onlyFor?.let { ", only for ${it.joinToString()}" }.orEmpty()) +
+        overrides.orEmpty().map { "${it.voices.joinToString()}: ${if (it.skip == true) "skipped" else forVoices(it).describeRange()}" })
+        .joinToString("; ")
+
+    private fun describeRange(): String {
         val start = listOfNotNull(startMeasure?.let { "measure $it" } ?: "the start", startBeat?.let { "beat ${it.toPlainString()}" }).joinToString(" ")
         val end = listOfNotNull(endMeasure?.let { "measure $it" } ?: "the end", endBeforeBeat?.let { "before beat ${it.toPlainString()}" }).joinToString(" ")
-        return "$start to $end" + onlyFor?.let { ", only for ${it.joinToString()}" }.orEmpty()
+        return "$start to $end"
     }
 
     /** This fragment with [other] (from the command line) over its own settings for the files. */
@@ -320,11 +353,19 @@ data class Config(
             if (f.fileName.isEmpty()) throw RepetitorException("Fragment ${i + 1} in 'fragments:' has no name")
             fun fail(why: String): Nothing = throw RepetitorException("Fragment '${f.name}': $why")
             names.put(f.fileName.lowercase(), f.name!!)?.let { fail("its files would have the same names as those of fragment '$it'") }
-            if (f.startBeat != null && f.startMeasure == null) fail("startBeat needs startMeasure")
-            if (f.endBeforeBeat != null && f.endMeasure == null) fail("endBeforeBeat needs endMeasure")
-            if (listOfNotNull(f.startBeat, f.endBeforeBeat).any { it < BigDecimal.ONE }) fail("beats are counted from 1")
+            fun checkBeats(startMeasure: Int?, startBeat: BigDecimal?, endMeasure: Int?, endBeforeBeat: BigDecimal?, where: String = "") {
+                if (startBeat != null && startMeasure == null) fail("${where}startBeat needs startMeasure")
+                if (endBeforeBeat != null && endMeasure == null) fail("${where}endBeforeBeat needs endMeasure")
+                if (listOfNotNull(startBeat, endBeforeBeat).any { it < BigDecimal.ONE }) fail("${where}beats are counted from 1")
+            }
+            checkBeats(f.startMeasure, f.startBeat, f.endMeasure, f.endBeforeBeat)
             if (f.onlyFor?.isEmpty() == true) fail("onlyFor is empty; leave it out to make all files")
             f.heldNotes
+            for ((j, o) in f.overrides.orEmpty().withIndex()) {
+                if (o.voices.isEmpty()) fail("override ${j + 1} has no voices")
+                checkBeats(o.startMeasure, o.startBeat, o.endMeasure, o.endBeforeBeat, "override for ${o.voices.joinToString()}: ")
+                f.forVoices(o).heldNotes
+            }
         }
         return fragments
     }

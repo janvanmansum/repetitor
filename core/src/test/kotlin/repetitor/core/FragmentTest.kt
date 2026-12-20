@@ -301,4 +301,146 @@ class FragmentTest {
         assertFailsWith<RepetitorException> { check(fragment(1, "0")) }
         assertFailsWith<RepetitorException> { check(FragmentConfig("a", onlyFor = emptyList())) }
     }
+
+    /** [plain], or another score, with these measures in the second staff, the piano, too. */
+    private fun withPiano(score: Score, vararg measures: String): Score {
+        val xml = score.scoreXml.toString(Charsets.UTF_8)
+        return score.with((xml.substringBefore("<Staff id=\"2\">") + "<Staff id=\"2\">" +
+            measures.joinToString("") { "<Measure><voice>$it</voice></Measure>" } + "</Staff></Score></museScore>").toByteArray())
+    }
+
+    private fun override(start: Int? = null, startBeat: String? = null, end: Int? = null, endBefore: String? = null, held: String? = null, skip: Boolean? = null) =
+        FragmentOverride(listOf("Piano"), start, startBeat?.toBigDecimal(), end, endBefore?.toBigDecimal(), held, skip)
+
+    /** The notes of the second staff, the piano, for which [override] is. */
+    private fun piano(score: Score, fragment: FragmentConfig, override: FragmentOverride): List<List<String>> =
+        measures(Fragment.cut(score, fragment, mapOf("2" to override)).score, 1).map { it.content() }
+
+    @Test
+    fun `a voice that ends later makes the fragment longer, with rests for the others`() {
+        val both = withPiano(plain, quarters(50), quarters(60), quarters(70), quarters(80))
+        val cut = Fragment.cut(both, fragment(1, end = 2, endBefore = "4"), mapOf("2" to override(end = 3, endBefore = "3")))
+        assertEquals(listOf("", "", "1/2"), measures(cut.score).map { it.getAttribute("len") })
+        assertEquals(Frac.of(1, 2), cut.end)
+        assertEquals(listOf(listOf("20:quarter", "21:quarter", "22:quarter", "-:quarter"), listOf("-:quarter", "-:quarter")),
+            measures(cut.score).drop(1).map { it.content() })
+        assertEquals(listOf(listOf("60:quarter", "61:quarter", "62:quarter", "63:quarter"), listOf("70:quarter", "71:quarter")),
+            measures(cut.score, 1).drop(1).map { it.content() })
+        val whole = Fragment.cut(both, fragment(1, end = 2, endBefore = "4"), mapOf("2" to override(end = 3)))
+        assertEquals(listOf("", "", ""), measures(whole.score).map { it.getAttribute("len") }, "the beat of the fragment is not for another measure")
+    }
+
+    @Test
+    fun `a voice can start later or earlier than the others`() {
+        val both = withPiano(plain, quarters(50), quarters(60), quarters(70), quarters(80))
+        val later = piano(both, fragment(2, "4"), override(3, "3"))
+        assertEquals(listOf(listOf("-:quarter"), listOf("-:quarter", "-:quarter", "72:quarter", "73:quarter")), later.take(2))
+        val earlier = Fragment.cut(both, fragment(3), mapOf("2" to override(2, "4")))
+        assertEquals(Frac.of(3, 4), earlier.start)
+        assertEquals(listOf(listOf("-:quarter"), listOf("30:quarter", "31:quarter", "32:quarter", "33:quarter")), measures(earlier.score).take(2).map { it.content() })
+        assertEquals(listOf("63:quarter"), measures(earlier.score, 1).first().content())
+    }
+
+    @Test
+    fun `a note held at the start of a voice is left out or struck again`() {
+        val held = withPiano(plain, quarters(50),
+            note("whole", 60, tie("next", "<measures>1</measures>")),
+            note("half", 60, tie("prev", "<measures>-1</measures>")) + note("half", 61), quarters(80))
+        assertEquals(listOf(listOf("-:whole"), listOf("-:half", "61:half")), piano(held, fragment(2, end = 3), override(2, "2")))
+        val cut = Fragment.cut(held, fragment(2, end = 3), mapOf("2" to override(2, "1.5", held = "play")))
+        val own = measures(cut.score, 1)
+        assertEquals(listOf(listOf("-:eighth", "60:half.", "60:eighth"), listOf("60:half", "61:half")), own.map { it.content() })
+        fun locations(e: Element) = e.getElementsByTagName("location").let { l -> (0 until l.length).map { l.item(it) as Element } }
+            .map { it.childText("measures") to it.childText("fractions") }
+        assertEquals(listOf<Pair<String?, String?>>(null to "3/4", null to "-3/4", "1" to "-7/8"), locations(own[0]).sortedBy { it.first ?: "" })
+        assertEquals(listOf<Pair<String?, String?>>("-1" to "7/8"), locations(own[1]))
+
+        val end = measures(Fragment.cut(held, fragment(2, end = 3), mapOf("2" to override(end = 2, endBefore = "3"))).score, 1)
+        assertEquals(listOf(listOf("60:half", "-:half"), listOf("-:half", "-:half")), end.map { it.content() })
+        assertTrue(end.all { it.getElementsByTagName("Spanner").length == 0 }, "nothing to tie to")
+    }
+
+    @Test
+    fun `a silent tuplet does not matter to the other voices`() {
+        val tuplet = "<Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes></Tuplet>" +
+            note("quarter", 50) + "<Dynamic><subtype>f</subtype></Dynamic>" + note("quarter", 51) + note("quarter", 52) + "<endTuplet/>"
+        val both = withPiano(plain, quarters(50), tuplet + note("half", 61), quarters(70), quarters(80))
+        assertFailsWith<RepetitorException> { piano(both, fragment(2, "2"), override()) }
+        assertFailsWith<RepetitorException> { piano(both, fragment(2), override(2, "2")) }
+        val cut = Fragment.cut(both, fragment(2, "2"), mapOf("2" to override(2, "3")))
+        val first = measures(cut.score, 1).first()
+        assertEquals(listOf("-:quarter", "61:half"), first.content())
+        assertEquals(0, first.getElementsByTagName("Tuplet").length)
+        val later = measures(Fragment.cut(both, fragment(1), mapOf("2" to override(3))).score, 1)
+        assertEquals(listOf("-:half", "-:half"), later[1].content())
+        assertEquals("f", later[1].getElementsByTagName("subtype").item(0).textContent, "still holds where the voice starts")
+        assertEquals(listOf("1/3", "-1/3"), listOf(0, 1).map { later[1].getElementsByTagName("fractions").item(it).textContent }.sortedDescending())
+    }
+
+    @Test
+    fun `a skipped voice is silent and does not make the fragment longer`() {
+        val both = withPiano(plain, quarters(50), "<Harmony><root>14</root></Harmony>" + quarters(60), quarters(70), quarters(80))
+        val cut = Fragment.cut(both, fragment(2, end = 3), mapOf("2" to override(1, skip = true)))
+        val own = measures(cut.score, 1)
+        assertEquals(listOf(List(4) { "-:quarter" }, List(4) { "-:quarter" }), own.map { it.content() })
+        assertEquals(0, own.sumOf { it.getElementsByTagName("Harmony").length }, "chord symbols sound too")
+        assertEquals(listOf("20:quarter", "21:quarter", "22:quarter", "23:quarter"), measures(cut.score).first().content())
+        assertFailsWith<RepetitorException> { Fragment.cut(both, fragment(2), mapOf("1" to override(skip = true), "2" to override(skip = true))) }
+    }
+
+    @Test
+    fun `overrides are for labels, parts and sections`() {
+        val file = dir.resolve("x.yml")
+        Files.writeString(file, """
+            voices: [Soprano, Piano]
+            labels: {Piano: low}
+            sections: {high: {size: 1, voices: [Soprano]}, deep: {size: 1, voices: [Piano]}, soprano: {size: 1, voices: [Flute]}}
+            part: {piano: yes, beat: yes}
+            fragments:
+              - name: F
+                startMeasure: 2
+                overrides:
+                  - {voices: [DEEP], startMeasure: 3, startBeat: 2}
+                  - {voices: [soprano], skip: yes}
+        """.trimIndent())
+        val config = Config.DEFAULTS.overriddenBy(Config.load(file))
+        val planner = PracticePlanner(config)
+        val fragment = config.checkedFragments().single()
+        assertEquals("measure 2 to the end; DEEP: measure 3 beat 2 to the end; soprano: skipped", fragment.describe())
+
+        val prepared = planner.prepare(plain)
+        val found = planner.overrides(prepared, fragment)
+        for (part in prepared.parts) {
+            val voice = PianoTrack.voiceOf(part) ?: part.name
+            assertEquals(when { part.isGeneratedBeat -> null; voice == "Soprano" -> true; else -> false }, found[part.id]?.let { it.skip == true }, part.name)
+        }
+        val all = PracticePlanner.Selection(emptyList(), parts = true, tutti = true)
+        assertEquals(PracticePlanner.Selection(listOf("low"), parts = true, tutti = true), planner.select(plain, fragment, all))
+        assertNull(planner.select(plain, fragment, PracticePlanner.Selection(listOf("S1"), parts = true, tutti = false)))
+        val variant = planner.plan(prepared, listOf("low"), fragment = fragment).single()
+        assertEquals(listOf("3/4", ""), measures(variant.score!!).map { it.getAttribute("len") }, "from measure 3")
+        assertEquals(listOf("77", "77", "77"), measures(variant.score!!, 4).first().content().map { it.substringBefore(":") }, "the beats go on")
+
+        fun check(vararg o: FragmentOverride) = planner.overrides(plain, FragmentConfig("F", overrides = o.toList()))
+        assertEquals(setOf("2"), check(FragmentOverride(listOf("low", "Piano", "deep"))).keys)
+        assertFailsWith<RepetitorException> { check(FragmentOverride(listOf("tenors"))) }
+        assertFailsWith<RepetitorException> { check(FragmentOverride(listOf("low")), FragmentOverride(listOf("deep"))) }
+        assertFailsWith<RepetitorException> { check(FragmentOverride(listOf("low", "high"), skip = true)) }
+
+        val used = RenderRecord.settingsUsed(config, plain)
+        val copy = dir.resolve("copy.yml")
+        Files.writeString(copy, RenderRecord.text(plain.path, used, RenderRecord.Header(java.time.OffsetDateTime.now(), "x", "x", dir, dir, emptyList())))
+        assertEquals(used, Config.load(copy))
+    }
+
+    @Test
+    fun `overrides are checked`() {
+        fun check(o: FragmentOverride) = Config(fragments = listOf(fragment(1, "2", 3, "2").copy(overrides = listOf(o)))).checkedFragments()
+        check(override(2, "2"))
+        assertFailsWith<RepetitorException> { check(FragmentOverride(startMeasure = 2)) }
+        assertFailsWith<RepetitorException> { check(override(startBeat = "2")) }
+        assertFailsWith<RepetitorException> { check(override(endBefore = "2")) }
+        assertFailsWith<RepetitorException> { check(override(1, "0")) }
+        assertFailsWith<RepetitorException> { check(override(held = "maybe")) }
+    }
 }
