@@ -46,7 +46,7 @@ object ScoreConfigFile {
         val (sections, complete) = planner.sectionsForInit(score)
 
         return YamlDocument().apply {
-            comment("repetitor settings for ${score.path.fileName}. These override ${Config.defaultsFile()}.")
+            comment("repetitor settings for ${score.path.fileName}. These override ${Config.defaultsPath()}.")
             entry("voices", sequence(voices.map { quoted(it.name) }), "Parts that get their own practice file.")
             entry("labels", quoted(voices.associate { it.name to planner.label(it) }),
                 "Label per voice, used in the file names. Labels must be unique.")

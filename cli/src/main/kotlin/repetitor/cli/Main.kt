@@ -419,13 +419,7 @@ class ConfigCommand : CliktCommand(name = "config") {
 
     private fun describeDefaultsFile(): String {
         val path = Config.defaultsPath()
-        val legacy = Config.legacyDefaultsPath()
-        return when {
-            Config.defaultsFile() == legacy -> "$legacy (old name; rename it to ${path.name})"
-            path.exists() && legacy.exists() -> "$path ($legacy is no longer read)"
-            path.exists() -> path.toString()
-            else -> "$path (not present; using defaults)"
-        }
+        return if (path.exists()) path.toString() else "$path (not present; using defaults)"
     }
 
     private fun write(path: Path, text: String) {

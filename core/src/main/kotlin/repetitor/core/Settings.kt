@@ -65,7 +65,7 @@ data class Settings(
             val tree = try {
                 yaml.readTree(path.toFile()) // null or missing for a file with only comments
             } catch (e: Exception) {
-                throw RepetitorException("Error in $path: ${e.message?.lineSequence()?.first()}", e)
+                throw settingsError(path, e)
             }
             val missing = NAMES.filter { tree == null || !tree.hasNonNull(it) }
             if (missing.isNotEmpty()) {
@@ -74,7 +74,7 @@ data class Settings(
             return try {
                 yaml.treeToValue(tree, Settings::class.java)
             } catch (e: Exception) {
-                throw RepetitorException("Error in $path: ${e.message?.lineSequence()?.first()}", e)
+                throw settingsError(path, e)
             }
         }
 

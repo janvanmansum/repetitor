@@ -6,3 +6,6 @@
 
 /* The line about AI, below the footer of every page. */
 .ai-note { margin: 0; font-size: 80%; color: #808080; }
+
+/* Code blocks in a list would get the line height of the list; use the same one as outside lists. */
+.rst-content pre { line-height: normal; }

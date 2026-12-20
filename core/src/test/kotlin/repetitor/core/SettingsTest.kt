@@ -79,6 +79,15 @@ class SettingsTest {
     }
 
     @Test
+    fun `an unknown setting is refused, with the settings that are possible`() {
+        val e = assertFailsWith<RepetitorException> {
+            load("musescore: auto\nscoresDir: ~/Koor\noutputDir: _mp3\nrenderSettingsDir: _rendered\noutputdir: x\n")
+        }
+        val expected = "unknown setting \"outputdir\". Possible here: musescore, scoresDir, outputDir, renderSettingsDir"
+        assertTrue(e.message!!.endsWith(expected), e.message)
+    }
+
+    @Test
     fun `documents dir from user-dirs`() {
         val text = "# XDG_DOCUMENTS_DIR=\"/nee\"\nXDG_MUSIC_DIR=\"\$HOME/Muziek\"\nXDG_DOCUMENTS_DIR=\"\$HOME/Documenten\"\n"
         assertEquals(Path(home, "Documenten"), MuseScoreSettings.documentsDir(text))

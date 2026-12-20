@@ -51,8 +51,12 @@ validation:
   unrecognized_links: warn
   anchors: warn
 
+# 'mkdocs serve' also rebuilds when these change.
+watch:
+  - docs-theme
+
 hooks:
-  - docs-theme/hooks.py # keeps the search page in English
+  - docs-theme/hooks.py # a search page for each language
 
 plugins:
   - markdownextradata

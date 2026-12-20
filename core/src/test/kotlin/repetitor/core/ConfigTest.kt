@@ -65,11 +65,18 @@ class ConfigTest {
     }
 
     @Test
-    fun `the old format is refused with a hint`() {
-        val e = assertFailsWith<RepetitorException> { load("mix:\n  focusDb: 0\ndynamics:\n  range: p-f\n") }
-        assertTrue(e.message!!.contains("mix, dynamics now go under 'part:'"), e.message)
-        val beat = assertFailsWith<RepetitorException> { load("beat:\n  enabled: true\n") }
-        assertTrue(beat.message!!.contains("part: beat: yes"), beat.message)
+    fun `an unknown setting is refused, with the settings that are possible there`() {
+        fun message(text: String) = assertFailsWith<RepetitorException> { load(text) }.message!!.substringAfter(".yml: ")
+        val top = message("mix:\n  focusDb: 0\n")
+        assertTrue(top.startsWith("unknown setting \"mix\". Possible here: voices, "), top)
+        assertEquals(
+            "unknown setting \"otherVoiceDb\" in \"part: mix\". " +
+                "Possible here: focusDb, otherVoicesDb, accompanimentDb, pan, beatDb, pianoDb",
+            message("part:\n  mix:\n    otherVoiceDb: -20\n"),
+        )
+        assertEquals("unknown setting \"enabled\" in \"beat\". Possible here: groups", message("beat:\n  enabled: true\n"))
+        val fragment = message("fragments:\n  - name: A\n  - name: B\n    part:\n      speed: 75%\n")
+        assertTrue(fragment.startsWith("unknown setting \"speed\" in \"fragments: number 2: part\". Possible here: speeds, "), fragment)
     }
 
     @Test
@@ -79,8 +86,7 @@ class ConfigTest {
         assertEquals(null, config.partSoundProfile)
         assertEquals("MuseSounds", config.tuttiSoundProfile)
         assertEquals(null, config.overriddenBy(load("tutti:\n  soundProfile: score\n")).tuttiSoundProfile, "back to the score's own")
-        val e = assertFailsWith<RepetitorException> { load("soundProfile: MuseSounds\n") }
-        assertTrue(e.message!!.contains("soundProfile now goes under 'part:'"), e.message)
+        assertFailsWith<RepetitorException>("only under part: and tutti:") { load("soundProfile: MuseSounds\n") }
     }
 
     @Test

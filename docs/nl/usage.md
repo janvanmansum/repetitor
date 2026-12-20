@@ -71,5 +71,9 @@ repetitor render --score-sounds Stuk.mscz
 repetitor render --others cap Stuk.mscz
 ```
 
+`render --all` rendert de partituren die direct in `scoresDir` staan, niet die in submappen. De andere opties gelden voor
+elk stuk. Met `--tutti-only` worden stukken met één stem overgeslagen: die hebben geen tutti-bestand. Mislukt een stuk, dan
+gaat `repetitor` door met de rest en meldt het aan het eind welke stukken niet gelukt zijn.
+
 Meer over de opties: [Instellingen](settings.md), [Tempo en extra maten](tempo-and-extra-measures.md),
 [Fragmenten](fragments.md), [Klank en balans](sound-and-balance.md) en [Piano en beatspoor](piano-and-beat.md).

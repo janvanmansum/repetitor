@@ -1,33 +1,28 @@
 # Instellingen
 
-In `~/.config/repetitor/` staan twee bestanden:
+`repetitor` bewaart de instellingen in twee bestanden. In welke directory die staan, hangt af van je besturingssysteem (zie
+[Installatie](installation.md#eerste-keer)); `repetitor config` laat het zien. De bestanden zijn:
 
-- `settings.yml`: instellingen van `repetitor` zelf. Dit bestand is verplicht, met alle instellingen erin: maak het met
-  `repetitor config --init`. Erin staan waar MuseScore staat (`musescore`; `auto` zoekt de nieuwste versie), de
-  directory met de partituren (`scoresDir`; `--init` vult de map in waar MuseScore partituren standaard opslaat) en de
-  directory voor de MP3's (`outputDir`). Geef je bij `render` geen `-o` op, dan gaan de bestanden naar `outputDir`; een
-  relatief pad daarin geldt ten opzichte van `scoresDir`. `~` mag.
-  Elke bestandsnaam begint met de naam van de partituur, dus één directory voor alle stukken gaat goed.
-  `render --all` rendert alle `.mscz` die direct in `scoresDir` staan (geen submappen) naar `outputDir`, of naar de
-  directory van `-o`; de andere
-  opties, zoals `--tutti-only` of `-n`, gelden voor elk stuk. Met `--tutti-only` worden stukken met één stem
-  overgeslagen: die hebben geen tutti-bestand. Mislukt een stuk, dan gaat `repetitor` door met de rest en
-  meldt het aan het eind welke stukken niet gelukt zijn.
-  `renderSettingsDir` is de map waarin `render` de gebruikte instellingen bewaart (zie [Gebruikte instellingen](#gebruikte-instellingen)); een relatief pad
-  geldt ten opzichte van `scoresDir`.
-- `score-defaults.yml`: de standaardwaarden voor elke partituur (mix, dynamiek, klanken, secties, ...). Heette eerder
-  `config.yml`; zolang `score-defaults.yml` niet bestaat, wordt `config.yml` nog gelezen.
+- `settings.yml`: instellingen van `repetitor` zelf. Dit bestand is verplicht, met alle instellingen erin; maak het met
+  `repetitor config --init`. Erin staan welke MuseScore wordt gebruikt (`musescore`; `auto` zoekt de nieuwste versie), de
+  directory met je partituren (`scoresDir`), de directory voor de MP3's als je geen `-o` opgeeft (`outputDir`) en die voor
+  de [gebruikte instellingen](#gebruikte-instellingen) (`renderSettingsDir`). `~` mag; relatieve paden in de laatste twee
+  gelden ten opzichte van `scoresDir`.
 
-```yaml
-# settings.yml
-musescore: auto
-scoresDir: ~/Koor
-outputDir: _mp3         # -> ~/Koor/_mp3
-renderSettingsDir: _rendered  # -> ~/Koor/_rendered
-```
+    ```yaml
+    # settings.yml
+    musescore: auto
+    scoresDir: ~/Koor
+    outputDir: _mp3         # -> ~/Koor/_mp3
+    renderSettingsDir: _rendered  # -> ~/Koor/_rendered
+    ```
 
-De instellingen voor een partituur worden gelaagd: ingebouwde standaardwaarden < `score-defaults.yml` <
-`Stuk.repetitor.yml` naast de partituur < opties op de commandoregel.
+- `score-defaults.yml`: de standaardwaarden voor de **partituurinstellingen**. Een partituur kan daarvoor een eigen bestand
+  naast zich hebben, met de mix, dynamiek, klanken, secties enzovoort: `Stuk.repetitor.yml` voor `Stuk.mscz`. Maak het met
+  `repetitor init`. Wat er niet in staat, komt uit `score-defaults.yml`, en wat ook daar niet staat, heeft een ingebouwde
+  waarde.
+
+Opties op de commandoregel gaan boven de instellingen in deze bestanden.
 
 ## Partijbestanden en tutti-bestand
 
@@ -76,8 +71,7 @@ beat:
 In het tutti-bestand staan de stemmen zoals in de mixer van de partituur, alleen gecorrigeerd voor de secties; er
 speelt geen meespelende piano. De opties van `render` voor niveaus, dynamiek, piano en beat (`--focus-db`,
 `--accompaniment-db`, `--dynamics-range`, `--piano`, `--beat`, ...) gelden voor de partijbestanden; het tutti-bestand
-stel je in onder `tutti:`. Alleen `--speed` en `--sound-profile` gelden voor allebei. Een bestand in het oude formaat (`mix:`, `dynamics:`, `piano:` of `soundProfile:` bovenaan, of
-`beat: enabled:`) geeft een foutmelding; `repetitor config --init` en `repetitor init` schrijven het nieuwe formaat.
+stel je in onder `tutti:`. Alleen `--speed` en `--sound-profile` gelden voor allebei.
 
 ## Gebruikte instellingen
 

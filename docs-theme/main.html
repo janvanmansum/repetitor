@@ -27,6 +27,11 @@
 {% block footer %}
 {{ super() }}
 <p class="ai-note">
-  {{- {"nl": "Deze documentatie is gemaakt met behulp van AI-technologie.", "en": "This documentation was generated using AI technology."}[i18n_page_locale|default("en")] -}}
+  {{- {"nl": "Deze documentatie is gemaakt met behulp van AI-technologie.", "en": "This documentation was generated using AI technology."}[config.theme.locale.language] -}}
 </p>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script src="{{ 'js/search-language.js'|url }}"></script>
 {% endblock %}

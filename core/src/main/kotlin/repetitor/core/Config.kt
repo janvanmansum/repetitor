@@ -17,7 +17,6 @@ package repetitor.core
 
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonPropertyOrder
-import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
 import com.fasterxml.jackson.module.kotlin.KotlinFeature
@@ -419,25 +418,14 @@ data class Config(
             val tree = try {
                 yaml.readTree(path.toFile())
             } catch (e: Exception) {
-                throw RepetitorException("Error in $path: ${e.message?.lineSequence()?.first()}", e)
+                throw settingsError(path, e)
             }
             if (tree == null || tree.isMissingNode || tree.isNull) return null // an empty file
-            oldFormat(tree)?.let { throw RepetitorException("Error in $path: $it. See docs/en/settings.md.") }
             return try {
                 yaml.treeToValue(tree, Config::class.java)
             } catch (e: Exception) {
-                val own = generateSequence<Throwable>(e) { it.cause }.firstOrNull { it is RepetitorException } // e.g. from Speed
-                throw RepetitorException("Error in $path: ${(own ?: e).message?.lineSequence()?.first()}", e)
+                throw settingsError(path, e)
             }
-        }
-
-        /** What in [tree] is in the format from before the part: and tutti: sections, or null. */
-        private fun oldFormat(tree: JsonNode): String? {
-            val moved = listOf("mix", "dynamics", "piano", "soundProfile").filter { tree.has(it) }
-            if (moved.isNotEmpty()) return "${moved.joinToString()} now go${if (moved.size == 1) "es" else ""} under 'part:' (and 'tutti:')"
-            val beat = tree.get("beat")
-            if (beat != null && beat.has("enabled")) return "'beat: enabled:' is now 'part: beat: yes' and 'tutti: beat: yes'; 'groups' stays under 'beat:'"
-            return null
         }
 
         /** The directory with settings.yml and score-defaults.yml. */
@@ -454,17 +442,11 @@ data class Config(
         /** The defaults for every score; the place `config --init` writes to. */
         fun defaultsPath(): Path = configDir().resolve("score-defaults.yml")
 
-        /** The file of the defaults under its old name, from before settings.yml existed. */
-        fun legacyDefaultsPath(): Path = configDir().resolve("config.yml")
-
-        /** The defaults file that is read: [defaultsPath], or the old config.yml as long as that is not renamed. */
-        fun defaultsFile(): Path = defaultsPath().takeIf { Files.exists(it) || !Files.exists(legacyDefaultsPath()) } ?: legacyDefaultsPath()
-
         /** Stuk.mscz -> Stuk.repetitor.yml in the same directory. */
         fun scoreConfigPath(score: Path): Path = score.resolveSibling(score.name.removeSuffix(".mscz") + ".repetitor.yml")
 
         /** The settings for a score without a settings file of its own. */
-        fun forAnyScore(): Config = DEFAULTS.overriddenBy(load(defaultsFile()))
+        fun forAnyScore(): Config = DEFAULTS.overriddenBy(load(defaultsPath()))
 
         fun forScore(score: Path): Config = forAnyScore().overriddenBy(load(scoreConfigPath(score)))
     }
