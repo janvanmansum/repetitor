@@ -37,6 +37,7 @@ The file can have these settings. All of them are optional:
 | `tutti` | the same for the tutti file | [Part files and tutti file](part-and-tutti.md) |
 | `beat` | how the beats are grouped in each time signature | [Piano and beat track](piano-and-beat.md#beat-track) |
 | `sounds` | the sound of each part | [Sound and balance](sound-and-balance.md#sound-per-voice) |
+| `scoreSounds` | whether to use the sounds from the score instead of `sounds` | [Sound and balance](sound-and-balance.md#sound-per-voice) |
 | `sections` | the sections of the choir and their sizes | [Sound and balance](sound-and-balance.md#sections) |
 | `fragments` | separate files for portions of the score | [Fragments](fragments.md) |
 | `wholeScore` | whether to export the whole piece, too | [Fragments](fragments.md) |

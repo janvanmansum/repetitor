@@ -44,6 +44,7 @@ extra:
   releases_url: https://github.com/janvanmansum/repetitor/releases
   issues_url: https://github.com/janvanmansum/repetitor/issues
   mkdocs_url: https://www.mkdocs.org/
+  general_midi_url: https://en.wikipedia.org/wiki/General_MIDI#Program_change_events
   docs_preview_url: http://127.0.0.1:8000
 
 # With --strict these stop the build, also for a link to a heading that does not exist.

@@ -21,19 +21,26 @@ tutti:
 
 ## Sound per voice
 
-You can choose a sound for each part: a General MIDI name ("Voice Oohs", "Choir Aahs", "Cello", ...) or a number from 0
-to 127. By default the women's voices get "Voice Oohs" and the men's voices "Choir Aahs". A
-setting overrides the sound chosen in MuseScore's mixer.
+You can choose a sound for each part: a [General MIDI name]({{ general_midi_url }}){:target=_blank} ("Voice Oohs", "Choir
+Aahs", "Cello", ...) or a number from 0 to 127. The list behind the link counts from 1, so subtract 1 from the numbers
+there: "Cello" is 43 in the list and 42 in `repetitor`. A few names are spelled differently there; if `repetitor` does not
+know a name, use the number.
+
+By default the women's voices get "Voice Oohs" and the men's voices "Choir Aahs". A setting overrides the sound chosen in
+MuseScore's mixer.
 
 ```yaml
 sounds:
   Tenor: score      # keep the sound from the score
-  Bass: Cello
+  Bass: Cello       # or 42: the numbers start at 0, so subtract 1 if your list starts at 1
 ```
 
-With `repetitor render --score-sounds` you use all the sounds from the score for one run. `repetitor info` shows for each
-part which sound is used and what the score has. This works only with the sound profile "MuseScore Basic"; tracks that use
-Muse Sounds stay as they are.
+With `scoreSounds: yes` you use all the sounds from the score, and `sounds` is ignored. Put it in the
+[score settings file](settings.md#score-settings-file) for one piece, or in `score-defaults.yml` for all pieces. With
+`repetitor render --score-sounds` you do the same for one run.
+
+`repetitor info` shows for each part which sound is used and what the score has. Choosing sounds works only with the sound
+profile "MuseScore Basic"; tracks that use Muse Sounds stay as they are.
 
 ## Sections
 

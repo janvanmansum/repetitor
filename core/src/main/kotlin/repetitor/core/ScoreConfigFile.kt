@@ -58,6 +58,7 @@ object ScoreConfigFile {
             entry("sounds", quoted(withSound.associate { it.name to (planner.sound(it)?.name ?: Sound.SCORE) }), """
                 Sound per part: a General MIDI name ("Voice Oohs", "Choir Aahs", ...), a number from 0 to 127,
                 or "score" for the sound chosen in the score. Only for the "MuseScore Basic" sound profile.
+                Note: the numbers start at 0. If you look one up in a list that starts at 1, subtract 1 (Cello: 43 -> 42).
                 $CURRENT
             """.trimIndent(), commentedOut = true)
             entry("skip", sequence(emptyList()),

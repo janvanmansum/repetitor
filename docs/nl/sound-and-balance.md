@@ -21,18 +21,26 @@ tutti:
 
 ## Klank per stem
 
-Per partij kun je een klank kiezen: een General MIDI-naam ("Voice Oohs", "Choir Aahs", "Cello", ...) of een nummer
-van 0 tot 127. Standaard krijgen de vrouwenstemmen "Voice Oohs" en de mannenstemmen "Choir Aahs". Een instelling gaat boven de klank die in de mixer van MuseScore gekozen is.
+Per partij kun je een klank kiezen: een [General MIDI-naam]({{ general_midi_url }}){:target=_blank} ("Voice Oohs", "Choir
+Aahs", "Cello", ...) of een nummer van 0 tot en met 127. De (Engelstalige) lijst achter de link telt vanaf 1, dus trek 1
+af van de nummers daar: "Cello" is 43 in de lijst en 42 in `repetitor`. Een paar namen zijn daar anders gespeld; kent
+`repetitor` een naam niet, gebruik dan het nummer.
+
+Standaard krijgen de vrouwenstemmen "Voice Oohs" en de mannenstemmen "Choir Aahs". Een instelling gaat boven de klank die
+in de mixer van MuseScore gekozen is.
 
 ```yaml
 sounds:
   Tenor: score      # de klank uit de partituur houden
-  Bass: Cello
+  Bass: Cello       # of 42: de nummers beginnen bij 0, dus trek 1 af als je lijst bij 1 begint
 ```
 
-Met `repetitor render --score-sounds` gebruik je voor één run alle klanken uit de partituur. `repetitor info` laat per
-partij zien welke klank wordt gebruikt en wat er in de partituur staat. Dit werkt alleen met het klankprofiel
-"MuseScore Basic"; sporen die Muse Sounds gebruiken blijven zoals ze zijn.
+Met `scoreSounds: yes` gebruik je alle klanken uit de partituur, en telt `sounds` niet mee. Zet het in het
+[instellingenbestand van de partituur](settings.md#instellingenbestand-van-een-partituur) voor één stuk, of in
+`score-defaults.yml` voor alle stukken. Met `repetitor render --score-sounds` doe je hetzelfde voor één run.
+
+`repetitor info` laat per partij zien welke klank wordt gebruikt en wat er in de partituur staat. Klanken kiezen werkt
+alleen met het klankprofiel "MuseScore Basic"; sporen die Muse Sounds gebruiken blijven zoals ze zijn.
 
 ## Secties
 

@@ -43,6 +43,7 @@ beat:                       # the beat track: accents from the time signature; n
 
 # Sound per part: a General MIDI name, a number from 0 to 127, or "score" for the sound chosen in the
 # score. Only for the "MuseScore Basic" sound profile. Use --score-sounds to ignore these for one run.
+# Note: the numbers start at 0. If you look one up in a list that starts at 1, subtract 1 (Cello: 43 -> 42).
 sounds:
   "Soprano": "Voice Oohs"
   "Mezzo-soprano": "Voice Oohs"
