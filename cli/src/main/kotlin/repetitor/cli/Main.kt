@@ -180,12 +180,12 @@ class RenderCommand : CliktCommand(name = "render") {
     private val tuttiFill by option("--tutti-fill-incomplete-measures", help = "Fill up a pickup and a short last measure in the tutti file: " +
         "only where measures are added (auto), or always").choice("auto", "always")
     private val pan by option("--pan", help = "0..1: put the voice left and the other voices right").double()
-    private val focusDb by option("--focus-db", help = "Gain of the practised voice in dB").double()
+    private val focusDb by option("--focus-db", help = "Gain of the practiced voice in dB").double()
     private val othersDb by option("--others-db", help = "Gain of the other voices in dB").double()
     private val accompanimentDb by option("--accompaniment-db", help = "Gain of piano, wood blocks etc. in dB").double()
     private val beat by option(help = "Add a beat track (wood blocks on every beat) to the part files, or not").switch("--beat" to true, "--no-beat" to false)
     private val beatDb by option("--beat-db", help = "Gain of the beat track in dB").double()
-    private val piano by option(help = "Add a piano that plays along with the practised voice, or not").switch("--piano" to true, "--no-piano" to false)
+    private val piano by option(help = "Add a piano that plays along with the practiced voice, or not").switch("--piano" to true, "--no-piano" to false)
     private val pianoDb by option("--piano-db", help = "Gain of the play-along piano in dB").double()
     private val dynamicsRange by option("--dynamics-range", help = "Part files: move softer and louder dynamics to these levels, e.g. p-f")
     private val others by option("--others", help = "Dynamics of the other voices in the file of a voice: as written, " +

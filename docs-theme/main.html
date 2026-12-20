@@ -10,7 +10,7 @@
 {% endmacro %}
 
 {% block extrahead %}
-<link href="{{ 'css/language.css'|url }}" rel="stylesheet">
+<link href="{{ 'css/extra.css'|url }}" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
@@ -22,4 +22,11 @@
   {%- endfor %}
 {%- endif %}
 {{ super() }}
+{% endblock %}
+
+{% block footer %}
+{{ super() }}
+<p class="ai-note">
+  {{- {"nl": "Deze documentatie is gemaakt met behulp van AI-technologie.", "en": "This documentation was generated using AI technology."}[i18n_page_locale|default("en")] -}}
+</p>
 {% endblock %}

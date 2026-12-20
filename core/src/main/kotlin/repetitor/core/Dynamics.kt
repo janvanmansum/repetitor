@@ -376,7 +376,7 @@ object Dynamics {
 
     /**
      * Where [focus] has a level at least [minLevels] below another voice (2 levels is about 14 dB, nearly all of the
-     * default 16 dB between the practised voice and the others). Rests are not taken into account.
+     * default 16 dB between the practiced voice and the others). Rests are not taken into account.
      */
     fun conflicts(score: Score, focus: Part, others: List<Part>, minLevels: Int = 2): List<Conflict> {
         val edit = ScoreEdit(score)

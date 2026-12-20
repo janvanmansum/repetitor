@@ -1,6 +1,6 @@
 # Installation
 
-You need [MuseScore Studio 4]({{ musescore_download_url }}){:target=_blank}. For repetitor itself there are two kinds of files on
+You need [MuseScore Studio 4]({{ musescore_download_url }}){:target=_blank}. For `repetitor` itself there are two kinds of files on
 the [releases page]({{ releases_url }}){:target=_blank}:
 
 | File | For |
@@ -15,7 +15,7 @@ The first four are bundles with their own Java: you do not have to install anyth
 
 ## Unpacking and starting
 
-repetitor is a command-line program. Unpack the file in a permanent place. The program is then:
+`repetitor` is a command-line program. Unpack the file in a permanent place. The program is then:
 
 | File | Program |
 |---|---|

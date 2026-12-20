@@ -17,7 +17,7 @@ tutti:
   `MuseScore Basic`, without an error message.
 - With `render`, `--sound-profile` applies to all files, `--part-sound-profile` only to the part files and
   `--tutti-sound-profile` only to the tutti file.
-- MuseScore takes one sound profile per run. If the profiles differ, repetitor starts MuseScore twice.
+- MuseScore takes one sound profile per run. If the profiles differ, `repetitor` starts MuseScore twice.
 
 ## Sound per voice
 
@@ -56,7 +56,7 @@ sections:
 
 - A voice gets 10·log10(size / number of voices in the section) dB, relative to the average size of the sections in the
   piece. With equal sizes, two voices in one section each get −3 dB.
-- The voice being practised itself stays at `focusDb`; the sections determine the balance of the other voices and of the
+- The voice being practiced itself stays at `focusDb`; the sections determine the balance of the other voices and of the
   file with all voices. They come on top of the volume in the mixer of the score.
 - Every voice must be in exactly one section, and `size` is required; otherwise `render` stops with a message. By default
   there are four sections of size 1 (sopranos, altos, tenors, basses) with the usual names.
@@ -72,7 +72,7 @@ Without a dynamic marking a voice sounds like mp. The other voices are 16 dB sof
 p while another sings f, it hardly stands out any more. `repetitor info` and `repetitor render -n` show where this
 happens (a difference of two levels or more).
 
-MuseScore 4 uses only the marking itself; it ignores the velocity stored in a dynamic marking. repetitor therefore works
+MuseScore 4 uses only the marking itself; it ignores the velocity stored in a dynamic marking. `repetitor` therefore works
 with the markings, in the temporary copy. Everything is off by default; you can switch it on per piece or per run:
 
 | Setting (`part: dynamics:`) | Option of `render` | What it does |

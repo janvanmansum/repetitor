@@ -1,6 +1,6 @@
 # Installatie
 
-Je hebt [MuseScore Studio 4]({{ musescore_download_url }}){:target=_blank} nodig. Van repetitor zelf zijn er twee soorten
+Je hebt [MuseScore Studio 4]({{ musescore_download_url }}){:target=_blank} nodig. Van `repetitor` zelf zijn er twee soorten
 bestanden, op de [releases-pagina]({{ releases_url }}){:target=_blank}:
 
 | Bestand | Voor |
@@ -15,7 +15,7 @@ De eerste vier zijn bundels met een eigen Java: je hoeft verder niets te install
 
 ## Uitpakken en starten
 
-repetitor is een programma voor de commandoregel. Pak het bestand uit op een vaste plek. Het programma is dan:
+`repetitor` is een programma voor de commandoregel. Pak het bestand uit op een vaste plek. Het programma is dan:
 
 | Bestand | Programma |
 |---|---|

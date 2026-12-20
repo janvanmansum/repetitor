@@ -163,7 +163,7 @@ class Renderer(private val museScore: MuseScore) {
 
     /**
      * @param workDir where to put the temporary scores and MuseScore's log; if given it is kept,
-     *   otherwise a temporary directory is used and removed afterwards
+     *   otherwise a temporary directory is used and removed afterward
      */
     fun render(
         score: Score,

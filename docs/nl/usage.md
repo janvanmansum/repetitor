@@ -1,29 +1,74 @@
 # Gebruik
 
-```shell
-repetitor config                      # waar staan de instellingen, welke MuseScore wordt gebruikt
-repetitor config --init               # eerst nodig: schrijf settings.yml en score-defaults.yml
-repetitor info Stuk.mscz              # partijen, rol, label, huidige mixer
-repetitor init Stuk.mscz              # schrijf Stuk.repetitor.yml met de gevonden partijen en labels
-repetitor init -f Stuk.mscz           # begin opnieuw: overschrijf Stuk.repetitor.yml, zonder iets over te nemen
-repetitor render Stuk.mscz            # per stem een MP3 + Stuk-TUTTI.mp3, naar de outputDir uit settings.yml
-repetitor render Stuk.mscz -o uit/    # naar een andere directory dan outputDir
-repetitor render --all                # alle partituren in de scoresDir uit settings.yml
-repetitor render --all --tutti-only   # van elk stuk alleen het tutti-bestand
-repetitor render --all -o ~/tmp/mp3   # alle partituren naar een andere directory dan outputDir
+```bash
+# Waar staan de instellingen, welke MuseScore wordt gebruikt
+repetitor config
+
+# Eerst nodig: schrijf settings.yml en score-defaults.yml
+repetitor config --init
+
+# Partijen, rol, label, huidige mixer
+repetitor info Stuk.mscz
+
+# Schrijf Stuk.repetitor.yml met de gevonden partijen en labels
+repetitor init Stuk.mscz
+
+# Begin opnieuw: overschrijf Stuk.repetitor.yml, zonder iets over te nemen
+repetitor init -f Stuk.mscz
+
+# Per stem een MP3 + Stuk-TUTTI.mp3, naar de outputDir uit settings.yml
+repetitor render Stuk.mscz
+
+# Naar een andere directory dan outputDir
+repetitor render Stuk.mscz -o uit/
+
+# Alle partituren in de scoresDir uit settings.yml
+repetitor render --all
+
+# Van elk stuk alleen het tutti-bestand
+repetitor render --all --tutti-only
+
+# Alle partituren naar een andere directory dan outputDir
+repetitor render --all -o ~/tmp/mp3
+
+# Alleen deze partijen, links/rechts verdeeld, in 192 kbps
 repetitor render Stuk.mscz -p S1,A --pan 0.6 -b 192
-repetitor render Stuk.mscz -p S1,A    # alleen deze partijen, zonder tutti-bestand
-repetitor render Stuk.mscz --parts-only  # alle partijen, zonder tutti-bestand
-repetitor render Stuk.mscz --tutti-only  # alleen het tutti-bestand
-repetitor render -n Stuk.mscz         # alleen tonen wat er gemaakt zou worden
-repetitor render --fragment "Lastig stuk" Stuk.mscz  # alleen dit fragment (zie "Fragmenten")
-repetitor render --fragments-only Stuk.mscz  # alleen de fragmenten, niet het hele stuk
-repetitor render --whole-only Stuk.mscz  # alleen het hele stuk, zonder de fragmenten
-repetitor render --speed 100% --speed 75% Stuk.mscz  # elk bestand in twee tempo's
-repetitor render --beat Stuk.mscz     # met een beatspoor (zie "Beatspoor")
-repetitor render --piano Stuk.mscz    # met een piano die de eigen stem meespeelt
-repetitor render --score-sounds Stuk.mscz  # klanken uit de partituur, niet uit de instellingen
-repetitor render --others cap Stuk.mscz    # andere stemmen nooit harder dan de eigen stem
+
+# Alleen deze partijen, zonder tutti-bestand
+repetitor render Stuk.mscz -p S1,A
+
+# Alle partijen, zonder tutti-bestand
+repetitor render Stuk.mscz --parts-only
+
+# Alleen het tutti-bestand
+repetitor render Stuk.mscz --tutti-only
+
+# Alleen tonen wat er gemaakt zou worden
+repetitor render -n Stuk.mscz
+
+# Alleen dit fragment (zie "Fragmenten")
+repetitor render --fragment "Lastig stuk" Stuk.mscz
+
+# Alleen de fragmenten, niet het hele stuk
+repetitor render --fragments-only Stuk.mscz
+
+# Alleen het hele stuk, zonder de fragmenten
+repetitor render --whole-only Stuk.mscz
+
+# Elk bestand in twee tempo's
+repetitor render --speed 100% --speed 75% Stuk.mscz
+
+# Met een beatspoor (zie "Beatspoor")
+repetitor render --beat Stuk.mscz
+
+# Met een piano die de eigen stem meespeelt
+repetitor render --piano Stuk.mscz
+
+# Klanken uit de partituur, niet uit de instellingen
+repetitor render --score-sounds Stuk.mscz
+
+# Andere stemmen nooit harder dan de eigen stem
+repetitor render --others cap Stuk.mscz
 ```
 
 Meer over de opties: [Instellingen](settings.md), [Tempo en extra maten](tempo-and-extra-measures.md),

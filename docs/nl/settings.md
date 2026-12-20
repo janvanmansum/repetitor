@@ -2,7 +2,7 @@
 
 In `~/.config/repetitor/` staan twee bestanden:
 
-- `settings.yml`: instellingen van repetitor zelf. Dit bestand is verplicht, met alle instellingen erin: maak het met
+- `settings.yml`: instellingen van `repetitor` zelf. Dit bestand is verplicht, met alle instellingen erin: maak het met
   `repetitor config --init`. Erin staan waar MuseScore staat (`musescore`; `auto` zoekt de nieuwste versie), de
   directory met de partituren (`scoresDir`; `--init` vult de map in waar MuseScore partituren standaard opslaat) en de
   directory voor de MP3's (`outputDir`). Geef je bij `render` geen `-o` op, dan gaan de bestanden naar `outputDir`; een
@@ -11,7 +11,7 @@ In `~/.config/repetitor/` staan twee bestanden:
   `render --all` rendert alle `.mscz` die direct in `scoresDir` staan (geen submappen) naar `outputDir`, of naar de
   directory van `-o`; de andere
   opties, zoals `--tutti-only` of `-n`, gelden voor elk stuk. Met `--tutti-only` worden stukken met één stem
-  overgeslagen: die hebben geen tutti-bestand. Mislukt een stuk, dan gaat repetitor door met de rest en
+  overgeslagen: die hebben geen tutti-bestand. Mislukt een stuk, dan gaat `repetitor` door met de rest en
   meldt het aan het eind welke stukken niet gelukt zijn.
   `renderSettingsDir` is de map waarin `render` de gebruikte instellingen bewaart (zie [Gebruikte instellingen](#gebruikte-instellingen)); een relatief pad
   geldt ten opzichte van `scoresDir`.
@@ -81,7 +81,7 @@ stel je in onder `tutti:`. Alleen `--speed` en `--sound-profile` gelden voor all
 
 ## Gebruikte instellingen
 
-Na een geslaagde `render` bewaart repetitor de instellingen waarmee gerenderd is in `renderSettingsDir` uit
+Na een geslaagde `render` bewaart `repetitor` de instellingen waarmee gerenderd is in `renderSettingsDir` uit
 `settings.yml`: na alle lagen en opties op de commandoregel, met alle waarden ingevuld en alleen voor de partijen van
 dit stuk. Het bestand heet naar het stuk en de tijd van de render, zoals `Stuk-2026-12-16_213005.render.yml`. Het
 formaat is dat van `Stuk.repetitor.yml`: kopieer het daarheen, naast de partituur, om verder te gaan vanaf die render.

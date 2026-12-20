@@ -57,7 +57,7 @@ sounds:
 
 # Sections of the choir: the voices that sing in each, and its size (number of singers or a percentage;
 # only the ratio counts). A section with several voices is shared out among them, so a split section is
-# not louder. Every voice must be in exactly one section. The practised voice itself is not changed.
+# not louder. Every voice must be in exactly one section. The practiced voice itself is not changed.
 sections:
   sopranos:
     size: 1

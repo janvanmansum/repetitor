@@ -2,10 +2,15 @@
 
 ## Bouwen
 
-```shell
-./gradlew installDist        # -> cli/build/install/repetitor/bin/repetitor
+```bash
+# Het programma, in cli/build/install/repetitor/bin/repetitor
+./gradlew installDist
+
+# De tests draaien
 ./gradlew test
-./gradlew packageBundle      # -> cli/build/packages/: repetitor met een eigen Java, voor dit besturingssysteem
+
+# Een bundel met een eigen Java voor dit systeem, in cli/build/packages/
+./gradlew packageBundle
 ```
 
 ### Licentiekoppen

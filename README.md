@@ -9,4 +9,6 @@ Documentation: see [docs](docs/en/index.md), starting with [Installation](docs/e
 
 Documentatie in het Nederlands: zie [docs/nl](docs/nl/index.md).
 
+The documentation was largely generated with AI.
+
 License: [Apache License 2.0](LICENSE).

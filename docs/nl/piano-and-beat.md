@@ -3,7 +3,7 @@
 ## Meespelende piano
 
 Met `--piano` (of `part: piano: yes` in de instellingen) speelt in elk oefenbestand een piano de eigen stem mee:
-in het basbestand speelt de piano de bas. repetitor kopieert daarvoor in de tijdelijke kopie de noten van elke stem
+in het basbestand speelt de piano de bas. `repetitor` kopieert daarvoor in de tijdelijke kopie de noten van elke stem
 naar een eigen pianopartij ("Piano: Bass"), met dynamiek, bogen en overbindingen, maar zonder tekst, akkoordsymbolen,
 tempo en herhalingen (die staan al in de partituur). De piano staat aan dezelfde kant als de stem bij `--pan`.
 In het tutti-bestand speelt geen piano. Het volume stel je in met `--piano-db` of `part: mix: pianoDb:`
@@ -11,7 +11,7 @@ In het tutti-bestand speelt geen piano. Het volume stel je in met `--piano-db` o
 
 ## Beatspoor
 
-Met `part: beat: yes` en/of `tutti: beat: yes` in de instellingen (of `--beat` voor de partijbestanden) voegt repetitor aan de tijdelijke kopie van de partituur
+Met `part: beat: yes` en/of `tutti: beat: yes` in de instellingen (of `--beat` voor de partijbestanden) voegt `repetitor` aan de tijdelijke kopie van de partituur
 een wood-blockpartij toe die elke tel tikt: hoog met accent op de 1, laag met accent op de andere hoofdtellen
 (de 3 in 4/4, de 4 in 6/8) en laag op de rest. Maten en maatsoorten komen uit de partituur; MuseScore speelt
 herhalingen en tempowisselingen gewoon mee. Een opmaat tikt de laatste tellen; twee korte maten die samen één maat
@@ -35,5 +35,5 @@ beat:
 
 De metronoom van MuseScore is hiervoor niet geschikt: die accentueert alleen de 1. Staat hij aan in MuseScore, dan
 zou hij in elke export meeklinken (het is een instelling van het programma, niet van de partituur). Op Linux start
-repetitor MuseScore daarom met een tijdelijke kopie van de MuseScore-instellingen waarin de metronoom uit staat; je
-eigen instellingen blijven ongewijzigd. Op Windows en macOS waarschuwt repetitor alleen.
+`repetitor` MuseScore daarom met een tijdelijke kopie van de MuseScore-instellingen waarin de metronoom uit staat; je
+eigen instellingen blijven ongewijzigd. Op Windows en macOS waarschuwt `repetitor` alleen.

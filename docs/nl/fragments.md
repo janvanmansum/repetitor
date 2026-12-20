@@ -33,7 +33,7 @@ fragments:
   volgen de maatsoort (6/8 heeft er 6); `4.5` is halverwege tel 4. In een opmaat tellen ze als in een volle maat: een
   opmaat van 1 tel in 4/4 is tel 4.
 - Maatnummers zijn die van MuseScore. Begint de nummering na een sectie-einde opnieuw, dan kan een nummer dubbel
-  voorkomen; repetitor meldt dat. Zet dan in MuseScore bij het sectie-einde het opnieuw nummeren uit.
+  voorkomen; `repetitor` meldt dat. Zet dan in MuseScore bij het sectie-einde het opnieuw nummeren uit.
 - `part:` en `tutti:` mogen alles bevatten wat ook bovenaan onder `part:` en `tutti:` mag. Wat er niet staat, komt uit
   de instellingen van het stuk. `speeds`, `leadInMeasures`, `leadOutMeasures` en `fillIncompleteMeasures` mogen ook
   direct in het fragment staan, voor allebei; `part:` en `tutti:` gaan voor. Opties bij `render` gaan boven alles.
@@ -48,5 +48,5 @@ fragments:
   weg, `play` slaat ze bij het begin opnieuw aan. Een noot die over het einde heen loopt, wordt afgekapt.
 - Toonsoort, maatsoort, tempo en dynamiek van vóór het begin blijven gelden. Een crescendo of ritenuto dat maar deels
   in het fragment valt, vervalt. Herhalingen en sprongen (D.C., D.S.) blijven alleen als ze er helemaal in vallen.
-  Als het fragment daardoor anders kan klinken dan in het hele stuk, waarschuwt repetitor.
+  Als het fragment daardoor anders kan klinken dan in het hele stuk, waarschuwt `repetitor`.
 - Een fragment kan niet midden in een triool (of andere antimetrische figuur) beginnen of eindigen.

@@ -3,3 +3,6 @@
 .language-switch { position: absolute; top: .9em; right: 3.236em; }
 .language-switch svg { width: 1.5em; height: 1em; margin-right: .3em; vertical-align: -.1em; outline: 1px solid #ccc; }
 @media screen and (max-width: 768px) { .language-switch { right: 1.618em; } }
+
+/* The line about AI, below the footer of every page. */
+.ai-note { margin: 0; font-size: 80%; color: #808080; }

@@ -17,7 +17,7 @@ tutti:
   foutmelding hetzelfde als met `MuseScore Basic`.
 - Bij `render` geldt `--sound-profile` voor alle bestanden, `--part-sound-profile` alleen voor de partijbestanden en
   `--tutti-sound-profile` alleen voor het tutti-bestand.
-- MuseScore neemt per run één klankprofiel. Zijn de profielen verschillend, dan start repetitor MuseScore twee keer.
+- MuseScore neemt per run één klankprofiel. Zijn de profielen verschillend, dan start `repetitor` MuseScore twee keer.
 
 ## Klank per stem
 
@@ -71,7 +71,7 @@ Zonder dynamiekteken klinkt een stem als mp. De andere stemmen staan standaard 1
 p terwijl een andere f zingt, dan springt hij er nauwelijks meer uit. `repetitor info` en `repetitor render -n`
 laten zien waar dat gebeurt (twee niveaus of meer verschil).
 
-MuseScore 4 gebruikt alleen het teken zelf; de velocity die in een dynamiekteken staat, negeert het. repetitor werkt
+MuseScore 4 gebruikt alleen het teken zelf; de velocity die in een dynamiekteken staat, negeert het. `repetitor` werkt
 daarom met de tekens, in de tijdelijke kopie. Alles staat standaard uit; per stuk of per run aan te zetten:
 
 | Instelling (`part: dynamics:`) | Optie bij `render` | Wat het doet |

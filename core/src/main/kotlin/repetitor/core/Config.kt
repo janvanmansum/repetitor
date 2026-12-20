@@ -40,7 +40,7 @@ data class MixConfig(
     val pan: Double? = null,
     /** Gain of the beat track that repetitor adds (see [BeatTrack]). */
     val beatDb: Double? = null,
-    /** Gain of the piano that plays along with the practised voice (see [PianoTrack]). */
+    /** Gain of the piano that plays along with the practiced voice (see [PianoTrack]). */
     val pianoDb: Double? = null,
 ) {
     fun overriddenBy(other: MixConfig?): MixConfig = if (other == null) this else MixConfig(
@@ -54,7 +54,7 @@ data class MixConfig(
 }
 
 /**
- * How repetitor changes the dynamics in the part files, so that the practised voice is not drowned out. Null means
+ * How repetitor changes the dynamics in the part files, so that the practiced voice is not drowned out. Null means
  * "not set here"; every setting is off when not set anywhere. See [DynamicsSettings].
  */
 data class DynamicsConfig(
@@ -62,7 +62,7 @@ data class DynamicsConfig(
     val range: String? = null,
     /** "written", "follow" (the other voices get the dynamics of the voice) or "cap" (never louder than it). */
     val others: String? = null,
-    /** With others: cap, how many levels the other voices may be louder than the practised voice. */
+    /** With others: cap, how many levels the other voices may be louder than the practiced voice. */
     val capLevels: Int? = null,
     /** "written" or "steady" (the play-along piano always mf). */
     val piano: String? = null,

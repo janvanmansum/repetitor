@@ -17,7 +17,7 @@ tutti:
 - Bij `render` vervangt `--speed` beide lijsten, `--part-speed` alleen die van de partijbestanden en `--tutti-speed`
   alleen die van het tutti-bestand. Alle drie mag je herhalen. `--speed 75% --tutti-speed 100%` geeft de partijen op
   75% en het tutti-bestand op 100%.
-- repetitor past in de tijdelijke kopie de tempotekens aan, en de pauzes bij ademtekens en sectie-einden. Ritenuto's en
+- `repetitor` past in de tijdelijke kopie de tempotekens aan, en de pauzes bij ademtekens en sectie-einden. Ritenuto's en
   fermates gaan vanzelf mee, net als het beatspoor en de meespelende piano.
 
 ## Extra maten voor en na het stuk

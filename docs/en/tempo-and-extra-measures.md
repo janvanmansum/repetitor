@@ -18,7 +18,7 @@ tutti:
 - With `render`, `--speed` replaces both lists, `--part-speed` only that of the part files and `--tutti-speed` only that
   of the tutti file. All three can be repeated. `--speed 75% --tutti-speed 100%` gives the parts at 75% and the tutti
   file at 100%.
-- In the temporary copy, repetitor adjusts the tempo markings, and the pauses at breath marks and section breaks.
+- In the temporary copy, `repetitor` adjusts the tempo markings, and the pauses at breath marks and section breaks.
   Ritenutos and fermatas follow automatically, as do the beat track and the doubling piano.
 
 ## Extra measures before and after the piece

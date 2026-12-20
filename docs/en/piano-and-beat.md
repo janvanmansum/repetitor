@@ -3,14 +3,14 @@
 ## Doubling piano
 
 With `--piano` (or `part: piano: yes` in the settings) a piano doubles your own voice in every practice file: in the bass
-file the piano plays the bass. To do this, repetitor copies the notes of each voice to a piano part of its own
+file the piano plays the bass. To do this, `repetitor` copies the notes of each voice to a piano part of its own
 ("Piano: Bass") in the temporary copy, with dynamics, slurs and ties, but without lyrics, chord symbols, tempo and
 repeats (those are already in the score). With `--pan` the piano is on the same side as the voice.
 There is no piano in the tutti file. Set the volume with `--piano-db` or `part: mix: pianoDb:` (default −6 dB).
 
 ## Beat track
 
-With `part: beat: yes` and/or `tutti: beat: yes` in the settings (or `--beat` for the part files), repetitor adds a wood
+With `part: beat: yes` and/or `tutti: beat: yes` in the settings (or `--beat` for the part files), `repetitor` adds a wood
 block part to the temporary copy of the score that ticks every beat: high with an accent on 1, low with an accent on the
 other main beats (the 3 in 4/4, the 4 in 6/8) and low on the rest. Measures and time signatures come from the score;
 MuseScore simply plays repeats and tempo changes along. A pickup measure ticks the last beats; two short measures that
@@ -34,6 +34,6 @@ beat:
 ```
 
 MuseScore's metronome is not suitable for this: it accents only the 1. If it is on in MuseScore, it would be heard in
-every export (it is a setting of the program, not of the score). On Linux, repetitor therefore starts MuseScore with a
+every export (it is a setting of the program, not of the score). On Linux, `repetitor` therefore starts MuseScore with a
 temporary copy of the MuseScore settings in which the metronome is off; your own settings stay unchanged. On Windows and
-macOS repetitor only gives a warning.
+macOS `repetitor` only gives a warning.

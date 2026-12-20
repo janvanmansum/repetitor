@@ -109,7 +109,7 @@ class PracticePlannerTest {
     private fun gain(v: Variant, partId: String) = v.mix.getValue(partId).gainDb
 
     @Test
-    fun `a split section is shared out, but the practised voice keeps its level`() {
+    fun `a split section is shared out, but the practiced voice keeps its level`() {
         val variants = PracticePlanner(noSounds).plan(splitScore)
         assertEquals(listOf("S1", "S2", "A", "TUTTI"), variants.map { it.label })
         val (soprano, mezzo, _, tutti) = variants

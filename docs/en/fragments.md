@@ -33,7 +33,7 @@ fragments:
   Beats follow the time signature (6/8 has 6 of them); `4.5` is halfway through beat 4. In a pickup measure they are
   counted as in a full measure: a pickup of 1 beat in 4/4 is beat 4.
 - Measure numbers are those of MuseScore. If the numbering restarts after a section break, a number can occur twice;
-  repetitor reports this. In that case, switch off the restart of the numbering at the section break in MuseScore.
+  `repetitor` reports this. In that case, switch off the restart of the numbering at the section break in MuseScore.
 - `part:` and `tutti:` can contain everything that is allowed under `part:` and `tutti:` at the top level. What is not
   there comes from the settings of the piece. `speeds`, `leadInMeasures`, `leadOutMeasures` and `fillIncompleteMeasures`
   can also be placed directly in the fragment, for both; `part:` and `tutti:` take precedence. Options of `render`
@@ -48,5 +48,5 @@ fragments:
   out, `play` strikes them again at the start. A note that continues past the end is cut off.
 - The key signature, time signature, tempo and dynamics from before the start stay in effect. A crescendo or ritenuto
   that is only partly in the fragment is dropped. Repeats and jumps (D.C., D.S.) are kept only if they are entirely in it.
-  If this can make the fragment sound different from the whole piece, repetitor gives a warning.
+  If this can make the fragment sound different from the whole piece, `repetitor` gives a warning.
 - A fragment cannot start or end in the middle of a triplet (or other tuplet).

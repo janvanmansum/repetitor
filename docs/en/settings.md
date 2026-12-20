@@ -2,7 +2,7 @@
 
 There are two files in `~/.config/repetitor/`:
 
-- `settings.yml`: settings of repetitor itself. This file is required, with every setting in it: make it with
+- `settings.yml`: settings of `repetitor` itself. This file is required, with every setting in it: make it with
   `repetitor config --init`. It says where MuseScore is (`musescore`; `auto` finds the newest version), and sets the
   directory with the scores (`scoresDir`; `--init` fills in the folder where MuseScore saves scores by default) and the
   directory for the MP3s (`outputDir`). Without `-o`, `render` writes the files to `outputDir`; a relative path there is
@@ -10,7 +10,7 @@ There are two files in `~/.config/repetitor/`:
   Every file name starts with the name of the score, so one directory for all pieces works fine.
   `render --all` renders all `.mscz` files directly in `scoresDir` (no subfolders) to `outputDir`, or to the directory
   given with `-o`; the other options, such as `--tutti-only` or `-n`, apply to every piece. With `--tutti-only`, pieces
-  with one voice are skipped: they have no tutti file. If a piece fails, repetitor continues with the rest and reports
+  with one voice are skipped: they have no tutti file. If a piece fails, `repetitor` continues with the rest and reports
   at the end which pieces failed.
   `renderSettingsDir` is the folder where `render` keeps the settings it used (see [Settings used](#settings-used)); a
   relative path is taken relative to `scoresDir`.
@@ -82,7 +82,7 @@ write the new format.
 
 ## Settings used
 
-After a successful `render`, repetitor keeps the settings it rendered with in the `renderSettingsDir` from
+After a successful `render`, `repetitor` keeps the settings it rendered with in the `renderSettingsDir` from
 `settings.yml`: after all layers and command-line options, with every value filled in and only for the parts of this
 piece. The file is named after the piece and the time of the render, such as `Piece-2026-12-16_213005.render.yml`. It has
 the format of `Piece.repetitor.yml`: copy it there, next to the score, to continue from that render.

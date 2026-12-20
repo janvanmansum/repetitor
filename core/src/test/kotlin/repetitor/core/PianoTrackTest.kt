@@ -53,7 +53,7 @@ class PianoTrackTest {
     }
 
     @Test
-    fun `only the piano of the practised voice plays`() {
+    fun `only the piano of the practiced voice plays`() {
         val config = Config.DEFAULTS.overriddenBy(Config(
             part = PartFileConfig(piano = true, mix = MixConfig(pan = 0.5)),
             voices = listOf("Soprano", "Piano"), // two voices, so there is a file with all voices
