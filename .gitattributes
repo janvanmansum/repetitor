@@ -1,0 +1,4 @@
+# The YAML resources and the tests expect \n, also in a checkout on Windows.
+* text=auto eol=lf
+*.bat -text
+*.jar binary

@@ -20,3 +20,60 @@ application {
 tasks.jar {
     manifest { attributes("Implementation-Version" to project.version) }
 }
+
+// For those who have Java themselves: without a runtime, for every system.
+tasks.distZip { archiveClassifier.set("java21") }
+
+// --- A bundle with its own Java runtime, for the system (and processor) this build runs on ---
+
+val os = org.gradle.internal.os.OperatingSystem.current()
+val platform = run {
+    val name = if (os.isWindows) "windows" else if (os.isMacOsX) "macos" else "linux"
+    val arch = System.getProperty("os.arch").let { if (it == "aarch64" || it == "arm64") "arm64" else "x64" }
+    "$name-$arch"
+}
+val jdk = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath }
+val imageDir = layout.buildDirectory.dir("jpackage")
+val packagesDir = layout.buildDirectory.dir("packages")
+val bundleName = "repetitor-$version-$platform"
+
+/** repetitor/bin/repetitor on Linux, repetitor\repetitor.exe on Windows, repetitor.app/Contents/MacOS/repetitor on macOS. */
+val jpackageImage by tasks.registering(Exec::class) {
+    val lib = tasks.installDist.map { it.destinationDir.resolve("lib") }
+    dependsOn(tasks.installDist)
+    inputs.dir(lib)
+    inputs.property("jdk", jdk.map { it.toString() })
+    outputs.dir(imageDir)
+    // jpackage on macOS does not accept a version that starts with 0. repetitor itself takes its version from the jar.
+    val appVersion = version.toString().let { if (os.isMacOsX && it.startsWith("0.")) "1.0.0" else it }
+    val image = imageDir.get().asFile
+    doFirst { image.deleteRecursively() } // jpackage does not overwrite
+    executable = jdk.get().file("bin/jpackage" + if (os.isWindows) ".exe" else "").toString()
+    args("--type", "app-image", "--name", "repetitor", "--app-version", appVersion, "--dest", image)
+    args("--input", lib.get(), "--main-jar", tasks.jar.get().archiveFileName.get(), "--main-class", application.mainClass.get())
+    // From jdeps --print-module-deps; jdk.unsupported is for sun.misc.Unsafe, which libraries look up by name.
+    args("--add-modules", "java.base,java.desktop,java.management,java.sql,jdk.unsupported")
+    if (os.isWindows) args("--win-console")
+}
+
+val zipBundle by tasks.registering(Zip::class) {
+    from(jpackageImage)
+    destinationDirectory.set(packagesDir)
+    archiveFileName.set("$bundleName.zip")
+}
+
+/** With tar itself, as Gradle's Tar follows symbolic links instead of keeping them. */
+val tarBundle by tasks.registering(Exec::class) {
+    dependsOn(jpackageImage)
+    val archive = packagesDir.get().file("$bundleName.tar.gz").asFile
+    inputs.dir(imageDir)
+    outputs.file(archive)
+    doFirst { archive.parentFile.mkdirs() }
+    commandLine("tar", "-czf", archive, "-C", imageDir.get().asFile, if (os.isMacOsX) "repetitor.app" else "repetitor")
+}
+
+tasks.register("packageBundle") {
+    group = "distribution"
+    description = "Makes an archive of repetitor with its own Java runtime, for this operating system."
+    dependsOn(if (os.isWindows) zipBundle else tarBundle)
+}

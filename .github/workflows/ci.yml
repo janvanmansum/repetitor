@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch: # makes the bundles too, without a release
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew build
+      - name: Keep the test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-${{ matrix.os }}
+          path: '*/build/reports/tests'
+
+  package:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: # jpackage only makes bundles for the system it runs on
+          - { os: ubuntu-latest, launcher: repetitor/bin/repetitor }
+          - { os: windows-latest, launcher: repetitor/repetitor.exe }
+          - { os: macos-latest, launcher: repetitor.app/Contents/MacOS/repetitor } # Apple Silicon
+          - { os: macos-15-intel, launcher: repetitor.app/Contents/MacOS/repetitor }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew packageBundle
+      - name: Try the bundle
+        env:
+          LAUNCHER: ${{ matrix.launcher }}
+        run: |
+          mkdir try
+          case "$RUNNER_OS" in
+            Windows) 7z x -otry cli/build/packages/*.zip ;;
+            *) tar -xzf cli/build/packages/*.tar.gz -C try ;;
+          esac
+          unset JAVA_HOME
+          "try/$LAUNCHER" --help
+          "try/$LAUNCHER" config --init
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bundle-${{ matrix.os }}
+          path: cli/build/packages/*
+          if-no-files-found: error
+
+  release:
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag must be the version in build.gradle.kts
+        run: grep -qF "version = \"${GITHUB_REF_NAME#v}\"" build.gradle.kts
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew distZip
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bundle-*
+          path: bundles
+          merge-multiple: true
+      - name: Make a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
+            bundles/* cli/build/distributions/*-java21.zip

@@ -28,8 +28,9 @@ class SettingsTest {
 
     @Test
     fun `absolute dirs are kept`() {
-        val absolute = settings.copy(outputDir = "/data/mp3", renderSettingsDir = "~/rendered")
-        assertEquals(Path("/data/mp3"), absolute.outputPath)
+        val mp3 = Path("/data/mp3").toAbsolutePath() // with a drive letter on Windows
+        val absolute = settings.copy(outputDir = mp3.toString(), renderSettingsDir = "~/rendered")
+        assertEquals(mp3, absolute.outputPath)
         assertEquals(Path(home, "rendered"), absolute.renderSettingsPath)
     }
 

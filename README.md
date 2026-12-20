@@ -20,7 +20,20 @@ Stemmen worden herkend aan het instrument (alles wat in MuseScore een `voice.*`-
 ```shell
 ./gradlew installDist        # -> cli/build/install/repetitor/bin/repetitor
 ./gradlew test
+./gradlew packageBundle      # -> cli/build/packages/: repetitor met een eigen Java, voor dit besturingssysteem
 ```
+
+### Een versie uitbrengen
+
+GitHub Actions (`.github/workflows/ci.yml`) draait bij elke push de tests op Linux, Windows en macOS. Voor een nieuwe
+versie: pas `version` in `build.gradle.kts` aan, commit, en push een tag met hetzelfde nummer:
+
+```shell
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+Dan worden de bundels voor alle systemen gemaakt en klaargezet als concept-release op GitHub. Controleer die en
+publiceer hem daar zelf. Met "Run workflow" op GitHub maak je de bundels zonder release, om ze te proberen.
 
 ## Gebruik
 
