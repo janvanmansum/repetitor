@@ -15,9 +15,6 @@
  */
 package repetitor.core
 
-import com.fasterxml.jackson.databind.node.ArrayNode
-import com.fasterxml.jackson.databind.node.ObjectNode
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import java.io.ByteArrayOutputStream
@@ -40,31 +37,6 @@ data class Part(val id: String, val name: String, val instrumentId: String) {
     val isGeneratedBeat: Boolean get() = name == BeatTrack.PART_NAME && instrumentId == BeatTrack.INSTRUMENT_ID
 }
 
-/** A mixer channel, as stored in audiosettings.json. */
-data class MixerTrack(
-    val partId: String,
-    val instrumentId: String,
-    val volumeDb: Double,
-    val balance: Double,
-    val mute: Boolean,
-    val solo: Boolean,
-    /** The SoundFont sound chosen in the mixer; null if none is chosen (the instrument's default) or the track is not a SoundFont. */
-    val sound: Sound?,
-    /** False for Muse Sounds and other sound libraries, whose sound repetitor cannot change. */
-    val isSoundFont: Boolean,
-)
-
-/**
- * How to change one part's mixer channel for a practice file. The gain is added to the volume
- * saved in the score, so your own balancing in MuseScore's mixer is kept.
- *
- * @param balance -1.0 (left) to 1.0 (right); null keeps the balance saved in the score
- */
-data class TrackSetting(val gainDb: Double = 0.0, val balance: Double? = null, val mute: Boolean = false, val sound: Sound? = null)
-
-/** Mixer changes, keyed by part id. Parts that are not in the map are left as they are. */
-typealias Mix = Map<String, TrackSetting>
-
 /**
  * A MuseScore 4 score (.mscz). The file is a zip archive holding the score itself (.mscx, XML) and the
  * mixer settings (audiosettings.json). Everything is read into memory; the original file is never changed.
@@ -74,94 +46,38 @@ class Score private constructor(
     private val entries: Map<String, ByteArray>,
     private val rootFile: String,
     val parts: List<Part>,
-    private val audioSettings: ObjectNode?,
+    /** The mixer settings, or null when the file has none. */
+    val audioSettings: AudioSettings?,
 ) {
     val baseName: String get() = path.name.removeSuffix(".mscz")
-    val soundProfile: String? get() = audioSettings?.get("activeSoundProfile")?.asText()
-
-    val mixerTracks: List<MixerTrack>
-        get() = audioSettings?.get("tracks")?.map { t ->
-            MixerTrack(
-                partId = t.path("partId").asText(),
-                instrumentId = t.path("instrumentId").asText(),
-                volumeDb = t.path("out").path("volumeDb").asDouble(0.0),
-                balance = t.path("out").path("balance").asDouble(0.0),
-                mute = t.path("soloMuteState").path("mute").asBoolean(false),
-                solo = t.path("soloMuteState").path("solo").asBoolean(false),
-                sound = t.path("in").path("resourceMeta").path("attributes").let { a ->
-                    a.path("presetProgram").asText().toIntOrNull()?.let { Sound(it, a.path("presetBank").asText().toIntOrNull() ?: 0) }
-                },
-                isSoundFont = t.path("in").path("resourceMeta").path("type").asText("fluid_soundfont") == SOUND_FONT_TYPE,
-            )
-        } ?: emptyList()
+    val soundProfile: String? get() = audioSettings?.soundProfile
+    val mixerTracks: List<MixerTrack> get() = audioSettings?.tracks ?: emptyList()
 
     /** The score itself (.mscx, XML). */
     val scoreXml: ByteArray get() = entries.getValue(rootFile)
-
-    /** The mixer settings (audiosettings.json), or null when the file has none. */
-    val audioSettingsCopy: ObjectNode? get() = audioSettings?.deepCopy()
 
     /** A value from the style of the score, or null when it is not there. */
     internal fun styleValue(name: String): String? = entries.entries.firstOrNull { it.key.endsWith(".mss") && '/' !in it.key }
         ?.let { parseXml(it.value).documentElement.getElementsByTagName(name).item(0)?.textContent?.trim() }
 
     /** A copy of this score (same path) with a new .mscx and, if given, new mixer settings. Nothing is written to disk. */
-    fun with(scoreXml: ByteArray, audioSettings: ObjectNode? = this.audioSettings): Score {
-        val changed = entries + (rootFile to scoreXml) +
-            (audioSettings?.let { mapOf(AUDIO_SETTINGS to mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(it)) } ?: emptyMap())
-        return fromEntries(path, changed)
-    }
+    fun with(scoreXml: ByteArray, audioSettings: AudioSettings? = this.audioSettings): Score =
+        fromEntries(path, entries + (rootFile to scoreXml) + entry(audioSettings))
 
     /**
-     * Returns the bytes of a new .mscz that is this score with [mix] applied. Solo is switched off on every channel.
+     * Returns the bytes of a new .mscz that is this score with [mix] applied (see [AudioSettings.withMix]).
      * The parts made in MuseScore (File > Parts) are left out: they are not needed for an export, and MuseScore crashes
      * when they have other measures than the score, as after adding or removing some.
      */
     fun withMix(mix: Mix): ByteArray {
-        val settings = audioSettings?.deepCopy()
-            ?: throw RepetitorException("$path has no $AUDIO_SETTINGS. Open it in MuseScore 4 and save it once.")
-        val tracks = settings.get("tracks") as? ArrayNode
-            ?: throw RepetitorException("$AUDIO_SETTINGS in $path has no tracks")
-        for (node in tracks) {
-            val track = node as ObjectNode
-            val soloMute = track.objectProperty("soloMuteState")
-            soloMute.put("solo", false)
-            val setting = mix[track.path("partId").asText()] ?: continue
-            val out = track.objectProperty("out")
-            // MuseScore applies a mute a moment after the export starts, so without this the first notes are heard.
-            val volume = if (setting.mute) MIN_VOLUME_DB else out.path("volumeDb").asDouble(0.0) + setting.gainDb
-            out.put("volumeDb", volume.coerceIn(MIN_VOLUME_DB, MAX_VOLUME_DB))
-            setting.balance?.let { out.put("balance", it.coerceIn(-1.0, 1.0)) }
-            soloMute.put("mute", setting.mute)
-            setting.sound?.let { setSound(track, it) }
-        }
-        val json = mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(settings)
-        return zip(entries.filterKeys { !it.startsWith(EXCERPTS) } + (AUDIO_SETTINGS to json))
-    }
-
-    /** Chooses a SoundFont sound for a track, as MuseScore's mixer does. Tracks that use Muse Sounds are left alone. */
-    private fun setSound(track: ObjectNode, sound: Sound) {
-        val meta = track.path("in").path("resourceMeta") as? ObjectNode ?: return
-        if (meta.path("type").asText() != SOUND_FONT_TYPE) return
-        val attributes = meta.objectProperty("attributes")
-        val soundFont = attributes.path("soundFontName").asText().ifEmpty { meta.path("id").asText().substringBefore('\\') }
-        attributes.put("presetBank", "${sound.bank}")
-        attributes.put("presetProgram", "${sound.program}")
-        attributes.put("presetName", sound.name)
-        meta.put("id", "$soundFont\\${sound.bank}\\${sound.program}")
+        val settings = audioSettings
+            ?: throw RepetitorException("$path has no ${AudioSettings.FILE_NAME}. Open it in MuseScore 4 and save it once.")
+        return zip(entries.filterKeys { !it.startsWith(EXCERPTS) } + entry(settings.withMix(mix)))
     }
 
     companion object {
-        const val AUDIO_SETTINGS = "audiosettings.json"
         /** The directory in the .mscz with the parts made in MuseScore. */
         private const val EXCERPTS = "Excerpts/"
-        private const val SOUND_FONT_TYPE = "fluid_soundfont"
-
-        /** The range of MuseScore's mixer faders. */
-        const val MIN_VOLUME_DB = -60.0
-        const val MAX_VOLUME_DB = 12.0
-
-        private val mapper = jacksonObjectMapper()
 
         fun open(path: Path): Score {
             if (!Files.isRegularFile(path)) throw RepetitorException("Not a file: $path")
@@ -176,9 +92,13 @@ class Score private constructor(
         private fun fromEntries(path: Path, entries: Map<String, ByteArray>): Score {
             val mscx = findRootFile(entries) ?: throw RepetitorException("$path contains no .mscx score")
             val parts = parseParts(entries.getValue(mscx))
-            val audio = entries[AUDIO_SETTINGS]?.let { mapper.readTree(it) as? ObjectNode }
+            val audio = entries[AudioSettings.FILE_NAME]?.let { AudioSettings.parse(it, path) }
             return Score(path, entries, mscx, parts, audio)
         }
+
+        /** The mixer settings as a file in the .mscz; none when there are no settings. */
+        private fun entry(audioSettings: AudioSettings?): Map<String, ByteArray> =
+            audioSettings?.let { mapOf(AudioSettings.FILE_NAME to it.toBytes()) } ?: emptyMap()
 
         private fun readZip(path: Path): Map<String, ByteArray> =
             ZipFile(path.toFile()).use { zip ->
@@ -232,8 +152,6 @@ internal fun parseXml(xml: ByteArray): Document {
 /** The top-level <Score> element of an .mscx document. */
 internal fun Document.scoreElement(): Element =
     documentElement.children("Score").firstOrNull() ?: throw RepetitorException("No <Score> element in the .mscx file")
-
-private fun ObjectNode.objectProperty(name: String): ObjectNode = get(name) as? ObjectNode ?: putObject(name)
 
 internal fun Element.children(name: String): List<Element> {
     val nodes = childNodes

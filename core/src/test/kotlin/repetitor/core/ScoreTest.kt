@@ -93,7 +93,7 @@ class ScoreTest {
         Files.write(copy, Score.open(testScore(dir)).withMix(mapOf("1" to TrackSetting(mute = true))))
         val track = Score.open(copy).mixerTracks.first { it.partId == "1" }
         track.mute.shouldBeTrue()
-        track.volumeDb shouldBe Score.MIN_VOLUME_DB
+        track.volumeDb shouldBe AudioSettings.MIN_VOLUME_DB
     }
 
     @Test
@@ -126,7 +126,7 @@ class ScoreTest {
 
         tracks.getValue("1").volumeDb shouldBe -18.0
         tracks.getValue("1").balance shouldBe 0.5
-        tracks.getValue("2").volumeDb shouldBe Score.MAX_VOLUME_DB
+        tracks.getValue("2").volumeDb shouldBe AudioSettings.MAX_VOLUME_DB
         tracks.getValue("2").solo.shouldBeFalse()
         tracks.getValue("3").mute.shouldBeTrue()
         withClue("channels not in the mix stay as they were") { tracks.getValue("999").mute.shouldBeTrue() }

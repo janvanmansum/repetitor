@@ -15,7 +15,6 @@
  */
 package repetitor.core
 
-import com.fasterxml.jackson.databind.node.ArrayNode
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import java.io.ByteArrayOutputStream
@@ -32,7 +31,7 @@ internal class ScoreEdit(private val score: Score) {
     val doc: Document = parseXml(score.scoreXml)
     val scoreElement: Element = doc.scoreElement()
     val division: Int = scoreElement.childText("Division")?.toIntOrNull() ?: 480
-    private val audio = score.audioSettingsCopy
+    private var audio = score.audioSettings
 
     init {
         if (scoreElement.children("Part").isEmpty() || scoreElement.children("Staff").isEmpty()) {
@@ -70,12 +69,7 @@ internal class ScoreEdit(private val score: Score) {
             scoreElement.insertBefore(staff, after)
             after = staff.nextSibling
         }
-        (audio?.get("tracks") as? ArrayNode)?.addObject()?.apply {
-            put("partId", partId)
-            put("instrumentId", mixerInstrumentId)
-            putObject("out").put("volumeDb", 0.0).put("balance", 0.0)
-            putObject("soloMuteState").put("mute", false).put("solo", false)
-        }
+        audio = audio?.withTrack(partId, mixerInstrumentId)
         return partId
     }
 
