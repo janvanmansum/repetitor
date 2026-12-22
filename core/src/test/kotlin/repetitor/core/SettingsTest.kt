@@ -51,7 +51,7 @@ class SettingsTest {
     }
 
     @Test
-    fun `auto finds MuseScore`() {
+    fun `auto means no configured MuseScore path`() {
         settings.museScorePath.shouldBeNull()
         settings.copy(musescore = "/opt/mscore").museScorePath shouldBe "/opt/mscore"
     }

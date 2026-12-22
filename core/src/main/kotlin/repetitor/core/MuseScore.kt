@@ -18,12 +18,8 @@ package repetitor.core
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
-import kotlin.io.path.isExecutable
 import kotlin.io.path.isRegularFile
-import kotlin.io.path.listDirectoryEntries
-import kotlin.io.path.name
 import kotlin.io.path.readLines
 
 data class ExportJob(val input: Path, val output: Path)
@@ -98,59 +94,11 @@ class MuseScore(val executable: Path) {
             }
         }
 
-        private val home = System.getProperty("user.home")
-
         /** Uses [configured] if given, else the MUSESCORE environment variable, else searches the usual places. */
-        fun locate(configured: String? = null): MuseScore {
-            val explicit = configured ?: System.getenv("MUSESCORE")
-            if (explicit != null) {
-                val path = Path(explicit.replaceFirst(Regex("^~"), Regex.escapeReplacement(home)))
-                if (!path.isRegularFile()) throw RepetitorException("MuseScore not found at $path")
-                return MuseScore(path)
-            }
-            return candidates().firstOrNull()?.let(::MuseScore) ?: throw RepetitorException(
-                "MuseScore Studio 4 not found. Set 'musescore:' in ${Settings.path()}, " +
-                    "set the MUSESCORE environment variable, or use --musescore."
-            )
-        }
+        fun locate(configured: String? = null): MuseScore = MuseScore(MuseScoreFinder().locate(configured))
 
         /** All MuseScore executables found, best first: the ones on the PATH, then the newest installed version. */
-        fun candidates(): List<Path> = (onPath() + installed()).filter { it.isRegularFile() && it.isExecutable() }.distinct()
-
-        private fun onPath(): List<Path> {
-            val names = when (os) {
-                Os.WINDOWS -> listOf("MuseScore4.exe")
-                Os.MAC -> listOf("mscore")
-                Os.LINUX -> listOf("mscore4portable", "musescore4", "mscore", "musescore")
-            }
-            val dirs = System.getenv("PATH").orEmpty().split(java.io.File.pathSeparator).filter { it.isNotBlank() }
-            return dirs.flatMap { dir -> names.map { Path(dir, it) } }
-        }
-
-        private fun installed(): List<Path> = when (os) {
-            Os.WINDOWS -> listOfNotNull(System.getenv("ProgramFiles"), System.getenv("ProgramFiles(x86)")).flatMap { dir ->
-                listOf("MuseScore Studio 4", "MuseScore 4").map { Path(dir, it, "bin", "MuseScore4.exe") }
-            }
-            Os.MAC -> listOf("/Applications", "$home/Applications").flatMap { dir ->
-                listOf("MuseScore Studio 4.app", "MuseScore 4.app").map { Path(dir, it, "Contents", "MacOS", "mscore") }
-            }
-            Os.LINUX -> listOf("/opt/musescore", "/opt", "$home/Applications", "$home/bin", "$home/.local/bin", "$home/Downloads")
-                .map(::Path)
-                .filter { Files.isDirectory(it) }
-                .flatMap { dir -> dir.listDirectoryEntries().filter { isMuseScoreAppImage(it.name) } }
-                .sortedWith { a, b -> versionComparator.compare(versionOf(b.name), versionOf(a.name)) } // newest first
-        }
-
-        private fun isMuseScoreAppImage(name: String) =
-            name.startsWith("MuseScore", ignoreCase = true) && name.endsWith(".AppImage", ignoreCase = true)
-
-        /** "MuseScore-Studio-4.7.6.261022093-x86_64.AppImage" -> [4, 7, 6, 261022093] */
-        internal fun versionOf(name: String): List<Long> =
-            Regex("""\d+(\.\d+)+""").find(name)?.value?.split('.')?.map { it.toLong() } ?: emptyList()
-
-        internal val versionComparator = Comparator<List<Long>> { a, b ->
-            a.zip(b).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: a.size.compareTo(b.size)
-        }
+        fun candidates(): List<Path> = MuseScoreFinder().candidates()
     }
 }
 

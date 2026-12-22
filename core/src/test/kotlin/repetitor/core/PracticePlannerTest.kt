@@ -176,17 +176,6 @@ class PracticePlannerTest {
     }
 
     @Test
-    fun `newest MuseScore version first`() {
-        val names = listOf(
-            "MuseScore-Studio-4.6.5.253511702-x86_64.AppImage",
-            "MuseScore-Studio-4.7.6.261022093-x86_64.AppImage",
-            "MuseScore-Studio-4.7.10.1-x86_64.AppImage",
-        )
-        val sorted = names.sortedWith { a, b -> MuseScore.versionComparator.compare(MuseScore.versionOf(b), MuseScore.versionOf(a)) }
-        sorted shouldBe listOf(names[2], names[1], names[0])
-    }
-
-    @Test
     fun `sounds come from the settings, unless the score's sounds are asked for`() {
         val score = Score.open(testScore(dir))
         val soprano = score.parts.first { it.name == "Soprano" }
