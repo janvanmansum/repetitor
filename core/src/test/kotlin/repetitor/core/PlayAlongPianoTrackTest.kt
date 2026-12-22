@@ -42,7 +42,7 @@ class PlayAlongPianoTrackTest {
         PlayAlongPianoTrack.voiceOf(soprano).shouldBeNull()
         withPiano.mixerTracks.single { it.partId == piano.id }.instrumentId shouldBe "piano"
 
-        val staves = parseXml(withPiano.scoreXml).scoreElement().children("Staff")
+        val staves = withPiano.scoreXml.scoreElement().children("Staff")
         staves.map { it.getAttribute("id") } shouldBe listOf("1", "2", "3")
         val copy = staves.last()
         val children = (0 until copy.childNodes.length).map { copy.childNodes.item(it) }.filterIsInstance<org.w3c.dom.Element>()

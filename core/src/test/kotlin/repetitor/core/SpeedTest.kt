@@ -95,7 +95,7 @@ class SpeedTest {
     }
 
     private fun tags(score: Score, name: String): List<String> =
-        parseXml(score.scoreXml).getElementsByTagName(name).let { n -> (0 until n.length).map { n.item(it).textContent } }
+        score.scoreXml.document().getElementsByTagName(name).let { n -> (0 until n.length).map { n.item(it).textContent } }
 
     private fun score(measures: String, style: String? = null): Score {
         val xml = """<museScore version="4.60"><Score><Division>480</Division><Part id="1"><Staff/><trackName>Soprano</trackName>

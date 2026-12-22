@@ -27,7 +27,6 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import java.nio.file.Files
-import java.nio.file.Path
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.AfterTest
@@ -118,7 +117,7 @@ class DynamicsTest {
         }
     }
 
-    private fun staff(score: Score, index: Int): Element = parseXml(score.scoreXml).scoreElement().children("Staff")[index]
+    private fun staff(score: Score, index: Int): Element = score.scoreXml.scoreElement().children("Staff")[index]
 
     @Test
     fun `fractions`() {

@@ -88,7 +88,7 @@ object BeatTrack {
     }
 
     /** The time signatures used in the score, in order of appearance. */
-    fun meters(score: Score): List<Meter> = measures(parseXml(score.scoreXml).scoreElement()).map { it.meter }.distinct()
+    fun meters(score: Score): List<Meter> = measures(score.scoreXml.scoreElement()).map { it.meter }.distinct()
 
     /** A copy of [score] with a beat part added as the last part. */
     fun addTo(score: Score, overrides: Map<String, String> = emptyMap()): Score {

@@ -86,7 +86,7 @@ class BeatTrackTest {
         val channel = withBeat.mixerTracks.single { it.partId == "3" }
         channel.volumeDb shouldBe 0.0
 
-        val scoreElement = parseXml(withBeat.scoreXml).scoreElement()
+        val scoreElement = withBeat.scoreXml.scoreElement()
         val staves = scoreElement.children("Staff")
         staves.map { it.getAttribute("id") } shouldBe listOf("1", "2", "3")
         val measures = staves.last().children("Measure")

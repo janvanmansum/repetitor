@@ -33,9 +33,9 @@ class LeadMeasuresTest {
     @AfterTest
     fun cleanUp() { dir.toFile().deleteRecursively() }
 
-    private fun staves(score: Score) = parseXml(score.scoreXml).scoreElement().children("Staff").map { it.children("Measure") }
+    private fun staves(score: Score) = score.scoreXml.scoreElement().children("Staff").map { it.children("Measure") }
     private fun lengths(measures: List<Element>) = measures.map { it.getAttribute("len") }
-    private fun changed(change: (String) -> String) = score.with(change(score.scoreXml.toString(Charsets.UTF_8)).toByteArray())
+    private fun changed(change: (String) -> String) = score.with(ScoreXml(change(score.scoreXml.toBytes().toString(Charsets.UTF_8)).toByteArray()))
 
     @Test
     fun `without extra measures the score is not changed`() {

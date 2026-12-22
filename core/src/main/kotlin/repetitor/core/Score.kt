@@ -15,27 +15,15 @@
  */
 package repetitor.core
 
-import org.w3c.dom.Document
-import org.w3c.dom.Element
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
-import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.io.path.name
 
 class RepetitorException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
-
-/** A part of the score (one instrument or voice), as listed in the .mscx file. */
-data class Part(val id: String, val name: String, val instrumentId: String) {
-    /** MuseScore gives every vocal instrument an id that starts with "voice." (voice.soprano, voice.alto, ...). */
-    val isVoice: Boolean get() = instrumentId.startsWith("voice.")
-
-    /** The beat track that repetitor adds; see [BeatTrack]. */
-    val isGeneratedBeat: Boolean get() = name == BeatTrack.PART_NAME && instrumentId == BeatTrack.INSTRUMENT_ID
-}
 
 /**
  * A MuseScore 4 score (.mscz). The file is a zip archive holding the score itself (.mscx, XML) and the
@@ -45,24 +33,23 @@ class Score private constructor(
     val path: Path,
     private val entries: Map<String, ByteArray>,
     private val rootFile: String,
-    val parts: List<Part>,
+    /** The score itself: the parts and the music. */
+    val scoreXml: ScoreXml,
     /** The mixer settings, or null when the file has none. */
     val audioSettings: AudioSettings?,
 ) {
+    val parts: List<Part> get() = scoreXml.parts
     val baseName: String get() = path.name.removeSuffix(".mscz")
     val soundProfile: String? get() = audioSettings?.soundProfile
     val mixerTracks: List<MixerTrack> get() = audioSettings?.tracks ?: emptyList()
-
-    /** The score itself (.mscx, XML). */
-    val scoreXml: ByteArray get() = entries.getValue(rootFile)
 
     /** A value from the style of the score, or null when it is not there. */
     internal fun styleValue(name: String): String? = entries.entries.firstOrNull { it.key.endsWith(".mss") && '/' !in it.key }
         ?.let { parseXml(it.value).documentElement.getElementsByTagName(name).item(0)?.textContent?.trim() }
 
     /** A copy of this score (same path) with a new .mscx and, if given, new mixer settings. Nothing is written to disk. */
-    fun with(scoreXml: ByteArray, audioSettings: AudioSettings? = this.audioSettings): Score =
-        fromEntries(path, entries + (rootFile to scoreXml) + entry(audioSettings))
+    fun with(scoreXml: ScoreXml, audioSettings: AudioSettings? = this.audioSettings): Score =
+        Score(path, entries + (rootFile to scoreXml.toBytes()) + entry(audioSettings), rootFile, scoreXml, audioSettings)
 
     /**
      * Returns the bytes of a new .mscz that is this score with [mix] applied (see [AudioSettings.withMix]).
@@ -90,10 +77,9 @@ class Score private constructor(
         }
 
         private fun fromEntries(path: Path, entries: Map<String, ByteArray>): Score {
-            val mscx = findRootFile(entries) ?: throw RepetitorException("$path contains no .mscx score")
-            val parts = parseParts(entries.getValue(mscx))
+            val rootFile = findRootFile(entries) ?: throw RepetitorException("$path contains no .mscx score")
             val audio = entries[AudioSettings.FILE_NAME]?.let { AudioSettings.parse(it, path) }
-            return Score(path, entries, mscx, parts, audio)
+            return Score(path, entries, rootFile, ScoreXml(entries.getValue(rootFile)), audio)
         }
 
         /** The mixer settings as a file in the .mscz; none when there are no settings. */
@@ -126,37 +112,5 @@ class Score private constructor(
             return fromContainer?.takeIf { it in entries }
                 ?: entries.keys.firstOrNull { it.endsWith(".mscx") && '/' !in it }
         }
-
-        private fun parseParts(xml: ByteArray): List<Part> {
-            val score = parseXml(xml).scoreElement()
-            return score.children("Part").map { part ->
-                val id = part.getAttribute("id")
-                val instrument = part.children("Instrument").firstOrNull()
-                Part(
-                    id = id,
-                    name = part.childText("trackName") ?: instrument?.childText("longName") ?: "Part $id",
-                    instrumentId = instrument?.childText("instrumentId") ?: "",
-                )
-            }
-        }
     }
 }
-
-internal fun parseXml(xml: ByteArray): Document {
-    val factory = DocumentBuilderFactory.newInstance().apply {
-        setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-    }
-    return factory.newDocumentBuilder().parse(xml.inputStream())
-}
-
-/** The top-level <Score> element of an .mscx document. */
-internal fun Document.scoreElement(): Element =
-    documentElement.children("Score").firstOrNull() ?: throw RepetitorException("No <Score> element in the .mscx file")
-
-internal fun Element.children(name: String): List<Element> {
-    val nodes = childNodes
-    return (0 until nodes.length).map { nodes.item(it) }.filterIsInstance<Element>().filter { it.tagName == name }
-}
-
-internal fun Element.childText(name: String): String? =
-    children(name).firstOrNull()?.textContent?.trim()?.takeIf { it.isNotEmpty() }

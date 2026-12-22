@@ -44,17 +44,17 @@ class FragmentTest {
 
     /** A score in 4/4 with these measures in the first staff; "x" for the number of the measure times 10 as pitches. */
     private fun score(vararg measures: String): Score {
-        val xml = template.scoreXml.toString(Charsets.UTF_8)
+        val xml = template.scoreXml.toBytes().toString(Charsets.UTF_8)
         val staff = measures.joinToString("") { if (it.startsWith("<Measure")) it else "<Measure><voice>$it</voice></Measure>" }
-        return template.with((xml.substringBefore("""<Staff id="1">""") + """<Staff id="1">$staff</Staff>""" +
-            """<Staff id="2">${emptyMeasure.repeat(measures.size)}</Staff></Score></museScore>""").toByteArray())
+        return template.with(ScoreXml((xml.substringBefore("""<Staff id="1">""") + """<Staff id="1">$staff</Staff>""" +
+            """<Staff id="2">${emptyMeasure.repeat(measures.size)}</Staff></Score></museScore>""").toByteArray()))
     }
 
     private fun fragment(start: Int? = null, startBeat: String? = null, end: Int? = null, endBefore: String? = null, held: String? = null) =
         FragmentConfig("F", start, startBeat?.toBigDecimal(), end, endBefore?.toBigDecimal(), held)
 
     private fun measures(score: Score, staff: Int = 0) =
-        parseXml(score.scoreXml).scoreElement().children("Staff")[staff].children("Measure")
+        score.scoreXml.scoreElement().children("Staff")[staff].children("Measure")
 
     /** "60:quarter" for a note, "-:quarter" for a rest, with "." for a dot. */
     private fun Element.content(): List<String> = children("voice").flatMap { it.children() }.filter { it.tagName == "Chord" || it.tagName == "Rest" }.map { c ->
@@ -218,7 +218,7 @@ class FragmentTest {
     fun `measures have the numbers MuseScore shows`() {
         val pickup = """<Measure len="1/4"><irregular>1</irregular><voice>$sig${note("quarter", 1)}</voice></Measure>"""
         val numbered = score(pickup, quarters(10), "<Measure><noOffset>5</noOffset><voice>${quarters(20)}</voice></Measure>", quarters(30))
-        fun numbers(s: Score) = Fragment.measureNumbers(parseXml(s.scoreXml).scoreElement(), 1920)
+        fun numbers(s: Score) = Fragment.measureNumbers(s.scoreXml.scoreElement(), 1920)
         numbers(numbered) shouldBe listOf(1, 1, 7, 8)
         withClue("with the pickup") { measures(Fragment.cut(numbered, fragment(1)).score).size shouldBe 4 }
         measures(Fragment.cut(numbered, fragment(1, "4")).score).first().content() shouldBe listOf("1:quarter")
@@ -315,9 +315,9 @@ class FragmentTest {
 
     /** [plain], or another score, with these measures in the second staff, the piano, too. */
     private fun withPiano(score: Score, vararg measures: String): Score {
-        val xml = score.scoreXml.toString(Charsets.UTF_8)
-        return score.with((xml.substringBefore("""<Staff id="2">""") + """<Staff id="2">""" +
-            measures.joinToString("") { "<Measure><voice>$it</voice></Measure>" } + "</Staff></Score></museScore>").toByteArray())
+        val xml = score.scoreXml.toBytes().toString(Charsets.UTF_8)
+        return score.with(ScoreXml((xml.substringBefore("""<Staff id="2">""") + """<Staff id="2">""" +
+            measures.joinToString("") { "<Measure><voice>$it</voice></Measure>" } + "</Staff></Score></museScore>").toByteArray()))
     }
 
     private fun override(start: Int? = null, startBeat: String? = null, end: Int? = null, endBefore: String? = null, held: String? = null, skip: Boolean? = null) =

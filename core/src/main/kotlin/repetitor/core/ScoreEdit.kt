@@ -17,18 +17,13 @@ package repetitor.core
 
 import org.w3c.dom.Document
 import org.w3c.dom.Element
-import java.io.ByteArrayOutputStream
-import javax.xml.transform.OutputKeys
-import javax.xml.transform.TransformerFactory
-import javax.xml.transform.dom.DOMSource
-import javax.xml.transform.stream.StreamResult
 
 /**
  * Adds parts to a copy of a score. Each new part goes after the existing parts, its staves after the existing
  * staves, and it gets a mixer channel at 0 dB. Call [result] for the new score; the original is not changed.
  */
 internal class ScoreEdit(private val score: Score) {
-    val doc: Document = parseXml(score.scoreXml)
+    val doc: Document = score.scoreXml.document()
     val scoreElement: Element = doc.scoreElement()
     val division: Int = scoreElement.childText("Division")?.toIntOrNull() ?: 480
     private var audio = score.audioSettings
@@ -76,28 +71,5 @@ internal class ScoreEdit(private val score: Score) {
     /** Parses [xml] and makes it an element of [doc]. */
     fun importXml(xml: String): Element = doc.importNode(parseXml(xml.toByteArray()).documentElement, true) as Element
 
-    fun result(): Score {
-        val out = ByteArrayOutputStream()
-        TransformerFactory.newInstance().newTransformer().apply {
-            setOutputProperty(OutputKeys.ENCODING, "UTF-8")
-        }.transform(DOMSource(doc), StreamResult(out))
-        return score.with(out.toByteArray(), audio)
-    }
+    fun result(): Score = score.with(ScoreXml.of(doc), audio)
 }
-
-internal fun Document.element(name: String, vararg children: Element, text: String? = null): Element =
-    createElement(name).also { e ->
-        text?.let { e.textContent = it }
-        children.forEach { e.appendChild(it) }
-    }
-
-/** Removes, anywhere below this element, the elements for which [remove] is true. */
-internal fun Element.removeDescendants(remove: (Element) -> Boolean) {
-    val nodes = childNodes
-    for (node in (0 until nodes.length).map { nodes.item(it) }.filterIsInstance<Element>()) {
-        if (remove(node)) removeChild(node) else node.removeDescendants(remove)
-    }
-}
-
-/** XML-escapes text for use in an element or attribute. */
-internal fun xmlText(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
