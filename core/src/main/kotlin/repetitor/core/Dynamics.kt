@@ -18,6 +18,7 @@ package repetitor.core
 import org.w3c.dom.Element
 
 /** An exact fraction of a whole note: a position or a duration in the score. */
+@ConsistentCopyVisibility // copy() is private too: only of() reduces a fraction
 data class Frac private constructor(val num: Long, val den: Long) : Comparable<Frac> {
     operator fun plus(o: Frac) = of(num * o.den + o.num * den, den * o.den)
     operator fun minus(o: Frac) = of(num * o.den - o.num * den, den * o.den)
