@@ -20,9 +20,9 @@ import io.kotest.matchers.shouldBe
 import kotlin.test.Test
 
 class ScoreXmlTest {
-    private fun mscx(xml: String) = ScoreXml(compactXml(xml).toByteArray())
+    private fun scoreXml(xml: String) = ScoreXml(compactXml(xml).toByteArray())
 
-    private val mscx = mscx("""
+    private val scoreXml = scoreXml("""
         <museScore version="4.60">
           <Score>
             <Part id="1">
@@ -39,19 +39,19 @@ class ScoreXmlTest {
 
     @Test
     fun `parts without a name get the one of the instrument, or a number`() {
-        mscx.parts shouldBe listOf(Part("1", "Soprano", "voice.soprano"), Part("2", "Organ", ""), Part("3", "Part 3", ""))
+        scoreXml.parts shouldBe listOf(Part("1", "Soprano", "voice.soprano"), Part("2", "Organ", ""), Part("3", "Part 3", ""))
     }
 
     @Test
     fun `changing a document does not change the score`() {
-        val document = mscx.document()
+        val document = scoreXml.document()
         document.scoreElement().let { it.removeChild(it.children("Part").first()) }
-        mscx.scoreElement().children("Part").size shouldBe 3
+        scoreXml.scoreElement().children("Part").size shouldBe 3
         ScoreXml.of(document).parts.map { it.id } shouldBe listOf("2", "3")
     }
 
     @Test
     fun `a file without a score is refused`() {
-        shouldThrow<RepetitorException> { mscx("<museScore/>") }.message shouldBe "No <Score> element in the .mscx file"
+        shouldThrow<RepetitorException> { scoreXml("<museScore/>") }.message shouldBe "No <Score> element in the .mscx file"
     }
 }
