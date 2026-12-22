@@ -134,18 +134,56 @@ class BeatTrackTest {
 
 /** A score with Soprano and Piano, a pickup of 1/4 in 3/4, one full 3/4 measure and one 2/4 measure. */
 internal fun scoreWithMeasures(dir: Path): Path {
-    fun part(id: Int, name: String, instrument: String) =
-        """<Part id="$id"><Staff/><trackName>$name</trackName><Instrument id="x"><instrumentId>$instrument</instrumentId></Instrument></Part>"""
-    val staff1 = """
-        <Staff id="1">
-          <VBox/>
-          <Measure len="1/4"><eid>m1</eid><startRepeat/><voice><TimeSig><sigN>3</sigN><sigD>4</sigD></TimeSig><Tempo><tempo>2</tempo></Tempo><Chord><durationType>quarter</durationType><Lyrics><text>la</text></Lyrics><Note><pitch>72</pitch></Note></Chord></voice></Measure>
-          <Measure><voice><Rest><durationType>measure</durationType><duration>3/4</duration></Rest></voice></Measure>
-          <Measure><voice><TimeSig><sigN>2</sigN><sigD>4</sigD></TimeSig><Rest><durationType>measure</durationType><duration>2/4</duration></Rest></voice></Measure>
-        </Staff>"""
-    val staff2 = """<Staff id="2"><Measure len="1/4"><voice/></Measure><Measure><voice/></Measure><Measure><voice/></Measure></Staff>"""
-    val mscx = """<?xml version="1.0" encoding="UTF-8"?><museScore version="4.60"><Score><Division>480</Division>""" +
-        part(1, "Soprano", "voice.soprano") + part(2, "Piano", "keyboard.piano") + staff1 + staff2 + "</Score></museScore>"
+    val mscx = compactXml("""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <museScore version="4.60">
+          <Score>
+            <Division>480</Division>
+            <Part id="1">
+              <Staff/>
+              <trackName>Soprano</trackName>
+              <Instrument id="x"><instrumentId>voice.soprano</instrumentId></Instrument>
+            </Part>
+            <Part id="2">
+              <Staff/>
+              <trackName>Piano</trackName>
+              <Instrument id="x"><instrumentId>keyboard.piano</instrumentId></Instrument>
+            </Part>
+            <Staff id="1">
+              <VBox/>
+              <Measure len="1/4">
+                <eid>m1</eid>
+                <startRepeat/>
+                <voice>
+                  <TimeSig><sigN>3</sigN><sigD>4</sigD></TimeSig>
+                  <Tempo><tempo>2</tempo></Tempo>
+                  <Chord>
+                    <durationType>quarter</durationType>
+                    <Lyrics><text>la</text></Lyrics>
+                    <Note><pitch>72</pitch></Note>
+                  </Chord>
+                </voice>
+              </Measure>
+              <Measure>
+                <voice>
+                  <Rest><durationType>measure</durationType><duration>3/4</duration></Rest>
+                </voice>
+              </Measure>
+              <Measure>
+                <voice>
+                  <TimeSig><sigN>2</sigN><sigD>4</sigD></TimeSig>
+                  <Rest><durationType>measure</durationType><duration>2/4</duration></Rest>
+                </voice>
+              </Measure>
+            </Staff>
+            <Staff id="2">
+              <Measure len="1/4"><voice/></Measure>
+              <Measure><voice/></Measure>
+              <Measure><voice/></Measure>
+            </Staff>
+          </Score>
+        </museScore>
+    """)
     val tracks = listOf("1", "2").map { mapOf("partId" to it, "out" to mapOf("volumeDb" to 0.0)) }
     val audio = jacksonObjectMapper().writeValueAsBytes(mapOf("tracks" to tracks))
     val path = dir.resolve("Measures.mscz")

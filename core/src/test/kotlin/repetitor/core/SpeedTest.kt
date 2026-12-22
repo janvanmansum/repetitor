@@ -59,20 +59,39 @@ class SpeedTest {
     @Test
     fun `a list replaces the one of the layer before, and is inherited when left out`() {
         Config.DEFAULTS.partSpeeds shouldBe speeds("100%")
-        val mine = Config.DEFAULTS.overriddenBy(load("part:\n  speeds: [100%, 0.75, 75%]\n"))
+        val mine = Config.DEFAULTS.overriddenBy(load("""
+            part:
+              speeds: [100%, 0.75, 75%]
+        """.trimIndent()))
         withClue("each once") { mine.partSpeeds shouldBe speeds("100%", "75%") }
         mine.tuttiSpeeds shouldBe speeds("100%")
-        val later = mine.overriddenBy(load("part:\n  piano: yes\ntutti:\n  speeds:\n    - 50%\n"))
+        val later = mine.overriddenBy(load("""
+            part:
+              piano: yes
+            tutti:
+              speeds:
+                - 50%
+        """.trimIndent()))
         later.partSpeeds shouldBe speeds("100%", "75%")
         later.tuttiSpeeds shouldBe speeds("50%")
     }
 
     @Test
     fun `errors in a settings file name the file and the problem`() {
-        val e = shouldThrow<RepetitorException> { load("part:\n  speeds: [70]\n") }
+        val e = shouldThrow<RepetitorException> {
+            load("""
+                part:
+                  speeds: [70]
+            """.trimIndent())
+        }
         e.message shouldContain "Stuk.repetitor.yml"
         e.message shouldEndWith "did you mean 70%?"
-        shouldThrow<RepetitorException> { PracticePlanner(Config.DEFAULTS.overriddenBy(load("tutti:\n  speeds: []\n"))) }
+        shouldThrow<RepetitorException> {
+            PracticePlanner(Config.DEFAULTS.overriddenBy(load("""
+                tutti:
+                  speeds: []
+            """.trimIndent())))
+        }
     }
 
     private fun tags(score: Score, name: String): List<String> =
@@ -95,8 +114,21 @@ class SpeedTest {
 
     @Test
     fun `tempo markings are scaled and keep their text`() {
-        val score = score("<Measure><voice>$time<Tempo><tempo>1.35</tempo><followText>1</followText><text>a</text></Tempo>$rest</voice></Measure>" +
-            "<Measure><voice><Tempo><tempo>2</tempo></Tempo>$rest</voice></Measure>")
+        val score = score("""
+            <Measure>
+              <voice>
+                $time
+                <Tempo><tempo>1.35</tempo><followText>1</followText><text>a</text></Tempo>
+                $rest
+              </voice>
+            </Measure>
+            <Measure>
+              <voice>
+                <Tempo><tempo>2</tempo></Tempo>
+                $rest
+              </voice>
+            </Measure>
+        """)
         val slow = Tempo.apply(score, Speed.parse("50%"))
         tags(slow, "tempo") shouldBe listOf("0.675", "1")
         tags(slow, "followText") shouldBe listOf("1")
@@ -109,14 +141,36 @@ class SpeedTest {
         val none = Tempo.apply(score("<Measure><voice>$time$rest</voice></Measure>"), Speed.parse("75%"))
         tags(none, "tempo") shouldBe listOf("1.5")
         tags(none, "visible") shouldBe listOf("0")
-        val later = score("<Measure><voice>$time$rest</voice></Measure><Measure><voice><Tempo><tempo>1</tempo></Tempo>$rest</voice></Measure>")
+        val later = score("""
+            <Measure>
+              <voice>
+                $time
+                $rest
+              </voice>
+            </Measure>
+            <Measure>
+              <voice>
+                <Tempo><tempo>1</tempo></Tempo>
+                $rest
+              </voice>
+            </Measure>
+        """)
         tags(Tempo.apply(later, Speed.parse("75%")), "tempo") shouldBe listOf("1.5", "0.75")
     }
 
     @Test
     fun `pauses get longer at a lower speed`() {
-        val measures = "<Measure><LayoutBreak><subtype>section</subtype></LayoutBreak><LayoutBreak><subtype>line</subtype></LayoutBreak>" +
-            "<voice>$time$rest<Breath><symbol>caesura</symbol><pause>2</pause></Breath></voice></Measure>"
+        val measures = """
+            <Measure>
+              <LayoutBreak><subtype>section</subtype></LayoutBreak>
+              <LayoutBreak><subtype>line</subtype></LayoutBreak>
+              <voice>
+                $time
+                $rest
+                <Breath><symbol>caesura</symbol><pause>2</pause></Breath>
+              </voice>
+            </Measure>
+        """
         tags(Tempo.apply(score(measures), Speed.parse("50%")), "pause").toSet() shouldBe setOf("6", "4")
         tags(Tempo.apply(score(measures, style = "1"), Speed.parse("50%")), "pause") shouldBe listOf("2", "4")
     }

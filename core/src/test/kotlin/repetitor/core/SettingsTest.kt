@@ -73,26 +73,47 @@ class SettingsTest {
 
     @Test
     fun `every setting is required`() {
-        val e = shouldThrow<RepetitorException> { load("musescore: auto\nscoresDir: ~/Koor\noutputDir:\n") }
+        val e = shouldThrow<RepetitorException> {
+            load(
+                """
+                musescore: auto
+                scoresDir: ~/Koor
+                outputDir:
+                """.trimIndent()
+            )
+        }
         e.message shouldContain ": outputDir, renderSettingsDir not set"
-        val empty = shouldThrow<RepetitorException> { load("# scoresDir: ~/Koor\n") }
+        val empty = shouldThrow<RepetitorException> { load("# scoresDir: ~/Koor") }
         empty.message shouldContain "musescore, scoresDir, outputDir, renderSettingsDir not set"
     }
 
     @Test
     fun `an unknown setting is refused, with the settings that are possible`() {
         val e = shouldThrow<RepetitorException> {
-            load("musescore: auto\nscoresDir: ~/Koor\noutputDir: _mp3\nrenderSettingsDir: _rendered\noutputdir: x\n")
+            load(
+                """
+                musescore: auto
+                scoresDir: ~/Koor
+                outputDir: _mp3
+                renderSettingsDir: _rendered
+                outputdir: x
+                """.trimIndent()
+            )
         }
-        val expected = "unknown setting \"outputdir\". Possible here: musescore, scoresDir, outputDir, renderSettingsDir"
+        val expected = """unknown setting "outputdir". Possible here: musescore, scoresDir, outputDir, renderSettingsDir"""
         e.message shouldEndWith expected
     }
 
     @Test
     fun `documents dir from user-dirs`() {
-        val text = "# XDG_DOCUMENTS_DIR=\"/nee\"\nXDG_MUSIC_DIR=\"\$HOME/Muziek\"\nXDG_DOCUMENTS_DIR=\"\$HOME/Documenten\"\n"
+        // With $$, a single $ is an ordinary character.
+        val text = $$"""
+            # XDG_DOCUMENTS_DIR="/nee"
+            XDG_MUSIC_DIR="$HOME/Muziek"
+            XDG_DOCUMENTS_DIR="$HOME/Documenten"
+            """.trimIndent()
         MuseScoreSettings.documentsDir(text) shouldBe Path(home, "Documenten")
-        MuseScoreSettings.documentsDir("XDG_DOCUMENTS_DIR=\"/data/docs\"") shouldBe Path("/data/docs")
-        MuseScoreSettings.documentsDir("XDG_MUSIC_DIR=\"/data\"").shouldBeNull()
+        MuseScoreSettings.documentsDir("""XDG_DOCUMENTS_DIR="/data/docs"""") shouldBe Path("/data/docs")
+        MuseScoreSettings.documentsDir("""XDG_MUSIC_DIR="/data"""").shouldBeNull()
     }
 }

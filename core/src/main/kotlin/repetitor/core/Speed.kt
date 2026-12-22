@@ -48,11 +48,11 @@ class Speed private constructor(private val percent: BigDecimal) {
         fun parse(text: String): Speed {
             val trimmed = text.trim()
             val number = trimmed.removeSuffix("%").trim().toBigDecimalOrNull()
-                ?: throw RepetitorException("Speed \"$text\" must be a percentage like 75% or a fraction like 0.75")
+                ?: throw RepetitorException("""Speed "$text" must be a percentage like 75% or a fraction like 0.75""")
             val percent = if (trimmed.endsWith("%")) number else number * HUNDRED
             if (percent < MIN || percent > MAX) {
                 val hint = if (!trimmed.endsWith("%") && number >= MIN && number <= MAX) "; did you mean $trimmed%?" else ""
-                throw RepetitorException("Speed \"$text\" must be from $MIN% to $MAX%$hint")
+                throw RepetitorException("""Speed "$text" must be from $MIN% to $MAX%$hint""")
             }
             // Without trailing zeros, so that 75%, 75.0% and 0.75 are equal.
             return Speed(percent.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros())

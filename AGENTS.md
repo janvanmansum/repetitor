@@ -13,6 +13,14 @@ Rules for AI agents that work on `repetitor`. How to build the project, and how 
 ## Code
 
 - Names, comments, program messages and test names are in English, with American spelling.
+- Use triple quotes (`"""`) for a string with double quotes that would otherwise have to be escaped, except when the string
+  is only a double quote: `"\""`.
+- Write text of several lines, such as the contents of a file, as a multi-line string with `trimIndent()`, not with `\n`.
+- Start a string with triple quotes with `$$"""` when the text has a literal `$`.
+- Lay out XML in a string over several lines, with indentation, such as the score in `BeatTrackTest`. Small elements
+  (`<Tempo><tempo>2</tempo></Tempo>`) and short snippets stay on one line. In tests, `compactXml` removes the white space
+  between the tags again.
+- XML that would take more than 200 lines goes in a resource file that is read, not in a string.
 - Reading scores, deciding what to make and calling MuseScore belong in `core`; `cli` has only the commands.
 - The user's score is never changed: `repetitor` works on temporary copies. Keep it that way, and try out exports on a copy
   of a score, in a temporary directory.

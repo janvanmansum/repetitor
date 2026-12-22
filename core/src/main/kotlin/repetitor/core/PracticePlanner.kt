@@ -84,7 +84,7 @@ class PracticePlanner(private val config: Config) {
         !config.beatEnabled -> "off"
         score.parts.any { it.isGeneratedBeat } -> "already added"
         else -> score.parts.firstOrNull { it.instrumentId == BeatTrack.INSTRUMENT_ID && role(it) != Role.SKIPPED }
-            ?.let { "the score has its own wood blocks (${it.name}); add \"${it.name}\" to 'skip' to use the beat track instead" }
+            ?.let { """the score has its own wood blocks (${it.name}); add "${it.name}" to 'skip' to use the beat track instead""" }
     }
 
     /** Why no piano parts are added, or null if they are. */

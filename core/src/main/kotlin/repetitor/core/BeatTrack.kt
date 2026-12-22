@@ -52,7 +52,7 @@ object BeatTrack {
         overrides[meter.toString()]?.let { spec ->
             val groups = spec.split('+').map { it.trim().toIntOrNull() ?: 0 }
             if (groups.any { it <= 0 } || groups.sum() != meter.numerator) {
-                throw RepetitorException("Beat groups \"$spec\" for $meter must be numbers that add up to ${meter.numerator}, e.g. \"3+2\"")
+                throw RepetitorException("""Beat groups "$spec" for $meter must be numbers that add up to ${meter.numerator}, e.g. "3+2"""")
             }
             return groups
         }

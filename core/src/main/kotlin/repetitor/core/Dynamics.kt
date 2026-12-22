@@ -99,14 +99,14 @@ data class DynamicsSettings(
         fun parseRange(s: String?): ClosedRange<Level>? {
             if (s == null || s.isBlank() || s.trim() == "written") return null
             val (low, high) = s.split('-').map { Level.of(it) }.takeIf { it.size == 2 && it.all { l -> l != null } }
-                ?.map { it!! } ?: throw RepetitorException("Dynamics range \"$s\" must be two levels like \"p-f\" (${Level.entries.joinToString(" ")})")
-            if (low > high) throw RepetitorException("Dynamics range \"$s\": the first level must be the softer one")
+                ?.map { it!! } ?: throw RepetitorException("""Dynamics range "$s" must be two levels like "p-f" (${Level.entries.joinToString(" ")})""")
+            if (low > high) throw RepetitorException("""Dynamics range "$s": the first level must be the softer one""")
             return low..high
         }
 
         inline fun <reified E : Enum<E>> parseEnum(name: String, s: String?, default: E): E =
             if (s == null) default else enumValues<E>().firstOrNull { it.name.equals(s.trim(), ignoreCase = true) }
-                ?: throw RepetitorException("$name must be one of ${enumValues<E>().joinToString(", ") { it.name.lowercase() }}, not \"$s\"")
+                ?: throw RepetitorException("""$name must be one of ${enumValues<E>().joinToString(", ") { it.name.lowercase() }}, not "$s"""")
     }
 }
 

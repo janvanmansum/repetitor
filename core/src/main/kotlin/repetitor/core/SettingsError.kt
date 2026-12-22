@@ -39,6 +39,6 @@ private fun unknownSetting(e: UnrecognizedPropertyException): String {
     val order = e.referringClass.getAnnotation(JsonPropertyOrder::class.java)?.value?.toList()
         ?: e.referringClass.declaredFields.map { it.name }
     val possible = e.knownPropertyIds.map { it.toString() }.sortedBy { order.indexOf(it) }
-    return "unknown setting \"${e.propertyName}\"" + (if (place.isEmpty()) "" else " in \"$place\"") +
+    return """unknown setting "${e.propertyName}"""" + (if (place.isEmpty()) "" else """ in "$place"""") +
         ". Possible here: ${possible.joinToString()}"
 }

@@ -49,14 +49,14 @@ class LeadMeasuresTest {
         for (staff in staves) lengths(staff) shouldBe listOf("", "", "1/2", "1/4", "", "", "")
         withClue("a full first measure needs no fill") {
             lengths(staves(LeadMeasures.addTo(changed {
-                it.replace("<Measure len=\"1/4\">", "<Measure>").replace("<Measure><voice><Rest>", "<Measure len=\"1/4\"><voice><Rest>")
+                it.replace("""<Measure len="1/4">""", "<Measure>").replace("<Measure><voice><Rest>", """<Measure len="1/4"><voice><Rest>""")
             }, 1, 1)).first()) shouldBe listOf("", "", "1/4", "", "")
         }
     }
 
     @Test
     fun `a short last measure is filled up`() {
-        val short = changed { it.replace("<Measure><voice><TimeSig>", "<Measure len=\"1/4\"><voice><TimeSig>") }
+        val short = changed { it.replace("<Measure><voice><TimeSig>", """<Measure len="1/4"><voice><TimeSig>""") }
         lengths(staves(LeadMeasures.addTo(short, 0, 1)).first()) shouldBe listOf("1/4", "", "1/4", "1/4", "")
     }
 
@@ -66,9 +66,9 @@ class LeadMeasuresTest {
             lengths(staves(LeadMeasures.addTo(score, leadIn, leadOut, fill = FillMeasures.ALWAYS)).first())
         filled(score) shouldBe listOf("1/2", "1/4", "", "")
         withClue("filled up once") { filled(score, leadIn = 1) shouldBe listOf("", "1/2", "1/4", "", "") }
-        val short = changed { it.replace("<Measure><voice><TimeSig>", "<Measure len=\"1/4\"><voice><TimeSig>") }
+        val short = changed { it.replace("<Measure><voice><TimeSig>", """<Measure len="1/4"><voice><TimeSig>""") }
         filled(short) shouldBe listOf("1/2", "1/4", "", "1/4", "1/4")
-        val complete = changed { it.replace("<Measure len=\"1/4\">", "<Measure>") }
+        val complete = changed { it.replace("""<Measure len="1/4">""", "<Measure>") }
         withClue("nothing to fill up") { LeadMeasures.addTo(complete, 0, 0, fill = FillMeasures.ALWAYS) shouldBeSameInstanceAs complete }
     }
 
@@ -77,7 +77,7 @@ class LeadMeasuresTest {
         val jump = "<Jump><jumpTo>start</jumpTo><playUntil>fine</playUntil><continueAt/></Jump>"
         val fine = changed {
             it.replace("<TimeSig><sigN>2</sigN><sigD>4</sigD></TimeSig>", "")
-                .replaceFirst("<Measure><voice>", "<Measure len=\"2/4\"><Marker><label>fine</label></Marker><voice>")
+                .replaceFirst("<Measure><voice>", """<Measure len="2/4"><Marker><label>fine</label></Marker><voice>""")
                 .replaceFirst("<Measure><voice>", "<Measure>$jump<voice>")
                 .replaceFirst("</Measure>", "</Measure><Measure><voice/></Measure>") // else 1/4 + 2/4 count as one measure
         }

@@ -131,7 +131,7 @@ internal class Range private constructor(
                 if (found.isEmpty()) fail("$setting $number is not in the score (measures ${numbers.min()}-${numbers.max()})")
                 if (found.last() - found.first() >= found.size) {
                     fail("$setting $number is ambiguous: the measure numbers start again in the score. Switch off " +
-                        "\"Reset measure numbers for new section\" in the properties of the section breaks in MuseScore")
+                        """"Reset measure numbers for new section" in the properties of the section breaks in MuseScore""")
                 }
                 return found.first()..found.last()
             }

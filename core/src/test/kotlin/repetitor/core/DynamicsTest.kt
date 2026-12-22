@@ -44,28 +44,53 @@ class DynamicsTest {
     private fun note(type: String) = "<Chord><durationType>$type</durationType><Note><pitch>60</pitch></Note></Chord>"
     private fun measure(vararg content: String) = "<Measure><voice>${content.joinToString("")}</voice></Measure>"
 
+    private fun hairpinStart(location: String) =
+        """<Spanner type="HairPin"><HairPin><subtype>0</subtype></HairPin><next><location>$location</location></next></Spanner>"""
+    private fun hairpinEnd(location: String) = """<Spanner type="HairPin"><prev><location>$location</location></prev></Spanner>"""
+
     /**
      * Two 4/4 measures. Soprano: p, a crescendo from beat 2 to beat 4 of measure 1, f in measure 2 on beat 3.
      * Alto: f, half notes, with a crescendo over measure 2. Piano (accompaniment): ff.
      */
     private fun score(): Score {
-        val crescStart = """<Spanner type="HairPin"><HairPin><subtype>0</subtype></HairPin><next><location><fractions>1/2</fractions></location></next></Spanner>"""
-        val crescEnd = """<Spanner type="HairPin"><prev><location><fractions>-1/2</fractions></location></prev></Spanner>"""
+        val crescStart = hairpinStart("<fractions>1/2</fractions>")
+        val crescEnd = hairpinEnd("<fractions>-1/2</fractions>")
         val soprano = measure("<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>", dyn("p"), note("quarter"), crescStart,
             note("quarter"), note("quarter"), crescEnd, note("quarter")) +
             measure(note("half"), dyn("f"), note("half"))
-        val altoCresc = """<Spanner type="HairPin"><HairPin><subtype>0</subtype></HairPin><next><location><measures>1</measures></location></next></Spanner>"""
-        val altoCrescEnd = """<Spanner type="HairPin"><prev><location><measures>-1</measures></location></prev></Spanner>"""
+        val altoCresc = hairpinStart("<measures>1</measures>")
+        val altoCrescEnd = hairpinEnd("<measures>-1</measures>")
         val alto = measure(dyn("f"), note("half"), note("half")) + measure(altoCresc, note("half"), note("half")) +
             measure(altoCrescEnd, dyn("ff"), note("whole"))
         val piano = measure(dyn("ff"), note("whole")) + measure(note("whole")) + measure(note("whole"))
         val sopranoAll = soprano + measure(note("whole"))
 
-        fun part(id: Int, name: String, instrument: String) =
-            """<Part id="$id"><Staff/><trackName>$name</trackName><Instrument><instrumentId>$instrument</instrumentId></Instrument></Part>"""
-        val mscx = """<?xml version="1.0" encoding="UTF-8"?><museScore version="4.60"><Score><Division>480</Division>""" +
-            part(1, "Soprano", "voice.soprano") + part(2, "Alto", "voice.alto") + part(3, "Piano", "keyboard.piano") +
-            """<Staff id="1">$sopranoAll</Staff><Staff id="2">$alto</Staff><Staff id="3">$piano</Staff></Score></museScore>"""
+        val mscx = compactXml("""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <museScore version="4.60">
+              <Score>
+                <Division>480</Division>
+                <Part id="1">
+                  <Staff/>
+                  <trackName>Soprano</trackName>
+                  <Instrument><instrumentId>voice.soprano</instrumentId></Instrument>
+                </Part>
+                <Part id="2">
+                  <Staff/>
+                  <trackName>Alto</trackName>
+                  <Instrument><instrumentId>voice.alto</instrumentId></Instrument>
+                </Part>
+                <Part id="3">
+                  <Staff/>
+                  <trackName>Piano</trackName>
+                  <Instrument><instrumentId>keyboard.piano</instrumentId></Instrument>
+                </Part>
+                <Staff id="1">$sopranoAll</Staff>
+                <Staff id="2">$alto</Staff>
+                <Staff id="3">$piano</Staff>
+              </Score>
+            </museScore>
+        """)
         val tracks = (1..3).map { mapOf("partId" to "$it", "out" to mapOf("volumeDb" to 0.0)) }
         val path = dir.resolve("Dyn.mscz")
         ZipOutputStream(Files.newOutputStream(path)).use { zip ->

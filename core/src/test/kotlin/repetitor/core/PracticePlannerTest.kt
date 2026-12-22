@@ -158,7 +158,14 @@ class PracticePlannerTest {
     @Test
     fun `sections are read from yaml and replace the ones before`() {
         val file = dir.resolve("s.yml")
-        Files.writeString(file, "sections:\n  women:\n    size: 60\n    voices:\n      - \"Soprano\"\n      - \"Alto\"\n")
+        Files.writeString(file, """
+            sections:
+              women:
+                size: 60
+                voices:
+                  - "Soprano"
+                  - "Alto"
+        """.trimIndent())
         val config = Config.DEFAULTS.overriddenBy(Config.load(file))
         config.sections shouldBe mapOf("women" to SectionConfig(60.0, listOf("Soprano", "Alto")))
     }
@@ -183,7 +190,7 @@ class PracticePlannerTest {
         val config = Config.DEFAULTS.overriddenBy(Config(sounds = mapOf("Alto" to "score", "Piano" to "Church Organ")))
         val planner = PracticePlanner(config)
         withClue("built-in default for Soprano") { planner.sound(soprano) shouldBe Sound(53) }
-        withClue("\"score\" keeps the sound in the score") { planner.sound(alto).shouldBeNull() }
+        withClue(""""score" keeps the sound in the score""") { planner.sound(alto).shouldBeNull() }
 
         val mix = planner.plan(score, tutti = false).first().mix
         mix.getValue("1").sound shouldBe Sound(53)

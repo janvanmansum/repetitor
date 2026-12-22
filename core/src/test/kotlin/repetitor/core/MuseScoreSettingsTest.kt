@@ -46,8 +46,20 @@ class MuseScoreSettingsTest {
         val off = MuseScoreSettings.withMetronomeOff(without)
         off.lines().let { l ->
             val i = l.indexOf("[application]"); l[i] + "\n" + l[i + 1]
-        } shouldBe "[application]\nplayback\\metronomeEnabled=false"
-        MuseScoreSettings.withMetronomeOff("") shouldBe "[application]\nplayback\\metronomeEnabled=false\n"
-        MuseScoreSettings.withMetronomeOff("[cloud]\nx=1") shouldEndWith "[application]\nplayback\\metronomeEnabled=false\n"
+        } shouldBe """
+            [application]
+            playback\metronomeEnabled=false
+        """.trimIndent()
+        // The empty line gives the text a line break at the end.
+        val added = """
+            [application]
+            playback\metronomeEnabled=false
+
+        """.trimIndent()
+        MuseScoreSettings.withMetronomeOff("") shouldBe added
+        MuseScoreSettings.withMetronomeOff("""
+            [cloud]
+            x=1
+        """.trimIndent()) shouldEndWith added
     }
 }

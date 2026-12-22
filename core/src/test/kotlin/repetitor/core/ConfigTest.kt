@@ -72,26 +72,48 @@ class ConfigTest {
     @Test
     fun `an unknown setting is refused, with the settings that are possible there`() {
         fun message(text: String) = shouldThrow<RepetitorException> { load(text) }.message!!.substringAfter(".yml: ")
-        val top = message("mix:\n  focusDb: 0\n")
-        top shouldStartWith "unknown setting \"mix\". Possible here: voices, "
-        message("part:\n  mix:\n    otherVoiceDb: -20\n") shouldBe
-            "unknown setting \"otherVoiceDb\" in \"part: mix\". " +
+        val top = message("""
+            mix:
+              focusDb: 0
+        """.trimIndent())
+        top shouldStartWith """unknown setting "mix". Possible here: voices, """
+        message("""
+            part:
+              mix:
+                otherVoiceDb: -20
+        """.trimIndent()) shouldBe
+            """unknown setting "otherVoiceDb" in "part: mix". """ +
             "Possible here: focusDb, otherVoicesDb, accompanimentDb, pan, beatDb, pianoDb"
-        message("beat:\n  enabled: true\n") shouldBe "unknown setting \"enabled\" in \"beat\". Possible here: groups"
-        val fragment = message("fragments:\n  - name: A\n  - name: B\n    part:\n      speed: 75%\n")
-        fragment shouldStartWith "unknown setting \"speed\" in \"fragments: number 2: part\". Possible here: speeds, "
+        message("""
+            beat:
+              enabled: true
+        """.trimIndent()) shouldBe """unknown setting "enabled" in "beat". Possible here: groups"""
+        val fragment = message("""
+            fragments:
+              - name: A
+              - name: B
+                part:
+                  speed: 75%
+        """.trimIndent())
+        fragment shouldStartWith """unknown setting "speed" in "fragments: number 2: part". Possible here: speeds, """
     }
 
     @Test
     fun `part and tutti have their own sound profile`() {
         Config.DEFAULTS.partSoundProfile.shouldBeNull()
-        val config = Config.DEFAULTS.overriddenBy(load("tutti:\n  soundProfile: MuseSounds\n"))
+        val config = Config.DEFAULTS.overriddenBy(load("""
+            tutti:
+              soundProfile: MuseSounds
+        """.trimIndent()))
         config.partSoundProfile.shouldBeNull()
         config.tuttiSoundProfile shouldBe "MuseSounds"
         withClue("back to the score's own") {
-            config.overriddenBy(load("tutti:\n  soundProfile: score\n")).tuttiSoundProfile.shouldBeNull()
+            config.overriddenBy(load("""
+                tutti:
+                  soundProfile: score
+            """.trimIndent())).tuttiSoundProfile.shouldBeNull()
         }
-        withClue("only under part: and tutti:") { shouldThrow<RepetitorException> { load("soundProfile: MuseSounds\n") } }
+        withClue("only under part: and tutti:") { shouldThrow<RepetitorException> { load("soundProfile: MuseSounds") } }
     }
 
     @Test

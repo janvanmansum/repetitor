@@ -193,8 +193,8 @@ class RenderCommand : CliktCommand(name = "render") {
     private val pianoDynamics by option(help = "Play-along piano always mf, or with the dynamics of the voice")
         .switch("--piano-steady" to "steady", "--piano-written" to "written")
     private val scoreSounds by option("--score-sounds", help = "Use the sounds chosen in the score; ignore 'sounds' in the settings").flag()
-    private val soundProfile by option("--sound-profile", help = "Sound profile of all files: \"MuseScore Basic\", \"MuseSounds\", " +
-        "or \"score\" for the one of the score")
+    private val soundProfile by option("--sound-profile", help = """Sound profile of all files: "MuseScore Basic", "MuseSounds", """ +
+        """or "score" for the one of the score""")
     private val partSoundProfile by option("--part-sound-profile", help = "Sound profile of the part files, instead of --sound-profile")
     private val tuttiSoundProfile by option("--tutti-sound-profile", help = "Sound profile of the tutti file, instead of --sound-profile")
     private val bitrate by option("-b", "--bitrate", help = "MP3 bitrate in kbps").int()

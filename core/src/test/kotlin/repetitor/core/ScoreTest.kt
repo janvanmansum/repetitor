@@ -41,7 +41,12 @@ fun testScore(dir: Path, name: String = "Test.mscz", partNames: List<Pair<String
           <Instrument id="x"><longName>$name</longName><instrumentId>$instrument</instrumentId></Instrument>
         </Part>"""
     }.joinToString("")
-    val mscx = """<?xml version="1.0" encoding="UTF-8"?><museScore version="4.40"><Score>$parts</Score></museScore>"""
+    val mscx = compactXml("""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <museScore version="4.40">
+          <Score>$parts</Score>
+        </museScore>
+    """)
     val tracks = partNames.indices.map { i ->
         mapOf(
             "partId" to "${i + 1}", "instrumentId" to "x",

@@ -78,7 +78,13 @@ object MuseScoreSettings {
                 lines.size
             )).joinToString("\n")
         } else {
-            ini.trimEnd() + (if (ini.isBlank()) "" else "\n\n") + "[application]\n$METRONOME=false\n"
+            // The empty line gives the text a line break at the end.
+            ini.trimEnd() + (if (ini.isBlank()) "" else "\n\n") +
+                """
+                [application]
+                $METRONOME=false
+
+                """.trimIndent()
         }
     }
 

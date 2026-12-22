@@ -38,7 +38,7 @@ class FragmentTest {
     private val sig = "<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
     private fun note(type: String, pitch: Int, inNote: String = "", inChord: String = "") =
         "<Chord>$inChord<durationType>$type</durationType><Note>$inNote<pitch>$pitch</pitch></Note></Chord>"
-    private fun tie(side: String, location: String) = "<Spanner type=\"Tie\"><$side><location>$location</location></$side></Spanner>"
+    private fun tie(side: String, location: String) = """<Spanner type="Tie"><$side><location>$location</location></$side></Spanner>"""
     private fun quarters(pitch: Int) = (0..3).joinToString("") { note("quarter", pitch + it) }
     private val emptyMeasure = "<Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>"
 
@@ -46,8 +46,8 @@ class FragmentTest {
     private fun score(vararg measures: String): Score {
         val xml = template.scoreXml.toString(Charsets.UTF_8)
         val staff = measures.joinToString("") { if (it.startsWith("<Measure")) it else "<Measure><voice>$it</voice></Measure>" }
-        return template.with((xml.substringBefore("<Staff id=\"1\">") + "<Staff id=\"1\">$staff</Staff>" +
-            "<Staff id=\"2\">${emptyMeasure.repeat(measures.size)}</Staff></Score></museScore>").toByteArray())
+        return template.with((xml.substringBefore("""<Staff id="1">""") + """<Staff id="1">$staff</Staff>""" +
+            """<Staff id="2">${emptyMeasure.repeat(measures.size)}</Staff></Score></museScore>""").toByteArray())
     }
 
     private fun fragment(start: Int? = null, startBeat: String? = null, end: Int? = null, endBefore: String? = null, held: String? = null) =
@@ -170,7 +170,7 @@ class FragmentTest {
     }
 
     private fun hairpin(side: String, location: String) =
-        "<Spanner type=\"HairPin\">${if (side == "next") "<HairPin><subtype>0</subtype></HairPin>" else ""}<$side><location>$location</location></$side></Spanner>"
+        """<Spanner type="HairPin">${if (side == "next") "<HairPin><subtype>0</subtype></HairPin>" else ""}<$side><location>$location</location></$side></Spanner>"""
 
     @Test
     fun `lines stay when they are inside`() {
@@ -216,7 +216,7 @@ class FragmentTest {
 
     @Test
     fun `measures have the numbers MuseScore shows`() {
-        val pickup = "<Measure len=\"1/4\"><irregular>1</irregular><voice>$sig${note("quarter", 1)}</voice></Measure>"
+        val pickup = """<Measure len="1/4"><irregular>1</irregular><voice>$sig${note("quarter", 1)}</voice></Measure>"""
         val numbered = score(pickup, quarters(10), "<Measure><noOffset>5</noOffset><voice>${quarters(20)}</voice></Measure>", quarters(30))
         fun numbers(s: Score) = Fragment.measureNumbers(parseXml(s.scoreXml).scoreElement(), 1920)
         numbers(numbered) shouldBe listOf(1, 1, 7, 8)
@@ -316,7 +316,7 @@ class FragmentTest {
     /** [plain], or another score, with these measures in the second staff, the piano, too. */
     private fun withPiano(score: Score, vararg measures: String): Score {
         val xml = score.scoreXml.toString(Charsets.UTF_8)
-        return score.with((xml.substringBefore("<Staff id=\"2\">") + "<Staff id=\"2\">" +
+        return score.with((xml.substringBefore("""<Staff id="2">""") + """<Staff id="2">""" +
             measures.joinToString("") { "<Measure><voice>$it</voice></Measure>" } + "</Staff></Score></museScore>").toByteArray())
     }
 

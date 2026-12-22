@@ -71,8 +71,15 @@ class ScoreConfigFileTest {
     fun `values are quoted when needed, and a hash in a value is not a comment`() {
         val document = YamlDocument().apply {
             entry("a", YamlDocument.plain("x # y"), "Why")
-            entry("b", YamlDocument.quoted(mapOf("No \"1\"" to "é: b")), commentedOut = true)
+            entry("b", YamlDocument.quoted(mapOf("""No "1"""" to "é: b")), commentedOut = true)
         }
-        document.toString() shouldBe "# Why\na: 'x # y'\n\n# b:\n#   \"No \\\"1\\\"\": \"é: b\"\n"
+        document.toString() shouldBe """
+            # Why
+            a: 'x # y'
+
+            # b:
+            #   "No \"1\"": "é: b"
+
+        """.trimIndent()
     }
 }
