@@ -15,11 +15,11 @@
  */
 package repetitor.core
 
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.shouldBe
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class ScoreConfigFileTest {
     private val dir = Files.createTempDirectory("repetitor-test")
@@ -40,7 +40,7 @@ class ScoreConfigFileTest {
     fun `as written, it changes nothing`() {
         val config = Config.DEFAULTS
         val reread = config.overriddenBy(load(ScoreConfigFile.text(score, config)))
-        assertEquals(RenderRecord.settingsUsed(config, score), RenderRecord.settingsUsed(reread, score))
+        RenderRecord.settingsUsed(reread, score) shouldBe RenderRecord.settingsUsed(config, score)
     }
 
     @Test
@@ -51,9 +51,9 @@ class ScoreConfigFileTest {
             beat = BeatConfig(mapOf("7/8" to "3+2+2")),
         ))
         val reread = load(uncommentFrom("part", ScoreConfigFile.text(score, config)))
-        assertEquals(config.part, reread.part)
-        assertEquals(config.tutti, reread.tutti)
-        assertEquals(config.beat, reread.beat)
+        reread.part shouldBe config.part
+        reread.tutti shouldBe config.tutti
+        reread.beat shouldBe config.beat
     }
 
     @Test
@@ -62,8 +62,8 @@ class ScoreConfigFileTest {
         val defaults = Config.DEFAULTS_TEXT.lines()
         for (key in listOf("part:", "tutti:", "beat:")) {
             val block = defaults.dropWhile { !it.startsWith(key) }.takeWhile { it.isNotBlank() }.map { "# $it" }
-            assertTrue(block.size > 1)
-            assertEquals(block, lines.dropWhile { !it.startsWith("# $key") }.takeWhile { it.isNotBlank() })
+            block.size shouldBeGreaterThan 1
+            lines.dropWhile { !it.startsWith("# $key") }.takeWhile { it.isNotBlank() } shouldBe block
         }
     }
 
@@ -73,6 +73,6 @@ class ScoreConfigFileTest {
             entry("a", YamlDocument.plain("x # y"), "Why")
             entry("b", YamlDocument.quoted(mapOf("No \"1\"" to "é: b")), commentedOut = true)
         }
-        assertEquals("# Why\na: 'x # y'\n\n# b:\n#   \"No \\\"1\\\"\": \"é: b\"\n", document.toString())
+        document.toString() shouldBe "# Why\na: 'x # y'\n\n# b:\n#   \"No \\\"1\\\"\": \"é: b\"\n"
     }
 }

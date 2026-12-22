@@ -16,17 +16,23 @@
 package repetitor.core
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
-import org.w3c.dom.Element
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
+import io.kotest.inspectors.forAll
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import org.w3c.dom.Element
 
 class DynamicsTest {
     private val dir = Files.createTempDirectory("repetitor-test")
@@ -91,62 +97,62 @@ class DynamicsTest {
 
     @Test
     fun `fractions`() {
-        assertEquals(Frac.of(3, 8), Frac.of(1, 4) + Frac.of(1, 8))
-        assertEquals(Frac.of(-1, 16), Frac.parse("-2/32"))
-        assertEquals("1/1", (Frac.of(1, 3) * Frac.of(3, 1)).toString())
-        assertNull(Frac.parse("1/0"))
+        Frac.of(1, 4) + Frac.of(1, 8) shouldBe Frac.of(3, 8)
+        Frac.parse("-2/32") shouldBe Frac.of(-1, 16)
+        (Frac.of(1, 3) * Frac.of(3, 1)).toString() shouldBe "1/1"
+        Frac.parse("1/0").shouldBeNull()
     }
 
     @Test
     fun `levels and settings`() {
-        assertEquals(Level.P, Level.after("fp"))
-        assertNull(Level.after("sfz"))
-        assertEquals(Level.P..Level.F, DynamicsSettings.parseRange("p-f"))
-        assertNull(DynamicsSettings.parseRange("written"))
-        assertFailsWith<RepetitorException> { DynamicsSettings.parseRange("f-p") }
-        assertFailsWith<RepetitorException> { DynamicsConfig(others = "louder").settings() }
-        assertTrue(DynamicsConfig(others = "Cap").settings().changesScore)
-        assertTrue(!DynamicsConfig().settings().changesScore)
+        Level.after("fp") shouldBe Level.P
+        Level.after("sfz").shouldBeNull()
+        DynamicsSettings.parseRange("p-f") shouldBe Level.P..Level.F
+        DynamicsSettings.parseRange("written").shouldBeNull()
+        shouldThrow<RepetitorException> { DynamicsSettings.parseRange("f-p") }
+        shouldThrow<RepetitorException> { DynamicsConfig(others = "louder").settings() }
+        DynamicsConfig(others = "Cap").settings().changesScore.shouldBeTrue()
+        DynamicsConfig().settings().changesScore.shouldBeFalse()
     }
 
     @Test
     fun `range moves markings of all parts to its edges`() {
         val score = score()
         val changed = Dynamics.apply(score, DynamicsSettings(range = Level.MP..Level.MF), soprano(score), planner::role)
-        assertEquals(listOf("mp", "mf"), marks(changed, 0).map { it.third }.filter { Level.of(it) != null })
-        assertEquals(listOf("mf", "mf"), marks(changed, 1).map { it.third }.filter { Level.of(it) != null })
-        assertEquals(listOf("mf"), marks(changed, 2).map { it.third })
-        assertEquals(0, staff(changed, 1).getElementsByTagName("velocity").length, "the ignored velocity is removed")
+        marks(changed, 0).map { it.third }.filter { Level.of(it) != null } shouldBe listOf("mp", "mf")
+        marks(changed, 1).map { it.third }.filter { Level.of(it) != null } shouldBe listOf("mf", "mf")
+        marks(changed, 2).map { it.third } shouldBe listOf("mf")
+        withClue("the ignored velocity is removed") { staff(changed, 1).getElementsByTagName("velocity").length shouldBe 0 }
     }
 
     @Test
     fun `the tutti file has its own range, and nothing of the part files`() {
         val score = score()
         val partOnly = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(range = "mp-mf", others = "follow"))))
-        assertNull(PracticePlanner(partOnly).plan(score).single { it.voice == null }.score, "the tutti file is as written")
+        withClue("the tutti file is as written") { PracticePlanner(partOnly).plan(score).single { it.voice == null }.score.shouldBeNull() }
 
         val tutti = Config.DEFAULTS.overriddenBy(Config(tutti = TuttiFileConfig(dynamics = TuttiDynamicsConfig(range = "mp-mf"))))
         val p = PracticePlanner(tutti)
         val variants = p.plan(score)
-        assertTrue(variants.filter { it.voice != null }.all { it.score == null }, "the part files are as written")
+        withClue("the part files are as written") { variants.filter { it.voice != null }.forAll { it.score.shouldBeNull() } }
         val changed = variants.single { it.voice == null }.score!!
-        assertEquals(listOf("mf", "mf"), marks(changed, 1).map { it.third }.filter { Level.of(it) != null })
+        marks(changed, 1).map { it.third }.filter { Level.of(it) != null } shouldBe listOf("mf", "mf")
     }
 
     @Test
     fun `follow gives the other voices the markings and hairpins of the voice, also in the middle of a note`() {
         val score = score()
         val changed = Dynamics.apply(score, DynamicsSettings(others = OthersDynamics.FOLLOW), soprano(score), planner::role)
-        assertEquals(marks(score, 0).filter { it.first <= 2 }, marks(changed, 1))
+        marks(changed, 1) shouldBe marks(score, 0).filter { it.first <= 2 }
         // The crescendo runs from beat 2 to beat 4 of measure 1: both ends fall in the middle of the alto's half notes.
         val voice = staff(changed, 1).children("Measure")[0].children("voice")[0]
         val tags = voice.children().map { it.tagName }
-        assertEquals(listOf("Dynamic", "Chord", "location", "Spanner", "location", "Chord", "location", "Spanner", "location"), tags)
+        tags shouldBe listOf("Dynamic", "Chord", "location", "Spanner", "location", "Chord", "location", "Spanner", "location")
         val back = voice.children()[2]
-        assertEquals("-1/4", back.childText("fractions"))
-        assertEquals("1", back.childText("timeTick"))
-        assertEquals("1/4", voice.children()[4].childText("fractions"))
-        assertEquals(0, staff(changed, 1).getElementsByTagName("eid").length)
+        back.childText("fractions") shouldBe "-1/4"
+        back.childText("timeTick") shouldBe "1"
+        voice.children()[4].childText("fractions") shouldBe "1/4"
+        staff(changed, 1).getElementsByTagName("eid").length shouldBe 0
     }
 
     @Test
@@ -156,12 +162,12 @@ class DynamicsTest {
         val levels = marks(changed, 1).filter { Level.of(it.third) != null }
         // Alto f against soprano p -> p; at the soprano's f in measure 2 the alto may be f again (its own level);
         // in measure 3 the alto's ff is capped at the soprano's f.
-        assertEquals(listOf(Triple(1, "0/1", "p"), Triple(2, "1/2", "f"), Triple(3, "0/1", "f")), levels)
+        levels shouldBe listOf(Triple(1, "0/1", "p"), Triple(2, "1/2", "f"), Triple(3, "0/1", "f"))
         // The alto's crescendo over measure 2 ends at ff, above the soprano's f: left out.
-        assertTrue(marks(changed, 1).none { it.third == "<" })
+        marks(changed, 1).filter { it.third == "<" }.shouldBeEmpty()
 
         val oneLevel = Dynamics.apply(score, DynamicsSettings(others = OthersDynamics.CAP, capLevels = 1), soprano(score), planner::role)
-        assertEquals("mp", marks(oneLevel, 1).first().third)
+        marks(oneLevel, 1).first().third shouldBe "mp"
     }
 
     @Test
@@ -171,25 +177,25 @@ class DynamicsTest {
         val score = p.prepare(score())
         val changed = Dynamics.apply(score, DynamicsSettings(piano = PianoDynamics.STEADY), soprano(score), p::role)
         val pianoStaves = score.parts.indices.filter { p.role(score.parts[it]) == Role.PIANO }
-        assertTrue(pianoStaves.isNotEmpty())
-        for (i in pianoStaves) assertEquals(listOf(Triple(1, "0/1", "mf")), marks(changed, i))
+        pianoStaves.shouldNotBeEmpty()
+        for (i in pianoStaves) marks(changed, i) shouldBe listOf(Triple(1, "0/1", "mf"))
     }
 
     @Test
     fun `conflicts show where a voice is two or more levels softer`() {
         val score = score()
         val conflicts = Dynamics.conflicts(score, soprano(score), listOf(score.parts.first { it.name == "Alto" }))
-        assertEquals(listOf(Conflict("Soprano", 1, 2, Level.P, Level.F, "Alto")), conflicts)
-        assertEquals("measures 1-2: Soprano p against Alto f", conflicts.single().toString())
+        conflicts shouldBe listOf(Conflict("Soprano", 1, 2, Level.P, Level.F, "Alto"))
+        conflicts.single().toString() shouldBe "measures 1-2: Soprano p against Alto f"
     }
 
     @Test
     fun `planner gives voice files their own score only when dynamics are changed`() {
         val score = score()
-        assertTrue(planner.plan(score).all { it.score == null })
+        planner.plan(score).forAll { it.score.shouldBeNull() }
         val config = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(others = "cap"))))
         val variants = PracticePlanner(config).plan(score)
-        assertTrue(variants.filter { it.voice != null }.all { it.score != null })
-        assertTrue(variants.filter { it.voice == null }.all { it.score == null })
+        variants.filter { it.voice != null }.forAll { it.score.shouldNotBeNull() }
+        variants.filter { it.voice == null }.forAll { it.score.shouldBeNull() }
     }
 }

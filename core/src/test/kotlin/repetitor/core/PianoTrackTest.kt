@@ -15,12 +15,14 @@
  */
 package repetitor.core
 
+import io.kotest.assertions.withClue
+import io.kotest.inspectors.forAll
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class PianoTrackTest {
     private val dir = Files.createTempDirectory("repetitor-test")
@@ -35,21 +37,21 @@ class PianoTrackTest {
         val withPiano = PianoTrack.addTo(score, listOf(soprano))
 
         val piano = withPiano.parts.last()
-        assertEquals("Piano: Soprano", piano.name)
-        assertEquals("Soprano", PianoTrack.voiceOf(piano))
-        assertNull(PianoTrack.voiceOf(soprano))
-        assertEquals("piano", withPiano.mixerTracks.single { it.partId == piano.id }.instrumentId)
+        piano.name shouldBe "Piano: Soprano"
+        PianoTrack.voiceOf(piano) shouldBe "Soprano"
+        PianoTrack.voiceOf(soprano).shouldBeNull()
+        withPiano.mixerTracks.single { it.partId == piano.id }.instrumentId shouldBe "piano"
 
         val staves = parseXml(withPiano.scoreXml).scoreElement().children("Staff")
-        assertEquals(listOf("1", "2", "3"), staves.map { it.getAttribute("id") })
+        staves.map { it.getAttribute("id") } shouldBe listOf("1", "2", "3")
         val copy = staves.last()
         val children = (0 until copy.childNodes.length).map { copy.childNodes.item(it) }.filterIsInstance<org.w3c.dom.Element>()
-        assertEquals(listOf("Measure", "Measure", "Measure"), children.map { it.tagName }, "frames are left out")
-        assertEquals("72", copy.getElementsByTagName("pitch").item(0).textContent)
+        withClue("frames are left out") { children.map { it.tagName } shouldBe listOf("Measure", "Measure", "Measure") }
+        copy.getElementsByTagName("pitch").item(0).textContent shouldBe "72"
         for (tag in listOf("eid", "startRepeat", "Tempo", "Lyrics", "VBox")) {
-            assertEquals(0, copy.getElementsByTagName(tag).length, "$tag is left out")
+            withClue("$tag is left out") { copy.getElementsByTagName(tag).length shouldBe 0 }
         }
-        assertEquals(2, copy.getElementsByTagName("TimeSig").length, "time signatures are kept")
+        withClue("time signatures are kept") { copy.getElementsByTagName("TimeSig").length shouldBe 2 }
     }
 
     @Test
@@ -62,13 +64,13 @@ class PianoTrackTest {
         val planner = PracticePlanner(config)
         val score = planner.prepare(Score.open(scoreWithMeasures(dir)))
         val pianos = score.parts.filter { planner.role(it) == Role.PIANO }
-        assertEquals(listOf("Piano: Soprano", "Piano: Piano"), pianos.map { it.name })
-        assertEquals("already added", planner.pianoSkipReason(score))
+        pianos.map { it.name } shouldBe listOf("Piano: Soprano", "Piano: Piano")
+        planner.pianoSkipReason(score) shouldBe "already added"
 
         val variants = planner.plan(score).associateBy { it.label }
         val s = variants.getValue("S1")
-        assertEquals(TrackSetting(Config.DEFAULT_MIX.pianoDb!!, -0.5), s.mix.getValue(pianos[0].id))
-        assertTrue(s.mix.getValue(pianos[1].id).mute)
-        assertTrue(pianos.all { variants.getValue("TUTTI").mix.getValue(it.id).mute }, "no piano in the tutti file")
+        s.mix.getValue(pianos[0].id) shouldBe TrackSetting(Config.DEFAULT_MIX.pianoDb!!, -0.5)
+        s.mix.getValue(pianos[1].id).mute.shouldBeTrue()
+        withClue("no piano in the tutti file") { pianos.forAll { variants.getValue("TUTTI").mix.getValue(it.id).mute.shouldBeTrue() } }
     }
 }

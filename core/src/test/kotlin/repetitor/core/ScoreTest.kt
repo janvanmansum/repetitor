@@ -16,6 +16,13 @@
 package repetitor.core
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipEntry
@@ -23,10 +30,6 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 /** Builds a minimal .mscz with Soprano, Alto, Piano and a metronome channel. */
 fun testScore(dir: Path, name: String = "Test.mscz", partNames: List<Pair<String, String>> = defaultParts): Path {
@@ -72,11 +75,11 @@ class ScoreTest {
     @Test
     fun `reads parts and mixer channels`() {
         val score = Score.open(testScore(dir))
-        assertEquals(listOf("Soprano", "Alto", "Piano"), score.parts.map { it.name })
-        assertEquals(listOf(true, true, false), score.parts.map { it.isVoice })
-        assertEquals("MuseScore Basic", score.soundProfile)
-        assertEquals(-2.0, score.mixerTracks.first { it.partId == "1" }.volumeDb)
-        assertTrue(score.mixerTracks.first { it.partId == "2" }.solo)
+        score.parts.map { it.name } shouldBe listOf("Soprano", "Alto", "Piano")
+        score.parts.map { it.isVoice } shouldBe listOf(true, true, false)
+        score.soundProfile shouldBe "MuseScore Basic"
+        score.mixerTracks.first { it.partId == "1" }.volumeDb shouldBe -2.0
+        score.mixerTracks.first { it.partId == "2" }.solo.shouldBeTrue()
     }
 
     @Test
@@ -84,8 +87,8 @@ class ScoreTest {
         val copy = dir.resolve("copy.mscz")
         Files.write(copy, Score.open(testScore(dir)).withMix(mapOf("1" to TrackSetting(mute = true))))
         val track = Score.open(copy).mixerTracks.first { it.partId == "1" }
-        assertTrue(track.mute)
-        assertEquals(Score.MIN_VOLUME_DB, track.volumeDb)
+        track.mute.shouldBeTrue()
+        track.volumeDb shouldBe Score.MIN_VOLUME_DB
     }
 
     @Test
@@ -101,7 +104,7 @@ class ScoreTest {
         val copy = dir.resolve("copy.mscz")
         Files.write(copy, Score.open(withParts).withMix(emptyMap()))
         fun names(p: Path) = ZipFile(p.toFile()).use { zip -> zip.entries().toList().map { it.name }.toSet() }
-        assertEquals(names(path), names(copy))
+        names(copy) shouldBe names(path)
     }
 
     @Test
@@ -116,17 +119,16 @@ class ScoreTest {
         Files.write(copy, bytes)
         val tracks = Score.open(copy).mixerTracks.associateBy { it.partId }
 
-        assertEquals(-18.0, tracks.getValue("1").volumeDb)
-        assertEquals(0.5, tracks.getValue("1").balance)
-        assertEquals(Score.MAX_VOLUME_DB, tracks.getValue("2").volumeDb)
-        assertFalse(tracks.getValue("2").solo)
-        assertTrue(tracks.getValue("3").mute)
-        assertTrue(tracks.getValue("999").mute, "channels not in the mix stay as they were")
-        assertEquals(
-            ZipFile(score.path.toFile()).use { z -> z.entries().toList().map { it.name } },
-            ZipFile(copy.toFile()).use { z -> z.entries().toList().map { it.name } },
-            "all other files are copied",
-        )
+        tracks.getValue("1").volumeDb shouldBe -18.0
+        tracks.getValue("1").balance shouldBe 0.5
+        tracks.getValue("2").volumeDb shouldBe Score.MAX_VOLUME_DB
+        tracks.getValue("2").solo.shouldBeFalse()
+        tracks.getValue("3").mute.shouldBeTrue()
+        withClue("channels not in the mix stay as they were") { tracks.getValue("999").mute.shouldBeTrue() }
+        withClue("all other files are copied") {
+            ZipFile(copy.toFile()).use { z -> z.entries().toList().map { it.name } } shouldBe
+                ZipFile(score.path.toFile()).use { z -> z.entries().toList().map { it.name } }
+        }
     }
 
     @Test
@@ -138,30 +140,30 @@ class ScoreTest {
             "2" to TrackSetting(sound = Sound.parse("Choir Aahs")),
         )))
         val tracks = Score.open(copy).mixerTracks.associateBy { it.partId }
-        assertEquals(Sound(52), tracks.getValue("1").sound)
-        assertTrue(tracks.getValue("1").isSoundFont)
-        assertEquals(null, tracks.getValue("2").sound)
-        assertFalse(tracks.getValue("2").isSoundFont)
+        tracks.getValue("1").sound shouldBe Sound(52)
+        tracks.getValue("1").isSoundFont.shouldBeTrue()
+        tracks.getValue("2").sound.shouldBeNull()
+        tracks.getValue("2").isSoundFont.shouldBeFalse()
         val json = jacksonObjectMapper().readTree(java.util.zip.ZipFile(copy.toFile()).use { z ->
             z.getInputStream(z.getEntry("audiosettings.json")).readBytes()
         })
         val meta = json["tracks"].first { it["partId"].asText() == "1" }["in"]["resourceMeta"]
-        assertEquals("MS Basic\\0\\52", meta["id"].asText())
-        assertEquals("Choir Aahs", meta["attributes"]["presetName"].asText())
+        meta["id"].asText() shouldBe "MS Basic\\0\\52"
+        meta["attributes"]["presetName"].asText() shouldBe "Choir Aahs"
     }
 
     @Test
     fun `sounds by name or number`() {
-        assertEquals(Sound(53), Sound.parse("voice oohs"))
-        assertEquals(Sound(19), Sound.parse("19"))
-        val e = assertFailsWith<RepetitorException> { Sound.parse("Voice Ohs") }
-        assertTrue("Voice Oohs" in e.message!!, e.message)
+        Sound.parse("voice oohs") shouldBe Sound(53)
+        Sound.parse("19") shouldBe Sound(19)
+        val e = shouldThrow<RepetitorException> { Sound.parse("Voice Ohs") }
+        e.message shouldContain "Voice Oohs"
     }
 
     @Test
     fun `not a zip file gives a clear error`() {
         val bad = dir.resolve("bad.mscz")
         Files.writeString(bad, "not a zip")
-        assertFailsWith<RepetitorException> { Score.open(bad) }
+        shouldThrow<RepetitorException> { Score.open(bad) }
     }
 }

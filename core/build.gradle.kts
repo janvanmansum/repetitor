@@ -26,6 +26,7 @@ dependencies {
     implementation(libs.jackson.yaml)
     implementation(libs.snakeyaml)
     testImplementation(kotlin("test"))
+    testImplementation(libs.kotest.assertions)
 }
 
 tasks.test {

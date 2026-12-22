@@ -15,6 +15,12 @@
  */
 package repetitor.core
 
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldEndWith
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipEntry
@@ -22,10 +28,6 @@ import java.util.zip.ZipOutputStream
 import kotlin.io.path.name
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertSame
-import kotlin.test.assertTrue
 
 class SpeedTest {
     private val dir = Files.createTempDirectory("repetitor-test")
@@ -38,36 +40,39 @@ class SpeedTest {
 
     @Test
     fun `percentages and fractions`() {
-        assertEquals(listOf("70%", "70%", "150%", "100%", "72.5%", "33.33%"),
-            speeds("70%", "0.7", "1.5", "1", "72.50 %", "0.33333").map { it.toString() })
-        assertEquals(Speed.parse("75%"), Speed.parse("0.750"))
-        assertEquals(0.75, Speed.parse("75%").factor)
-        assertEquals(listOf("", "_70pc", "_72.5pc", "_200pc"), speeds("100%", "0.7", "72.5%", "2").map { it.suffix })
-        assertEquals(speeds("10%", "400%"), speeds("0.1", "4"))
+        speeds("70%", "0.7", "1.5", "1", "72.50 %", "0.33333").map { it.toString() } shouldBe
+            listOf("70%", "70%", "150%", "100%", "72.5%", "33.33%")
+        Speed.parse("0.750") shouldBe Speed.parse("75%")
+        Speed.parse("75%").factor shouldBe 0.75
+        speeds("100%", "0.7", "72.5%", "2").map { it.suffix } shouldBe listOf("", "_70pc", "_72.5pc", "_200pc")
+        speeds("0.1", "4") shouldBe speeds("10%", "400%")
     }
 
     @Test
     fun `speeds that are refused`() {
-        for (s in listOf("", "%", "fast", "0", "-50%", "9%", "401%", "5", "1e999999999")) assertFailsWith<RepetitorException>(s) { Speed.parse(s) }
-        assertTrue(assertFailsWith<RepetitorException> { Speed.parse("70") }.message!!.endsWith("did you mean 70%?"))
+        for (s in listOf("", "%", "fast", "0", "-50%", "9%", "401%", "5", "1e999999999")) withClue(s) {
+            shouldThrow<RepetitorException> { Speed.parse(s) }
+        }
+        shouldThrow<RepetitorException> { Speed.parse("70") }.message shouldEndWith "did you mean 70%?"
     }
 
     @Test
     fun `a list replaces the one of the layer before, and is inherited when left out`() {
-        assertEquals(speeds("100%"), Config.DEFAULTS.partSpeeds)
+        Config.DEFAULTS.partSpeeds shouldBe speeds("100%")
         val mine = Config.DEFAULTS.overriddenBy(load("part:\n  speeds: [100%, 0.75, 75%]\n"))
-        assertEquals(speeds("100%", "75%"), mine.partSpeeds, "each once")
-        assertEquals(speeds("100%"), mine.tuttiSpeeds)
+        withClue("each once") { mine.partSpeeds shouldBe speeds("100%", "75%") }
+        mine.tuttiSpeeds shouldBe speeds("100%")
         val later = mine.overriddenBy(load("part:\n  piano: yes\ntutti:\n  speeds:\n    - 50%\n"))
-        assertEquals(speeds("100%", "75%"), later.partSpeeds)
-        assertEquals(speeds("50%"), later.tuttiSpeeds)
+        later.partSpeeds shouldBe speeds("100%", "75%")
+        later.tuttiSpeeds shouldBe speeds("50%")
     }
 
     @Test
     fun `errors in a settings file name the file and the problem`() {
-        val e = assertFailsWith<RepetitorException> { load("part:\n  speeds: [70]\n") }
-        assertTrue(e.message!!.contains("Stuk.repetitor.yml") && e.message!!.endsWith("did you mean 70%?"), e.message)
-        assertFailsWith<RepetitorException> { PracticePlanner(Config.DEFAULTS.overriddenBy(load("tutti:\n  speeds: []\n"))) }
+        val e = shouldThrow<RepetitorException> { load("part:\n  speeds: [70]\n") }
+        e.message shouldContain "Stuk.repetitor.yml"
+        e.message shouldEndWith "did you mean 70%?"
+        shouldThrow<RepetitorException> { PracticePlanner(Config.DEFAULTS.overriddenBy(load("tutti:\n  speeds: []\n"))) }
     }
 
     private fun tags(score: Score, name: String): List<String> =
@@ -93,27 +98,27 @@ class SpeedTest {
         val score = score("<Measure><voice>$time<Tempo><tempo>1.35</tempo><followText>1</followText><text>a</text></Tempo>$rest</voice></Measure>" +
             "<Measure><voice><Tempo><tempo>2</tempo></Tempo>$rest</voice></Measure>")
         val slow = Tempo.apply(score, Speed.parse("50%"))
-        assertEquals(listOf("0.675", "1"), tags(slow, "tempo"))
-        assertEquals(listOf("1"), tags(slow, "followText"))
-        assertEquals(listOf("1.35", "2"), tags(score, "tempo"), "the original is not changed")
-        assertSame(score, Tempo.apply(score, Speed.NORMAL))
+        tags(slow, "tempo") shouldBe listOf("0.675", "1")
+        tags(slow, "followText") shouldBe listOf("1")
+        withClue("the original is not changed") { tags(score, "tempo") shouldBe listOf("1.35", "2") }
+        Tempo.apply(score, Speed.NORMAL) shouldBeSameInstanceAs score
     }
 
     @Test
     fun `a score that starts without a tempo gets one`() {
         val none = Tempo.apply(score("<Measure><voice>$time$rest</voice></Measure>"), Speed.parse("75%"))
-        assertEquals(listOf("1.5"), tags(none, "tempo"))
-        assertEquals(listOf("0"), tags(none, "visible"))
+        tags(none, "tempo") shouldBe listOf("1.5")
+        tags(none, "visible") shouldBe listOf("0")
         val later = score("<Measure><voice>$time$rest</voice></Measure><Measure><voice><Tempo><tempo>1</tempo></Tempo>$rest</voice></Measure>")
-        assertEquals(listOf("1.5", "0.75"), tags(Tempo.apply(later, Speed.parse("75%")), "tempo"))
+        tags(Tempo.apply(later, Speed.parse("75%")), "tempo") shouldBe listOf("1.5", "0.75")
     }
 
     @Test
     fun `pauses get longer at a lower speed`() {
         val measures = "<Measure><LayoutBreak><subtype>section</subtype></LayoutBreak><LayoutBreak><subtype>line</subtype></LayoutBreak>" +
             "<voice>$time$rest<Breath><symbol>caesura</symbol><pause>2</pause></Breath></voice></Measure>"
-        assertEquals(setOf("6", "4"), tags(Tempo.apply(score(measures), Speed.parse("50%")), "pause").toSet())
-        assertEquals(listOf("2", "4"), tags(Tempo.apply(score(measures, style = "1"), Speed.parse("50%")), "pause"))
+        tags(Tempo.apply(score(measures), Speed.parse("50%")), "pause").toSet() shouldBe setOf("6", "4")
+        tags(Tempo.apply(score(measures, style = "1"), Speed.parse("50%")), "pause") shouldBe listOf("2", "4")
     }
 
     @Test
@@ -127,10 +132,10 @@ class SpeedTest {
             tutti = TuttiFileConfig(speeds = speeds("50%")),
         ))
         val variants = PracticePlanner(config).plan(score)
-        assertEquals(listOf("Measures-S1.mp3", "Measures-S1_75pc.mp3", "Measures-P.mp3", "Measures-P_75pc.mp3", "Measures-TUTTI_50pc.mp3"),
-            variants.map { Renderer.outputFile(score, it, dir).name })
-        assertEquals(listOf("2", "1.5", "2", "1.5", "1"), variants.map { tags(it.score ?: score, "tempo").single() })
-        assertEquals(variants[0].mix, variants[1].mix)
-        assertEquals(listOf("P", "P_75pc"), PracticePlanner(config).plan(score, only = listOf("P"), tutti = false).map { it.fileLabel })
+        variants.map { Renderer.outputFile(score, it, dir).name } shouldBe
+            listOf("Measures-S1.mp3", "Measures-S1_75pc.mp3", "Measures-P.mp3", "Measures-P_75pc.mp3", "Measures-TUTTI_50pc.mp3")
+        variants.map { tags(it.score ?: score, "tempo").single() } shouldBe listOf("2", "1.5", "2", "1.5", "1")
+        variants[1].mix shouldBe variants[0].mix
+        PracticePlanner(config).plan(score, only = listOf("P"), tutti = false).map { it.fileLabel } shouldBe listOf("P", "P_75pc")
     }
 }

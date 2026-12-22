@@ -15,10 +15,11 @@
  */
 package repetitor.core
 
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldEndWith
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class MuseScoreSettingsTest {
     private val ini = """
@@ -33,20 +34,20 @@ class MuseScoreSettingsTest {
 
     @Test
     fun `the metronome setting is switched off and the rest kept`() {
-        assertTrue(MuseScoreSettings.metronomeEnabled(ini))
+        MuseScoreSettings.metronomeEnabled(ini).shouldBeTrue()
         val off = MuseScoreSettings.withMetronomeOff(ini)
-        assertFalse(MuseScoreSettings.metronomeEnabled(off))
-        assertEquals(ini.replace("metronomeEnabled=true", "metronomeEnabled=false"), off)
+        MuseScoreSettings.metronomeEnabled(off).shouldBeFalse()
+        off shouldBe ini.replace("metronomeEnabled=true", "metronomeEnabled=false")
     }
 
     @Test
     fun `the setting is added when it is missing`() {
         val without = ini.lines().filterNot { it.contains("metronome") }.joinToString("\n")
         val off = MuseScoreSettings.withMetronomeOff(without)
-        assertEquals("[application]\nplayback\\metronomeEnabled=false", off.lines().let { l ->
+        off.lines().let { l ->
             val i = l.indexOf("[application]"); l[i] + "\n" + l[i + 1]
-        })
-        assertEquals("[application]\nplayback\\metronomeEnabled=false\n", MuseScoreSettings.withMetronomeOff(""))
-        assertTrue(MuseScoreSettings.withMetronomeOff("[cloud]\nx=1").endsWith("[application]\nplayback\\metronomeEnabled=false\n"))
+        } shouldBe "[application]\nplayback\\metronomeEnabled=false"
+        MuseScoreSettings.withMetronomeOff("") shouldBe "[application]\nplayback\\metronomeEnabled=false\n"
+        MuseScoreSettings.withMetronomeOff("[cloud]\nx=1") shouldEndWith "[application]\nplayback\\metronomeEnabled=false\n"
     }
 }

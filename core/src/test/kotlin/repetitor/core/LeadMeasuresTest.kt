@@ -15,14 +15,14 @@
  */
 package repetitor.core
 
-import org.w3c.dom.Element
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertSame
-import kotlin.test.assertTrue
+import org.w3c.dom.Element
 
 class LeadMeasuresTest {
     private val dir = Files.createTempDirectory("repetitor-test")
@@ -38,34 +38,38 @@ class LeadMeasuresTest {
     private fun changed(change: (String) -> String) = score.with(change(score.scoreXml.toString(Charsets.UTF_8)).toByteArray())
 
     @Test
-    fun `without extra measures the score is not changed`() = assertSame(score, LeadMeasures.addTo(score, 0, 0))
+    fun `without extra measures the score is not changed`() {
+        LeadMeasures.addTo(score, 0, 0) shouldBeSameInstanceAs score
+    }
 
     @Test
     fun `a pickup is filled up, on top of the measures asked for`() {
         val staves = staves(LeadMeasures.addTo(score, 2, 1))
-        assertEquals(2, staves.size)
-        for (staff in staves) assertEquals(listOf("", "", "1/2", "1/4", "", "", ""), lengths(staff))
-        assertEquals(listOf("", "", "1/4", "", ""), lengths(staves(LeadMeasures.addTo(changed {
-            it.replace("<Measure len=\"1/4\">", "<Measure>").replace("<Measure><voice><Rest>", "<Measure len=\"1/4\"><voice><Rest>")
-        }, 1, 1)).first()), "a full first measure needs no fill")
+        staves.size shouldBe 2
+        for (staff in staves) lengths(staff) shouldBe listOf("", "", "1/2", "1/4", "", "", "")
+        withClue("a full first measure needs no fill") {
+            lengths(staves(LeadMeasures.addTo(changed {
+                it.replace("<Measure len=\"1/4\">", "<Measure>").replace("<Measure><voice><Rest>", "<Measure len=\"1/4\"><voice><Rest>")
+            }, 1, 1)).first()) shouldBe listOf("", "", "1/4", "", "")
+        }
     }
 
     @Test
     fun `a short last measure is filled up`() {
         val short = changed { it.replace("<Measure><voice><TimeSig>", "<Measure len=\"1/4\"><voice><TimeSig>") }
-        assertEquals(listOf("1/4", "", "1/4", "1/4", ""), lengths(staves(LeadMeasures.addTo(short, 0, 1)).first()))
+        lengths(staves(LeadMeasures.addTo(short, 0, 1)).first()) shouldBe listOf("1/4", "", "1/4", "1/4", "")
     }
 
     @Test
     fun `always filling up works without extra measures`() {
         fun filled(score: Score, leadIn: Int = 0, leadOut: Int = 0) =
             lengths(staves(LeadMeasures.addTo(score, leadIn, leadOut, fill = FillMeasures.ALWAYS)).first())
-        assertEquals(listOf("1/2", "1/4", "", ""), filled(score))
-        assertEquals(listOf("", "1/2", "1/4", "", ""), filled(score, leadIn = 1), "filled up once")
+        filled(score) shouldBe listOf("1/2", "1/4", "", "")
+        withClue("filled up once") { filled(score, leadIn = 1) shouldBe listOf("", "1/2", "1/4", "", "") }
         val short = changed { it.replace("<Measure><voice><TimeSig>", "<Measure len=\"1/4\"><voice><TimeSig>") }
-        assertEquals(listOf("1/2", "1/4", "", "1/4", "1/4"), filled(short))
+        filled(short) shouldBe listOf("1/2", "1/4", "", "1/4", "1/4")
         val complete = changed { it.replace("<Measure len=\"1/4\">", "<Measure>") }
-        assertSame(complete, LeadMeasures.addTo(complete, 0, 0, fill = FillMeasures.ALWAYS), "nothing to fill up")
+        withClue("nothing to fill up") { LeadMeasures.addTo(complete, 0, 0, fill = FillMeasures.ALWAYS) shouldBeSameInstanceAs complete }
     }
 
     @Test
@@ -78,8 +82,8 @@ class LeadMeasuresTest {
                 .replaceFirst("</Measure>", "</Measure><Measure><voice/></Measure>") // else 1/4 + 2/4 count as one measure
         }
         val measures = staves(LeadMeasures.addTo(fine, 0, 0, fill = FillMeasures.ALWAYS)).first()
-        assertEquals(listOf("1/2", "1/4", "", "2/4", "", "1/4"), lengths(measures))
-        assertEquals("repetitorLeadOut", measures.last().children("Marker").single().childText("label"))
+        lengths(measures) shouldBe listOf("1/2", "1/4", "", "2/4", "", "1/4")
+        measures.last().children("Marker").single().childText("label") shouldBe "repetitorLeadOut"
     }
 
     @Test
@@ -88,21 +92,21 @@ class LeadMeasuresTest {
         val ticks = staves.last().map { m ->
             m.getElementsByTagName("pitch").let { p -> (0 until p.length).map { p.item(it).textContent } }
         }
-        assertEquals(listOf(
+        ticks shouldBe listOf(
             listOf("76", "77", "77"), listOf("76", "77"), listOf("77"), // 1 2 3, 1 2, pickup on 3
             listOf("76", "77", "77"), listOf("76", "77"), // the score
             listOf("76", "77"), listOf("76", "77"),
-        ), ticks)
-        assertTrue(staves.first().first().getElementsByTagName("Chord").length == 0, "only the beat plays")
+        )
+        withClue("only the beat plays") { staves.first().first().getElementsByTagName("Chord").length shouldBe 0 }
     }
 
     @Test
     fun `the tempo and time signature hold from the first added measure`() {
         val measures = staves(LeadMeasures.addTo(score, 1, 0)).first()
-        assertEquals(listOf(1, 0, 0, 0, 0), measures.map { it.getElementsByTagName("Tempo").length })
-        assertEquals("3", measures.first().getElementsByTagName("sigN").item(0).textContent)
+        measures.map { it.getElementsByTagName("Tempo").length } shouldBe listOf(1, 0, 0, 0, 0)
+        measures.first().getElementsByTagName("sigN").item(0).textContent shouldBe "3"
         val slow = staves(Tempo.apply(LeadMeasures.addTo(score, 1, 0), Speed.parse("50%"))).first()
-        assertEquals("1", slow.first().getElementsByTagName("tempo").item(0).textContent)
+        slow.first().getElementsByTagName("tempo").item(0).textContent shouldBe "1"
     }
 
     @Test
@@ -113,11 +117,11 @@ class LeadMeasuresTest {
                 .replaceFirst("<Measure><voice>", "<Measure>$jump<voice>")
         }
         val measures = staves(LeadMeasures.addTo(dacapo, 1, 1)).first()
-        assertEquals(listOf(2), measures.indices.filter { measures[it].children("startRepeat").isNotEmpty() })
+        measures.indices.filter { measures[it].children("startRepeat").isNotEmpty() } shouldBe listOf(2)
         val markers = measures.map { m -> m.children("Marker").firstOrNull()?.childText("label") }
         val moved = measures[4].children("Jump").single()
-        assertEquals(2, markers.indexOf(moved.childText("jumpTo")))
-        assertEquals(5, markers.indexOf(moved.childText("continueAt")))
+        markers.indexOf(moved.childText("jumpTo")) shouldBe 2
+        markers.indexOf(moved.childText("continueAt")) shouldBe 5
     }
 
     @Test
@@ -129,13 +133,13 @@ class LeadMeasuresTest {
             tutti = TuttiFileConfig(leadOutMeasures = 2),
         ))
         val variants = PracticePlanner(config).plan(score)
-        assertEquals(listOf(5, 5, 5), variants.map { staves(it.score!!).first().size })
-        assertEquals(listOf("", "1/2", "1/4", "", ""), lengths(staves(variants.first().score!!).first()))
-        assertEquals(listOf("1/4", "", "", "", ""), lengths(staves(variants.last().score!!).first()))
-        assertEquals(Lead(0, 0), PracticePlanner(Config.DEFAULTS).lead)
+        variants.map { staves(it.score!!).first().size } shouldBe listOf(5, 5, 5)
+        lengths(staves(variants.first().score!!).first()) shouldBe listOf("", "1/2", "1/4", "", "")
+        lengths(staves(variants.last().score!!).first()) shouldBe listOf("1/4", "", "", "", "")
+        PracticePlanner(Config.DEFAULTS).lead shouldBe Lead(0, 0)
         val negative = config.overriddenBy(Config(part = PartFileConfig(leadInMeasures = -1)))
-        assertFailsWith<RepetitorException> { PracticePlanner(negative) }
-        assertEquals(FillMeasures.ALWAYS, PracticePlanner(config.overriddenBy(Config(part = PartFileConfig(fillIncompleteMeasures = "always")))).lead.fill)
-        assertFailsWith<RepetitorException> { PracticePlanner(config.overriddenBy(Config(part = PartFileConfig(fillIncompleteMeasures = "no")))) }
+        shouldThrow<RepetitorException> { PracticePlanner(negative) }
+        PracticePlanner(config.overriddenBy(Config(part = PartFileConfig(fillIncompleteMeasures = "always")))).lead.fill shouldBe FillMeasures.ALWAYS
+        shouldThrow<RepetitorException> { PracticePlanner(config.overriddenBy(Config(part = PartFileConfig(fillIncompleteMeasures = "no")))) }
     }
 }

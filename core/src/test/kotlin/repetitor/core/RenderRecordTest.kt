@@ -15,6 +15,11 @@
  */
 package repetitor.core
 
+import io.kotest.assertions.withClue
+import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.paths.shouldExist
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.OffsetDateTime
@@ -24,8 +29,6 @@ import kotlin.io.path.name
 import kotlin.io.path.readText
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class RenderRecordTest {
     private val dir = Files.createTempDirectory("repetitor-test")
@@ -53,17 +56,17 @@ class RenderRecordTest {
         val file = dir.resolve("copy.yml")
         Files.writeString(file, RenderRecord.text(scorePath, used, header()))
         val reread = Config.load(file)!!
-        assertEquals(used, reread)
-        assertEquals(used, RenderRecord.settingsUsed(Config.DEFAULTS.overriddenBy(reread), score), "copied, it renders the same")
+        reread shouldBe used
+        withClue("copied, it renders the same") { RenderRecord.settingsUsed(Config.DEFAULTS.overriddenBy(reread), score) shouldBe used }
     }
 
     @Test
     fun `only the parts of the score are in it`() {
         val used = RenderRecord.settingsUsed(Config.DEFAULTS, score)
-        assertEquals(listOf("Soprano", "Alto"), used.voices)
-        assertEquals(setOf("Soprano", "Alto"), used.labels.keys)
-        assertEquals(setOf("sopranos", "altos"), used.sections!!.keys)
-        assertTrue(used.sounds.keys.all { name -> score.parts.any { it.name == name } })
+        used.voices shouldBe listOf("Soprano", "Alto")
+        used.labels.keys shouldBe setOf("Soprano", "Alto")
+        used.sections!!.keys shouldBe setOf("sopranos", "altos")
+        score.parts.map { it.name } shouldContainAll used.sounds.keys
     }
 
     private fun write(config: Config, at: String, scorePath: Path = this.scorePath) =
@@ -76,11 +79,11 @@ class RenderRecordTest {
     @Test
     fun `every render with other settings gets a file, named after its time`() {
         val first = write(Config.DEFAULTS, "2026-12-16T21:30:05+01:00")
-        assertEquals(rendered.resolve("${score.baseName}-2026-12-16_213005.render.yml"), first)
+        first shouldBe rendered.resolve("${score.baseName}-2026-12-16_213005.render.yml")
         val second = write(other, "2026-12-17T10:00:00+01:00")
         val third = write(Config.DEFAULTS, "2026-12-18T10:00:00+01:00")
-        assertEquals(listOf(first, second, third).map { it.name }, names())
-        assertEquals(listOf(scorePath.name), dir.listDirectoryEntries("*.{mscz,yml}").map { it.name }, "nothing next to the score")
+        names() shouldBe listOf(first, second, third).map { it.name }
+        withClue("nothing next to the score") { dir.listDirectoryEntries("*.{mscz,yml}").map { it.name } shouldBe listOf(scorePath.name) }
     }
 
     @Test
@@ -88,16 +91,16 @@ class RenderRecordTest {
         write(other, "2026-12-15T10:00:00+01:00")
         write(Config.DEFAULTS, "2026-12-16T21:30:05+01:00")
         val last = write(Config.DEFAULTS, "2026-12-17T10:00:00+01:00")
-        assertEquals(listOf("${score.baseName}-2026-12-15_100000.render.yml", last.name), names())
-        assertTrue(last.readText().contains("2026-12-17T10:00"))
+        names() shouldBe listOf("${score.baseName}-2026-12-15_100000.render.yml", last.name)
+        last.readText() shouldContain "2026-12-17T10:00"
     }
 
     @Test
     fun `the file of a score with a longer name is left alone`() {
         val longer = write(Config.DEFAULTS, "2026-12-16T21:30:05+01:00", Files.copy(scorePath, dir.resolve("${score.baseName}-2.mscz")))
         write(Config.DEFAULTS, "2026-12-17T10:00:00+01:00")
-        assertTrue(Files.exists(longer))
-        assertEquals(2, names().size)
+        longer.shouldExist()
+        names().size shouldBe 2
     }
 
     @Test
@@ -106,6 +109,6 @@ class RenderRecordTest {
         write(Config.DEFAULTS, at)
         write(other, at)
         write(Config.DEFAULTS, at)
-        assertEquals(listOf("", "-2", "-3").map { "${score.baseName}-2026-12-16_213005$it.render.yml" }.sorted(), names())
+        names() shouldBe listOf("", "-2", "-3").map { "${score.baseName}-2026-12-16_213005$it.render.yml" }.sorted()
     }
 }

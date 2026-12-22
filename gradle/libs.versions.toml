@@ -1,6 +1,7 @@
 [versions]
 kotlin = "2.2.0"
 jackson = "2.19.2"
+kotest = "6.3.0"
 clikt = "5.0.3"
 spotless = "8.12.0"
 snakeyaml = "2.4" # the version jackson-yaml uses
@@ -8,6 +9,7 @@ snakeyaml = "2.4" # the version jackson-yaml uses
 [libraries]
 jackson-kotlin = { module = "com.fasterxml.jackson.module:jackson-module-kotlin", version.ref = "jackson" }
 jackson-yaml = { module = "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml", version.ref = "jackson" }
+kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
 snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 

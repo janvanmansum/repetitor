@@ -15,14 +15,18 @@
  */
 package repetitor.core
 
-import org.w3c.dom.Element
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
+import io.kotest.inspectors.forAll
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import org.w3c.dom.Element
 
 class FragmentTest {
     private val dir = Files.createTempDirectory("repetitor-test")
@@ -62,28 +66,29 @@ class FragmentTest {
     @Test
     fun `a song ends before the pickup of the next, which starts with it`() {
         val first = Fragment.cut(plain, fragment(end = 2, endBefore = "4"))
-        assertEquals(listOf("", "3/4"), measures(first.score).map { it.getAttribute("len") })
-        assertEquals(listOf("20:quarter", "21:quarter", "22:quarter"), measures(first.score).last().content())
-        assertEquals(Frac.of(3, 4), first.end)
+        measures(first.score).map { it.getAttribute("len") } shouldBe listOf("", "3/4")
+        measures(first.score).last().content() shouldBe listOf("20:quarter", "21:quarter", "22:quarter")
+        first.end shouldBe Frac.of(3, 4)
 
         val second = Fragment.cut(plain, fragment(start = 2, startBeat = "4"))
-        for (staff in 0..1) assertEquals(listOf("1/4", "", ""), measures(second.score, staff).map { it.getAttribute("len") })
-        assertEquals(listOf("23:quarter"), measures(second.score).first().content())
-        assertEquals(listOf("-:measure"), measures(second.score, 1).first().content())
-        assertEquals(Frac.of(3, 4), second.start)
-        assertEquals("4", measures(second.score).first().getElementsByTagName("sigN").item(0).textContent)
-        assertTrue(first.warnings.isEmpty() && second.warnings.isEmpty())
+        for (staff in 0..1) measures(second.score, staff).map { it.getAttribute("len") } shouldBe listOf("1/4", "", "")
+        measures(second.score).first().content() shouldBe listOf("23:quarter")
+        measures(second.score, 1).first().content() shouldBe listOf("-:measure")
+        second.start shouldBe Frac.of(3, 4)
+        measures(second.score).first().getElementsByTagName("sigN").item(0).textContent shouldBe "4"
+        first.warnings.shouldBeEmpty()
+        second.warnings.shouldBeEmpty()
     }
 
     @Test
     fun `a fragment can be in one measure`() {
         val cut = Fragment.cut(plain, fragment(2, "2", 2, "4"))
-        assertEquals(listOf("21:quarter", "22:quarter"), measures(cut.score).single().content())
-        assertFailsWith<RepetitorException> { Fragment.cut(plain, fragment(2, "3", 2, "3")) }
-        assertFailsWith<RepetitorException> { Fragment.cut(plain, fragment(3, end = 2)) }
-        assertFailsWith<RepetitorException> { Fragment.cut(plain, fragment(2, "5")) }
-        assertFailsWith<RepetitorException> { Fragment.cut(plain, fragment(2, "2.3")) }
-        assertFailsWith<RepetitorException> { Fragment.cut(plain, fragment(9)) }
+        measures(cut.score).single().content() shouldBe listOf("21:quarter", "22:quarter")
+        shouldThrow<RepetitorException> { Fragment.cut(plain, fragment(2, "3", 2, "3")) }
+        shouldThrow<RepetitorException> { Fragment.cut(plain, fragment(3, end = 2)) }
+        shouldThrow<RepetitorException> { Fragment.cut(plain, fragment(2, "5")) }
+        shouldThrow<RepetitorException> { Fragment.cut(plain, fragment(2, "2.3")) }
+        shouldThrow<RepetitorException> { Fragment.cut(plain, fragment(9)) }
     }
 
     @Test
@@ -91,19 +96,21 @@ class FragmentTest {
         // 1 beat and then 3: together one measure in length, but not one measure.
         val cut = Fragment.cut(BeatTrack.addTo(plain), fragment(2, "4", 3, "4"))
         val led = LeadMeasures.addTo(cut.score, 1, 1, position = cut.start to cut.end)
-        assertEquals(listOf("", "3/4", "1/4", "3/4", "1/4", ""), measures(led).map { it.getAttribute("len") })
+        measures(led).map { it.getAttribute("len") } shouldBe listOf("", "3/4", "1/4", "3/4", "1/4", "")
         val ticks = measures(led, 2).map { m -> m.content().map { it.substringBefore(":") } }
-        assertEquals(listOf(listOf("76", "77", "77", "77"), listOf("76", "77", "77"), listOf("77"), listOf("76", "77", "77"), listOf("77"),
-            listOf("76", "77", "77", "77")), ticks)
+        ticks shouldBe listOf(listOf("76", "77", "77", "77"), listOf("76", "77", "77"), listOf("77"), listOf("76", "77", "77"), listOf("77"),
+            listOf("76", "77", "77", "77"))
     }
 
     @Test
     fun `a note held at the start is left out or struck again`() {
         val half = score(sig + note("half", 60) + note("half", 61), quarters(20))
-        assertEquals(listOf("-:quarter", "61:half"), measures(Fragment.cut(half, fragment(1, "2")).score).first().content())
-        assertEquals(listOf("60:quarter", "61:half"), measures(Fragment.cut(half, fragment(1, "2", held = "play")).score).first().content())
-        assertEquals(listOf("60:quarter"), measures(Fragment.cut(half, fragment(1, end = 1, endBefore = "2")).score).first().content(), "cut off at the end")
-        assertFailsWith<RepetitorException> { Fragment.cut(half, fragment(held = "maybe")) }
+        measures(Fragment.cut(half, fragment(1, "2")).score).first().content() shouldBe listOf("-:quarter", "61:half")
+        measures(Fragment.cut(half, fragment(1, "2", held = "play")).score).first().content() shouldBe listOf("60:quarter", "61:half")
+        withClue("cut off at the end") {
+            measures(Fragment.cut(half, fragment(1, end = 1, endBefore = "2")).score).first().content() shouldBe listOf("60:quarter")
+        }
+        shouldThrow<RepetitorException> { Fragment.cut(half, fragment(held = "maybe")) }
     }
 
     @Test
@@ -113,24 +120,24 @@ class FragmentTest {
             note("whole", 60, tie("prev", "<measures>-1</measures>") + tie("next", "<measures>1</measures>")),
             note("half", 60, tie("prev", "<measures>-1</measures>")) + note("half", 60),
         )
-        assertEquals(listOf(listOf("-:whole"), listOf("-:half", "60:half")), measures(Fragment.cut(tied, fragment(2)).score).map { it.content() })
+        measures(Fragment.cut(tied, fragment(2)).score).map { it.content() } shouldBe listOf(listOf("-:whole"), listOf("-:half", "60:half"))
         val play = measures(Fragment.cut(tied, fragment(2, "2", held = "play")).score)
-        assertEquals(listOf(listOf("60:half."), listOf("60:half", "60:half")), play.map { it.content() })
+        play.map { it.content() } shouldBe listOf(listOf("60:half."), listOf("60:half", "60:half"))
         fun ties(e: Element) = e.getElementsByTagName("Spanner").let { l -> (0 until l.length).map { l.item(it) as Element } }
         val (out, back) = ties(play[0]).single() to ties(play[1]).single()
-        assertEquals("1", out.getElementsByTagName("measures").item(0).textContent)
-        assertEquals(0, out.getElementsByTagName("fractions").length)
-        assertEquals("-1", back.getElementsByTagName("measures").item(0).textContent)
-        assertTrue(ties(measures(Fragment.cut(tied, fragment(1, end = 1)).score).single()).isEmpty(), "nothing to tie to")
+        out.getElementsByTagName("measures").item(0).textContent shouldBe "1"
+        out.getElementsByTagName("fractions").length shouldBe 0
+        back.getElementsByTagName("measures").item(0).textContent shouldBe "-1"
+        withClue("nothing to tie to") { ties(measures(Fragment.cut(tied, fragment(1, end = 1)).score).single()).shouldBeEmpty() }
     }
 
     @Test
     fun `a length that is no single note becomes tied notes`() {
         val whole = score(sig + note("whole", 60), quarters(20))
         val measure = measures(Fragment.cut(whole, fragment(1, "2.5", held = "play")).score).first()
-        assertEquals("5/8", measure.getAttribute("len"))
-        assertEquals(listOf("60:half", "60:eighth"), measure.content())
-        assertEquals(listOf("1/2", "-1/2"), measure.getElementsByTagName("fractions").let { l -> (0 until l.length).map { l.item(it).textContent } })
+        measure.getAttribute("len") shouldBe "5/8"
+        measure.content() shouldBe listOf("60:half", "60:eighth")
+        measure.getElementsByTagName("fractions").let { l -> (0 until l.length).map { l.item(it).textContent } } shouldBe listOf("1/2", "-1/2")
     }
 
     @Test
@@ -139,10 +146,10 @@ class FragmentTest {
             (0..2).joinToString("") { note("eighth", 50 + it) } + "<endTuplet/>"
         val score = score(sig + note("quarter", 60) + tuplet + note("half", 61))
         fun tags(f: FragmentConfig) = measures(Fragment.cut(score, f).score).single().children("voice").single().children().map { it.tagName }
-        assertEquals(listOf("TimeSig", "Tuplet", "Chord", "Chord", "Chord", "endTuplet"), tags(fragment(1, "2", 1, "3")))
-        assertEquals(listOf("TimeSig", "Chord"), tags(fragment(1, "3")))
-        assertEquals(listOf("TimeSig", "Chord"), tags(fragment(1, end = 1, endBefore = "2")))
-        assertFailsWith<RepetitorException> { Fragment.cut(score, fragment(1, "2.5")) }
+        tags(fragment(1, "2", 1, "3")) shouldBe listOf("TimeSig", "Tuplet", "Chord", "Chord", "Chord", "endTuplet")
+        tags(fragment(1, "3")) shouldBe listOf("TimeSig", "Chord")
+        tags(fragment(1, end = 1, endBefore = "2")) shouldBe listOf("TimeSig", "Chord")
+        shouldThrow<RepetitorException> { Fragment.cut(score, fragment(1, "2.5")) }
     }
 
     @Test
@@ -154,12 +161,12 @@ class FragmentTest {
         )
         fun texts(e: Element, tag: String) = e.getElementsByTagName(tag).let { l -> (0 until l.length).map { l.item(it).textContent } }
         val second = measures(Fragment.cut(score, fragment(2, "2")).score)
-        assertEquals(listOf("2.5"), texts(second[0], "tempo"))
-        assertEquals(listOf("p"), texts(second[0], "subtype"))
-        assertEquals(listOf("1.5"), texts(second[1], "tempo"), "the first tempo is not in the fragment")
+        texts(second[0], "tempo") shouldBe listOf("2.5")
+        texts(second[0], "subtype") shouldBe listOf("p")
+        withClue("the first tempo is not in the fragment") { texts(second[1], "tempo") shouldBe listOf("1.5") }
         val third = measures(Fragment.cut(score, fragment(3)).score).single()
-        assertEquals(listOf("f"), texts(third, "subtype"), "only its own")
-        assertEquals(listOf("1.5"), texts(third, "tempo"))
+        withClue("only its own") { texts(third, "subtype") shouldBe listOf("f") }
+        texts(third, "tempo") shouldBe listOf("1.5")
     }
 
     private fun hairpin(side: String, location: String) =
@@ -175,15 +182,17 @@ class FragmentTest {
             m.getElementsByTagName("location").let { l -> (0 until l.length).map { l.item(it) as Element } }
                 .filter { it.parentNode.nodeName in listOf("next", "prev") }.map { it.childText("measures") to it.childText("fractions") }
         }
-        assertEquals(listOf("1" to "-1/4", "-1" to "1/4"), spanners(fragment(1, "2")))
-        assertEquals(listOf<Pair<String?, String?>>(null to "1/2", null to "-1/2"), spanners(fragment(1, end = 1)), "ends with the fragment")
-        assertTrue(spanners(fragment(1, "4")).isEmpty())
+        spanners(fragment(1, "2")) shouldBe listOf("1" to "-1/4", "-1" to "1/4")
+        withClue("ends with the fragment") {
+            spanners(fragment(1, end = 1)) shouldBe listOf<Pair<String?, String?>>(null to "1/2", null to "-1/2")
+        }
+        spanners(fragment(1, "4")).shouldBeEmpty()
         fun levels(f: FragmentConfig) = measures(Fragment.cut(score, f).score).map { m ->
             m.children("voice").flatMap { it.children("Dynamic") }.map { it.childText("subtype") }
         }
-        assertEquals(listOf(listOf("mf"), listOf("mf")), levels(fragment(1, "4")), "halfway the crescendo")
+        withClue("halfway the crescendo") { levels(fragment(1, "4")) shouldBe listOf(listOf("mf"), listOf("mf")) }
         val after = measures(Fragment.cut(score, fragment(2)).score).single()
-        assertEquals("mf", after.getElementsByTagName("subtype").item(0).textContent, "a level above mp, where a score starts")
+        withClue("a level above mp, where a score starts") { after.getElementsByTagName("subtype").item(0).textContent shouldBe "mf" }
     }
 
     @Test
@@ -193,14 +202,16 @@ class FragmentTest {
         val score = score(m("", 10), m("<startRepeat/>", 20), m("<endRepeat>2</endRepeat>", 30), m(jump, 40))
         fun count(cut: Cut, tag: String) = measures(cut.score).sumOf { it.children(tag).size }
         val inside = Fragment.cut(score, fragment(2, end = 3))
-        assertEquals(listOf(1, 1), listOf(count(inside, "startRepeat"), count(inside, "endRepeat")))
-        assertTrue(inside.warnings.isEmpty())
+        listOf(count(inside, "startRepeat"), count(inside, "endRepeat")) shouldBe listOf(1, 1)
+        inside.warnings.shouldBeEmpty()
         for (f in listOf(fragment(3), fragment(2, "2"), fragment(1, end = 2), fragment(1, end = 3, endBefore = "4"))) {
             val partly = Fragment.cut(score, f)
-            assertEquals(listOf(0, 0, 0), listOf(count(partly, "startRepeat"), count(partly, "endRepeat"), count(partly, "Jump")), f.describe())
-            assertTrue(partly.warnings.isNotEmpty())
+            withClue(f.describe()) {
+                listOf(count(partly, "startRepeat"), count(partly, "endRepeat"), count(partly, "Jump")) shouldBe listOf(0, 0, 0)
+            }
+            partly.warnings.shouldNotBeEmpty()
         }
-        assertEquals(1, count(Fragment.cut(score, fragment(1)), "Jump"))
+        count(Fragment.cut(score, fragment(1)), "Jump") shouldBe 1
     }
 
     @Test
@@ -208,21 +219,21 @@ class FragmentTest {
         val pickup = "<Measure len=\"1/4\"><irregular>1</irregular><voice>$sig${note("quarter", 1)}</voice></Measure>"
         val numbered = score(pickup, quarters(10), "<Measure><noOffset>5</noOffset><voice>${quarters(20)}</voice></Measure>", quarters(30))
         fun numbers(s: Score) = Fragment.measureNumbers(parseXml(s.scoreXml).scoreElement(), 1920)
-        assertEquals(listOf(1, 1, 7, 8), numbers(numbered))
-        assertEquals(4, measures(Fragment.cut(numbered, fragment(1)).score).size, "with the pickup")
-        assertEquals(listOf("1:quarter"), measures(Fragment.cut(numbered, fragment(1, "4")).score).first().content())
-        assertEquals(listOf(7, 8), numbers(Fragment.cut(numbered, fragment(7, "3")).score), "kept in the fragment")
+        numbers(numbered) shouldBe listOf(1, 1, 7, 8)
+        withClue("with the pickup") { measures(Fragment.cut(numbered, fragment(1)).score).size shouldBe 4 }
+        measures(Fragment.cut(numbered, fragment(1, "4")).score).first().content() shouldBe listOf("1:quarter")
+        withClue("kept in the fragment") { numbers(Fragment.cut(numbered, fragment(7, "3")).score) shouldBe listOf(7, 8) }
 
         val restarted = score("<Measure><LayoutBreak><subtype>section</subtype></LayoutBreak><voice>$sig${quarters(10)}</voice></Measure>", quarters(20), quarters(30))
-        assertEquals(listOf(1, 1, 2), numbers(restarted))
-        assertEquals(1, measures(Fragment.cut(restarted, fragment(2)).score).size)
+        numbers(restarted) shouldBe listOf(1, 1, 2)
+        measures(Fragment.cut(restarted, fragment(2)).score).size shouldBe 1
     }
 
     @Test
     fun `a number that comes back is refused`() {
         val end = "<LayoutBreak><subtype>section</subtype></LayoutBreak>"
         val score = score("$sig${quarters(10)}", "<Measure>$end<voice>${quarters(20)}</voice></Measure>", quarters(30), quarters(40))
-        assertFailsWith<RepetitorException> { Fragment.cut(score, fragment(2)) }
+        shouldThrow<RepetitorException> { Fragment.cut(score, fragment(2)) }
     }
 
     @Test
@@ -243,21 +254,21 @@ class FragmentTest {
         val config = Config.DEFAULTS.overriddenBy(Config.load(file))
         val fragment = config.checkedFragments().single()
         val own = config.forFragment(fragment)
-        assertEquals(Lead(2, 0), own.partLead)
-        assertTrue(own.beatInParts)
+        own.partLead shouldBe Lead(2, 0)
+        own.beatInParts.shouldBeTrue()
         val variants = PracticePlanner(own).plan(plain, fragment = fragment)
-        assertEquals(listOf("A_B-S1_75pc", "A_B-P_75pc", "A_B-TUTTI"), variants.map { it.fileLabel })
-        assertEquals(listOf("", "", "3/4", "1/4", "", ""), measures(variants.first().score!!).map { it.getAttribute("len") })
+        variants.map { it.fileLabel } shouldBe listOf("A_B-S1_75pc", "A_B-P_75pc", "A_B-TUTTI")
+        measures(variants.first().score!!).map { it.getAttribute("len") } shouldBe listOf("", "", "3/4", "1/4", "", "")
 
         val faster = fragment.overriddenBy(Config(part = PartFileConfig(speeds = listOf(Speed.parse("50%")))))
-        assertEquals(listOf("50%"), config.forFragment(faster).partSpeeds.map { "$it" })
-        assertEquals(listOf("100%"), config.forFragment(faster).tuttiSpeeds.map { "$it" })
-        assertNull(faster.part!!.mix)
+        config.forFragment(faster).partSpeeds.map { "$it" } shouldBe listOf("50%")
+        config.forFragment(faster).tuttiSpeeds.map { "$it" } shouldBe listOf("100%")
+        faster.part!!.mix.shouldBeNull()
 
         val used = RenderRecord.settingsUsed(config.copy(fragments = listOf(faster)), plain)
         val copy = dir.resolve("copy.yml")
         Files.writeString(copy, RenderRecord.text(plain.path, used, RenderRecord.Header(java.time.OffsetDateTime.now(), "x", "x", dir, dir, emptyList())))
-        assertEquals(used, Config.load(copy))
+        Config.load(copy) shouldBe used
     }
 
     @Test
@@ -280,26 +291,26 @@ class FragmentTest {
             planner.select(plain, f, PracticePlanner.Selection(only, parts, tutti))
                 ?.let { s -> planner.plan(plain, s.only, s.parts, s.tutti, f).map { it.label } }
         }
-        assertEquals(listOf(listOf("S1"), listOf("P", "TUTTI"), listOf("TUTTI"), listOf("S1", "P", "TUTTI")), files())
-        assertEquals(listOf(listOf("S1"), null, null, listOf("S1")), files(only = listOf("Soprano")))
-        assertEquals(listOf(listOf("S1"), listOf("P"), null, listOf("S1", "P")), files(tutti = false), "--parts-only")
-        assertEquals(listOf(null, listOf("TUTTI"), listOf("TUTTI"), listOf("TUTTI")), files(parts = false), "--tutti-only")
-        assertFailsWith<RepetitorException> { files(only = listOf("S9")) }
-        assertFailsWith<RepetitorException> { planner.select(plain, fragments.last(), PracticePlanner.Selection(emptyList(), true, true)) }
+        files() shouldBe listOf(listOf("S1"), listOf("P", "TUTTI"), listOf("TUTTI"), listOf("S1", "P", "TUTTI"))
+        files(only = listOf("Soprano")) shouldBe listOf(listOf("S1"), null, null, listOf("S1"))
+        withClue("--parts-only") { files(tutti = false) shouldBe listOf(listOf("S1"), listOf("P"), null, listOf("S1", "P")) }
+        withClue("--tutti-only") { files(parts = false) shouldBe listOf(null, listOf("TUTTI"), listOf("TUTTI"), listOf("TUTTI")) }
+        shouldThrow<RepetitorException> { files(only = listOf("S9")) }
+        shouldThrow<RepetitorException> { planner.select(plain, fragments.last(), PracticePlanner.Selection(emptyList(), true, true)) }
 
         val faster = fragments.first().overriddenBy(Config(part = PartFileConfig(speeds = listOf(Speed.parse("50%")))))
-        assertEquals(listOf("s1"), faster.onlyFor, "kept in the settings used")
+        withClue("kept in the settings used") { faster.onlyFor shouldBe listOf("s1") }
     }
 
     @Test
     fun `fragments need a name of their own`() {
         fun check(vararg f: FragmentConfig) = Config(fragments = f.toList()).checkedFragments()
-        assertEquals(2, check(FragmentConfig("a"), FragmentConfig("b")).size)
-        assertFailsWith<RepetitorException> { check(FragmentConfig()) }
-        assertFailsWith<RepetitorException> { check(FragmentConfig("a/b"), FragmentConfig("A:B")) }
-        assertFailsWith<RepetitorException> { check(fragment(startBeat = "2")) }
-        assertFailsWith<RepetitorException> { check(fragment(1, "0")) }
-        assertFailsWith<RepetitorException> { check(FragmentConfig("a", onlyFor = emptyList())) }
+        check(FragmentConfig("a"), FragmentConfig("b")).size shouldBe 2
+        shouldThrow<RepetitorException> { check(FragmentConfig()) }
+        shouldThrow<RepetitorException> { check(FragmentConfig("a/b"), FragmentConfig("A:B")) }
+        shouldThrow<RepetitorException> { check(fragment(startBeat = "2")) }
+        shouldThrow<RepetitorException> { check(fragment(1, "0")) }
+        shouldThrow<RepetitorException> { check(FragmentConfig("a", onlyFor = emptyList())) }
     }
 
     /** [plain], or another score, with these measures in the second staff, the piano, too. */
@@ -320,25 +331,28 @@ class FragmentTest {
     fun `a voice that ends later makes the fragment longer, with rests for the others`() {
         val both = withPiano(plain, quarters(50), quarters(60), quarters(70), quarters(80))
         val cut = Fragment.cut(both, fragment(1, end = 2, endBefore = "4"), mapOf("2" to override(end = 3, endBefore = "3")))
-        assertEquals(listOf("", "", "1/2"), measures(cut.score).map { it.getAttribute("len") })
-        assertEquals(Frac.of(1, 2), cut.end)
-        assertEquals(listOf(listOf("20:quarter", "21:quarter", "22:quarter", "-:quarter"), listOf("-:quarter", "-:quarter")),
-            measures(cut.score).drop(1).map { it.content() })
-        assertEquals(listOf(listOf("60:quarter", "61:quarter", "62:quarter", "63:quarter"), listOf("70:quarter", "71:quarter")),
-            measures(cut.score, 1).drop(1).map { it.content() })
+        measures(cut.score).map { it.getAttribute("len") } shouldBe listOf("", "", "1/2")
+        cut.end shouldBe Frac.of(1, 2)
+        measures(cut.score).drop(1).map { it.content() } shouldBe
+            listOf(listOf("20:quarter", "21:quarter", "22:quarter", "-:quarter"), listOf("-:quarter", "-:quarter"))
+        measures(cut.score, 1).drop(1).map { it.content() } shouldBe
+            listOf(listOf("60:quarter", "61:quarter", "62:quarter", "63:quarter"), listOf("70:quarter", "71:quarter"))
         val whole = Fragment.cut(both, fragment(1, end = 2, endBefore = "4"), mapOf("2" to override(end = 3)))
-        assertEquals(listOf("", "", ""), measures(whole.score).map { it.getAttribute("len") }, "the beat of the fragment is not for another measure")
+        withClue("the beat of the fragment is not for another measure") {
+            measures(whole.score).map { it.getAttribute("len") } shouldBe listOf("", "", "")
+        }
     }
 
     @Test
     fun `a voice can start later or earlier than the others`() {
         val both = withPiano(plain, quarters(50), quarters(60), quarters(70), quarters(80))
         val later = piano(both, fragment(2, "4"), override(3, "3"))
-        assertEquals(listOf(listOf("-:quarter"), listOf("-:quarter", "-:quarter", "72:quarter", "73:quarter")), later.take(2))
+        later.take(2) shouldBe listOf(listOf("-:quarter"), listOf("-:quarter", "-:quarter", "72:quarter", "73:quarter"))
         val earlier = Fragment.cut(both, fragment(3), mapOf("2" to override(2, "4")))
-        assertEquals(Frac.of(3, 4), earlier.start)
-        assertEquals(listOf(listOf("-:quarter"), listOf("30:quarter", "31:quarter", "32:quarter", "33:quarter")), measures(earlier.score).take(2).map { it.content() })
-        assertEquals(listOf("63:quarter"), measures(earlier.score, 1).first().content())
+        earlier.start shouldBe Frac.of(3, 4)
+        measures(earlier.score).take(2).map { it.content() } shouldBe
+            listOf(listOf("-:quarter"), listOf("30:quarter", "31:quarter", "32:quarter", "33:quarter"))
+        measures(earlier.score, 1).first().content() shouldBe listOf("63:quarter")
     }
 
     @Test
@@ -346,18 +360,18 @@ class FragmentTest {
         val held = withPiano(plain, quarters(50),
             note("whole", 60, tie("next", "<measures>1</measures>")),
             note("half", 60, tie("prev", "<measures>-1</measures>")) + note("half", 61), quarters(80))
-        assertEquals(listOf(listOf("-:whole"), listOf("-:half", "61:half")), piano(held, fragment(2, end = 3), override(2, "2")))
+        piano(held, fragment(2, end = 3), override(2, "2")) shouldBe listOf(listOf("-:whole"), listOf("-:half", "61:half"))
         val cut = Fragment.cut(held, fragment(2, end = 3), mapOf("2" to override(2, "1.5", held = "play")))
         val own = measures(cut.score, 1)
-        assertEquals(listOf(listOf("-:eighth", "60:half.", "60:eighth"), listOf("60:half", "61:half")), own.map { it.content() })
+        own.map { it.content() } shouldBe listOf(listOf("-:eighth", "60:half.", "60:eighth"), listOf("60:half", "61:half"))
         fun locations(e: Element) = e.getElementsByTagName("location").let { l -> (0 until l.length).map { l.item(it) as Element } }
             .map { it.childText("measures") to it.childText("fractions") }
-        assertEquals(listOf<Pair<String?, String?>>(null to "3/4", null to "-3/4", "1" to "-7/8"), locations(own[0]).sortedBy { it.first ?: "" })
-        assertEquals(listOf<Pair<String?, String?>>("-1" to "7/8"), locations(own[1]))
+        locations(own[0]).sortedBy { it.first ?: "" } shouldBe listOf<Pair<String?, String?>>(null to "3/4", null to "-3/4", "1" to "-7/8")
+        locations(own[1]) shouldBe listOf<Pair<String?, String?>>("-1" to "7/8")
 
         val end = measures(Fragment.cut(held, fragment(2, end = 3), mapOf("2" to override(end = 2, endBefore = "3"))).score, 1)
-        assertEquals(listOf(listOf("60:half", "-:half"), listOf("-:half", "-:half")), end.map { it.content() })
-        assertTrue(end.all { it.getElementsByTagName("Spanner").length == 0 }, "nothing to tie to")
+        end.map { it.content() } shouldBe listOf(listOf("60:half", "-:half"), listOf("-:half", "-:half"))
+        withClue("nothing to tie to") { end.forAll { it.getElementsByTagName("Spanner").length shouldBe 0 } }
     }
 
     @Test
@@ -365,16 +379,16 @@ class FragmentTest {
         val tuplet = "<Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes></Tuplet>" +
             note("quarter", 50) + "<Dynamic><subtype>f</subtype></Dynamic>" + note("quarter", 51) + note("quarter", 52) + "<endTuplet/>"
         val both = withPiano(plain, quarters(50), tuplet + note("half", 61), quarters(70), quarters(80))
-        assertFailsWith<RepetitorException> { piano(both, fragment(2, "2"), override()) }
-        assertFailsWith<RepetitorException> { piano(both, fragment(2), override(2, "2")) }
+        shouldThrow<RepetitorException> { piano(both, fragment(2, "2"), override()) }
+        shouldThrow<RepetitorException> { piano(both, fragment(2), override(2, "2")) }
         val cut = Fragment.cut(both, fragment(2, "2"), mapOf("2" to override(2, "3")))
         val first = measures(cut.score, 1).first()
-        assertEquals(listOf("-:quarter", "61:half"), first.content())
-        assertEquals(0, first.getElementsByTagName("Tuplet").length)
+        first.content() shouldBe listOf("-:quarter", "61:half")
+        first.getElementsByTagName("Tuplet").length shouldBe 0
         val later = measures(Fragment.cut(both, fragment(1), mapOf("2" to override(3))).score, 1)
-        assertEquals(listOf("-:half", "-:half"), later[1].content())
-        assertEquals("f", later[1].getElementsByTagName("subtype").item(0).textContent, "still holds where the voice starts")
-        assertEquals(listOf("1/3", "-1/3"), listOf(0, 1).map { later[1].getElementsByTagName("fractions").item(it).textContent }.sortedDescending())
+        later[1].content() shouldBe listOf("-:half", "-:half")
+        withClue("still holds where the voice starts") { later[1].getElementsByTagName("subtype").item(0).textContent shouldBe "f" }
+        listOf(0, 1).map { later[1].getElementsByTagName("fractions").item(it).textContent }.sortedDescending() shouldBe listOf("1/3", "-1/3")
     }
 
     @Test
@@ -382,10 +396,10 @@ class FragmentTest {
         val both = withPiano(plain, quarters(50), "<Harmony><root>14</root></Harmony>" + quarters(60), quarters(70), quarters(80))
         val cut = Fragment.cut(both, fragment(2, end = 3), mapOf("2" to override(1, skip = true)))
         val own = measures(cut.score, 1)
-        assertEquals(listOf(List(4) { "-:quarter" }, List(4) { "-:quarter" }), own.map { it.content() })
-        assertEquals(0, own.sumOf { it.getElementsByTagName("Harmony").length }, "chord symbols sound too")
-        assertEquals(listOf("20:quarter", "21:quarter", "22:quarter", "23:quarter"), measures(cut.score).first().content())
-        assertFailsWith<RepetitorException> { Fragment.cut(both, fragment(2), mapOf("1" to override(skip = true), "2" to override(skip = true))) }
+        own.map { it.content() } shouldBe listOf(List(4) { "-:quarter" }, List(4) { "-:quarter" })
+        withClue("chord symbols sound too") { own.sumOf { it.getElementsByTagName("Harmony").length } shouldBe 0 }
+        measures(cut.score).first().content() shouldBe listOf("20:quarter", "21:quarter", "22:quarter", "23:quarter")
+        shouldThrow<RepetitorException> { Fragment.cut(both, fragment(2), mapOf("1" to override(skip = true), "2" to override(skip = true))) }
     }
 
     @Test
@@ -406,41 +420,45 @@ class FragmentTest {
         val config = Config.DEFAULTS.overriddenBy(Config.load(file))
         val planner = PracticePlanner(config)
         val fragment = config.checkedFragments().single()
-        assertEquals("measure 2 to the end; DEEP: measure 3 beat 2 to the end; soprano: skipped", fragment.describe())
+        fragment.describe() shouldBe "measure 2 to the end; DEEP: measure 3 beat 2 to the end; soprano: skipped"
 
         val prepared = planner.prepare(plain)
         val found = planner.overrides(prepared, fragment)
         for (part in prepared.parts) {
             val voice = PianoTrack.voiceOf(part) ?: part.name
-            assertEquals(when { part.isGeneratedBeat -> null; voice == "Soprano" -> true; else -> false }, found[part.id]?.let { it.skip == true }, part.name)
+            withClue(part.name) {
+                found[part.id]?.let { it.skip == true } shouldBe (when { part.isGeneratedBeat -> null; voice == "Soprano" -> true; else -> false })
+            }
         }
         val all = PracticePlanner.Selection(emptyList(), parts = true, tutti = true)
-        assertEquals(PracticePlanner.Selection(listOf("low"), parts = true, tutti = true), planner.select(plain, fragment, all))
-        assertNull(planner.select(plain, fragment, PracticePlanner.Selection(listOf("S1"), parts = true, tutti = false)))
+        planner.select(plain, fragment, all) shouldBe PracticePlanner.Selection(listOf("low"), parts = true, tutti = true)
+        planner.select(plain, fragment, PracticePlanner.Selection(listOf("S1"), parts = true, tutti = false)).shouldBeNull()
         val variant = planner.plan(prepared, listOf("low"), fragment = fragment).single()
-        assertEquals(listOf("3/4", ""), measures(variant.score!!).map { it.getAttribute("len") }, "from measure 3")
-        assertEquals(listOf("77", "77", "77"), measures(variant.score!!, 4).first().content().map { it.substringBefore(":") }, "the beats go on")
+        withClue("from measure 3") { measures(variant.score!!).map { it.getAttribute("len") } shouldBe listOf("3/4", "") }
+        withClue("the beats go on") {
+            measures(variant.score!!, 4).first().content().map { it.substringBefore(":") } shouldBe listOf("77", "77", "77")
+        }
 
         fun check(vararg o: FragmentOverride) = planner.overrides(plain, FragmentConfig("F", overrides = o.toList()))
-        assertEquals(setOf("2"), check(FragmentOverride(listOf("low", "Piano", "deep"))).keys)
-        assertFailsWith<RepetitorException> { check(FragmentOverride(listOf("tenors"))) }
-        assertFailsWith<RepetitorException> { check(FragmentOverride(listOf("low")), FragmentOverride(listOf("deep"))) }
-        assertFailsWith<RepetitorException> { check(FragmentOverride(listOf("low", "high"), skip = true)) }
+        check(FragmentOverride(listOf("low", "Piano", "deep"))).keys shouldBe setOf("2")
+        shouldThrow<RepetitorException> { check(FragmentOverride(listOf("tenors"))) }
+        shouldThrow<RepetitorException> { check(FragmentOverride(listOf("low")), FragmentOverride(listOf("deep"))) }
+        shouldThrow<RepetitorException> { check(FragmentOverride(listOf("low", "high"), skip = true)) }
 
         val used = RenderRecord.settingsUsed(config, plain)
         val copy = dir.resolve("copy.yml")
         Files.writeString(copy, RenderRecord.text(plain.path, used, RenderRecord.Header(java.time.OffsetDateTime.now(), "x", "x", dir, dir, emptyList())))
-        assertEquals(used, Config.load(copy))
+        Config.load(copy) shouldBe used
     }
 
     @Test
     fun `overrides are checked`() {
         fun check(o: FragmentOverride) = Config(fragments = listOf(fragment(1, "2", 3, "2").copy(overrides = listOf(o)))).checkedFragments()
         check(override(2, "2"))
-        assertFailsWith<RepetitorException> { check(FragmentOverride(startMeasure = 2)) }
-        assertFailsWith<RepetitorException> { check(override(startBeat = "2")) }
-        assertFailsWith<RepetitorException> { check(override(endBefore = "2")) }
-        assertFailsWith<RepetitorException> { check(override(1, "0")) }
-        assertFailsWith<RepetitorException> { check(override(held = "maybe")) }
+        shouldThrow<RepetitorException> { check(FragmentOverride(startMeasure = 2)) }
+        shouldThrow<RepetitorException> { check(override(startBeat = "2")) }
+        shouldThrow<RepetitorException> { check(override(endBefore = "2")) }
+        shouldThrow<RepetitorException> { check(override(1, "0")) }
+        shouldThrow<RepetitorException> { check(override(held = "maybe")) }
     }
 }

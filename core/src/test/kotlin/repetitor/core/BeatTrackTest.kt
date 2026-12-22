@@ -16,15 +16,16 @@
 package repetitor.core
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.shouldBe
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
 
 class BeatTrackTest {
     private val dir = Files.createTempDirectory("repetitor-test")
@@ -37,22 +38,22 @@ class BeatTrackTest {
 
     @Test
     fun `default patterns follow the main beats`() {
-        assertEquals("H> L", pattern("2/2"))
-        assertEquals("H> L L", pattern("3/4"))
-        assertEquals("H> L L> L", pattern("4/4"))
-        assertEquals("H> L L", pattern("3/8"))
-        assertEquals("H> L L L> L L", pattern("6/8"))
-        assertEquals("H> L L L> L L", pattern("6/4"))
-        assertEquals("H> L L L> L L L> L L", pattern("9/8"))
-        assertEquals("H> L L L> L L L> L L L> L L", pattern("12/8"))
-        assertEquals("H> L L L> L", pattern("5/8"))
-        assertEquals("H> L L> L L> L L", pattern("7/8"))
+        pattern("2/2") shouldBe "H> L"
+        pattern("3/4") shouldBe "H> L L"
+        pattern("4/4") shouldBe "H> L L> L"
+        pattern("3/8") shouldBe "H> L L"
+        pattern("6/8") shouldBe "H> L L L> L L"
+        pattern("6/4") shouldBe "H> L L L> L L"
+        pattern("9/8") shouldBe "H> L L L> L L L> L L"
+        pattern("12/8") shouldBe "H> L L L> L L L> L L L> L L"
+        pattern("5/8") shouldBe "H> L L L> L"
+        pattern("7/8") shouldBe "H> L L> L L> L L"
     }
 
     @Test
     fun `groups can be set per time signature`() {
-        assertEquals("H> L L L> L L> L", pattern("7/8", mapOf("7/8" to "3+2+2")))
-        assertFailsWith<RepetitorException> { pattern("7/8", mapOf("7/8" to "3+3")) }
+        pattern("7/8", mapOf("7/8" to "3+2+2")) shouldBe "H> L L L> L L> L"
+        shouldThrow<RepetitorException> { pattern("7/8", mapOf("7/8" to "3+3")) }
     }
 
     private fun m(meter: String, len: String? = null) = BeatTrack.MeasureInfo(Meter.parse(meter)!!, len)
@@ -60,20 +61,18 @@ class BeatTrackTest {
     @Test
     fun `a pickup plays the last beats, split measures count on`() {
         val whole = 1920
-        assertEquals(listOf(960, 0, 0), BeatTrack.starts(listOf(m("3/4", "1/4"), m("3/4"), m("3/4", "2/4")), whole))
-        assertEquals(listOf(0, 1200, 0, 0, 1200), BeatTrack.starts(
-            listOf(m("6/8", "5/8"), m("6/8", "1/8"), m("6/8"), m("6/8", "5/8"), m("6/8", "1/8")), whole))
+        BeatTrack.starts(listOf(m("3/4", "1/4"), m("3/4"), m("3/4", "2/4")), whole) shouldBe listOf(960, 0, 0)
+        BeatTrack.starts(
+            listOf(m("6/8", "5/8"), m("6/8", "1/8"), m("6/8"), m("6/8", "5/8"), m("6/8", "1/8")), whole,
+        ) shouldBe listOf(0, 1200, 0, 0, 1200)
     }
 
     @Test
     fun `events of a pickup and of a full measure`() {
         val pickup = BeatTrack.events(m("6/8", "1/8"), start = 1200, division = 480, overrides = emptyMap())
-        assertEquals(listOf(BeatTrack.Note(Tick.LOW, "eighth")), pickup)
+        pickup shouldBe listOf(BeatTrack.Note(Tick.LOW, "eighth"))
         val full = BeatTrack.events(m("3/4"), start = 0, division = 480, overrides = emptyMap())
-        assertEquals(
-            listOf(Tick.HIGH_ACCENT, Tick.LOW, Tick.LOW).map { BeatTrack.Note(it, "quarter") },
-            full,
-        )
+        full shouldBe listOf(Tick.HIGH_ACCENT, Tick.LOW, Tick.LOW).map { BeatTrack.Note(it, "quarter") }
     }
 
     @Test
@@ -82,32 +81,32 @@ class BeatTrackTest {
         val withBeat = BeatTrack.addTo(score)
 
         val beat = withBeat.parts.last()
-        assertTrue(beat.isGeneratedBeat)
-        assertEquals("3", beat.id)
+        beat.isGeneratedBeat.shouldBeTrue()
+        beat.id shouldBe "3"
         val channel = withBeat.mixerTracks.single { it.partId == "3" }
-        assertEquals(0.0, channel.volumeDb)
+        channel.volumeDb shouldBe 0.0
 
         val scoreElement = parseXml(withBeat.scoreXml).scoreElement()
         val staves = scoreElement.children("Staff")
-        assertEquals(listOf("1", "2", "3"), staves.map { it.getAttribute("id") })
+        staves.map { it.getAttribute("id") } shouldBe listOf("1", "2", "3")
         val measures = staves.last().children("Measure")
-        assertEquals(listOf("1/4", "", ""), measures.map { it.getAttribute("len") })
-        assertEquals(listOf(1, 3, 2), measures.map { it.getElementsByTagName("Chord").length })
-        assertEquals(listOf(Meter(3, 4), Meter(2, 4)), BeatTrack.meters(withBeat))
-        assertEquals(2, score.parts.size, "the original is not changed")
+        measures.map { it.getAttribute("len") } shouldBe listOf("1/4", "", "")
+        measures.map { it.getElementsByTagName("Chord").length } shouldBe listOf(1, 3, 2)
+        BeatTrack.meters(withBeat) shouldBe listOf(Meter(3, 4), Meter(2, 4))
+        withClue("the original is not changed") { score.parts.size shouldBe 2 }
     }
 
     @Test
     fun `planner adds the beat only when enabled and there are no own wood blocks`() {
         val score = Score.open(scoreWithMeasures(dir))
-        assertEquals("off", PracticePlanner(Config.DEFAULTS).beatSkipReason(score))
+        PracticePlanner(Config.DEFAULTS).beatSkipReason(score) shouldBe "off"
         val on = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(beat = true)))
         val prepared = PracticePlanner(on).prepare(score)
-        assertEquals(Role.BEAT, PracticePlanner(on).role(prepared.parts.last()))
-        assertEquals(prepared, PracticePlanner(on).prepare(prepared), "not added twice")
+        PracticePlanner(on).role(prepared.parts.last()) shouldBe Role.BEAT
+        withClue("not added twice") { PracticePlanner(on).prepare(prepared) shouldBe prepared }
 
         val variant = PracticePlanner(on).plan(prepared, tutti = false).first()
-        assertEquals(TrackSetting(Config.DEFAULT_MIX.beatDb!!), variant.mix.getValue("3"))
+        variant.mix.getValue("3") shouldBe TrackSetting(Config.DEFAULT_MIX.beatDb!!)
     }
 
     @Test
@@ -127,9 +126,9 @@ class BeatTrackTest {
         }
         val muted = TrackSetting(mute = true)
         val part = TrackSetting(Config.DEFAULT_MIX.beatDb!!)
-        assertEquals(listOf(part, part, muted), beatOf(part = true, tutti = false))
-        assertEquals(listOf(muted, muted, TrackSetting(-10.0)), beatOf(part = false, tutti = true))
-        assertEquals(listOf(part, part, TrackSetting(-10.0)), beatOf(part = true, tutti = true))
+        beatOf(part = true, tutti = false) shouldBe listOf(part, part, muted)
+        beatOf(part = false, tutti = true) shouldBe listOf(muted, muted, TrackSetting(-10.0))
+        beatOf(part = true, tutti = true) shouldBe listOf(part, part, TrackSetting(-10.0))
     }
 }
 
