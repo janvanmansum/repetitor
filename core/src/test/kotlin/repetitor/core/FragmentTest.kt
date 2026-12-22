@@ -425,7 +425,7 @@ class FragmentTest {
         val prepared = planner.prepare(plain)
         val found = planner.overrides(prepared, fragment)
         for (part in prepared.parts) {
-            val voice = PianoTrack.voiceOf(part) ?: part.name
+            val voice = PlayAlongPianoTrack.voiceOf(part) ?: part.name
             withClue(part.name) {
                 found[part.id]?.let { it.skip == true } shouldBe (when { part.isGeneratedBeat -> null; voice == "Soprano" -> true; else -> false })
             }

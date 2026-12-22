@@ -88,7 +88,7 @@ object RenderRecord {
                 mix = Config.DEFAULT_MIX.overriddenBy(config.part?.mix),
                 dynamics = DynamicsConfig(range = "written", others = "written", capLevels = 0, piano = "written")
                     .overriddenBy(config.part?.dynamics),
-                piano = config.pianoEnabled,
+                piano = config.playAlongPianoEnabled,
                 beat = config.beatInParts,
             ),
             tutti = TuttiFileConfig(

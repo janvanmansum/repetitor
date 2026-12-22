@@ -22,7 +22,7 @@ import org.w3c.dom.Element
  * can have a piano doubling the voice it is for. The notes, dynamics, ties, slurs and hairpins are copied; things that
  * belong to the whole score (tempo, repeats, jumps) or that a piano should not play (lyrics, chord symbols) are not.
  */
-object PianoTrack {
+object PlayAlongPianoTrack {
     const val PART_PREFIX = "Piano: "
     const val INSTRUMENT_ID = "keyboard.piano"
 

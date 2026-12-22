@@ -27,7 +27,7 @@ De tekst staat in `gradle/license-header.txt`.
 ## Structuur
 
 - `core`: partituur lezen (`Score`), bepalen welke bestanden met welke mix (`PracticePlanner`), instellingen
-  (`Config`), beatspoor en meespelende piano maken (`BeatTrack`, `PianoTrack`, met `ScoreEdit`), fragmenten (`Fragment`), dynamiek (`Dynamics`), MuseScore zoeken en aanroepen (`MuseScore`, `Renderer`). Hierop kan later een GUI worden gebouwd.
+  (`Config`), beatspoor en meespelende piano maken (`BeatTrack`, `PlayAlongPianoTrack`, met `ScoreEdit`), fragmenten (`Fragment`), dynamiek (`Dynamics`), MuseScore zoeken en aanroepen (`MuseScore`, `Renderer`). Hierop kan later een GUI worden gebouwd.
 - `cli`: de commando's (Clikt).
 
 ## Documentatie

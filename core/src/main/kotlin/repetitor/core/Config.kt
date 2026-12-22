@@ -39,7 +39,7 @@ data class MixConfig(
     val pan: Double? = null,
     /** Gain of the beat track that repetitor adds (see [BeatTrack]). */
     val beatDb: Double? = null,
-    /** Gain of the piano that plays along with the practiced voice (see [PianoTrack]). */
+    /** Gain of the piano that plays along with the practiced voice (see [PlayAlongPianoTrack]). */
     val pianoDb: Double? = null,
 ) {
     fun overriddenBy(other: MixConfig?): MixConfig = if (other == null) this else MixConfig(
@@ -96,7 +96,7 @@ data class PartFileConfig(
     val soundProfile: String? = null,
     val mix: MixConfig? = null,
     val dynamics: DynamicsConfig? = null,
-    /** Add a piano that plays along with the voice of each file (see [PianoTrack]). */
+    /** Add a piano that plays along with the voice of each file (see [PlayAlongPianoTrack]). */
     val piano: Boolean? = null,
     /** Add a beat track (see [BeatTrack]). */
     val beat: Boolean? = null,
@@ -371,7 +371,7 @@ data class Config(
     }
 
     @get:JsonIgnore
-    val pianoEnabled: Boolean get() = part?.piano ?: false
+    val playAlongPianoEnabled: Boolean get() = part?.piano ?: false
     @get:JsonIgnore
     val beatInParts: Boolean get() = part?.beat ?: false
     @get:JsonIgnore

@@ -24,7 +24,7 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 
-class PianoTrackTest {
+class PlayAlongPianoTrackTest {
     private val dir = Files.createTempDirectory("repetitor-test")
 
     @AfterTest
@@ -34,12 +34,12 @@ class PianoTrackTest {
     fun `addTo copies the notes of the voice to a piano part`() {
         val score = Score.open(scoreWithMeasures(dir))
         val soprano = score.parts.first()
-        val withPiano = PianoTrack.addTo(score, listOf(soprano))
+        val withPiano = PlayAlongPianoTrack.addTo(score, listOf(soprano))
 
         val piano = withPiano.parts.last()
         piano.name shouldBe "Piano: Soprano"
-        PianoTrack.voiceOf(piano) shouldBe "Soprano"
-        PianoTrack.voiceOf(soprano).shouldBeNull()
+        PlayAlongPianoTrack.voiceOf(piano) shouldBe "Soprano"
+        PlayAlongPianoTrack.voiceOf(soprano).shouldBeNull()
         withPiano.mixerTracks.single { it.partId == piano.id }.instrumentId shouldBe "piano"
 
         val staves = parseXml(withPiano.scoreXml).scoreElement().children("Staff")

@@ -52,7 +52,7 @@ class ConfigTest {
               groups:
                 "7/8": 3+2+2
         """.trimIndent()))
-        config.pianoEnabled.shouldBeTrue()
+        config.playAlongPianoEnabled.shouldBeTrue()
         config.beatInParts.shouldBeFalse()
         config.beatInTutti.shouldBeTrue()
         config.levels.accompanimentDb shouldBe -32.0
@@ -66,7 +66,7 @@ class ConfigTest {
     fun `defaults of the tutti file`() {
         Config.DEFAULTS.tuttiLevels shouldBe TuttiLevels(accompanimentDb = 0.0, beatDb = -3.0)
         Config.DEFAULTS.beatEnabled.shouldBeFalse()
-        Config.DEFAULTS.pianoEnabled.shouldBeFalse()
+        Config.DEFAULTS.playAlongPianoEnabled.shouldBeFalse()
     }
 
     @Test

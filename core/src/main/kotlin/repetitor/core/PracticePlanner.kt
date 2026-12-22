@@ -72,7 +72,7 @@ class PracticePlanner(private val config: Config) {
     fun role(part: Part): Role = when {
         part.name in config.skip -> Role.SKIPPED
         part.isGeneratedBeat -> Role.BEAT
-        PianoTrack.voiceOf(part) != null -> Role.PIANO
+        PlayAlongPianoTrack.voiceOf(part) != null -> Role.PIANO
         config.voices?.contains(part.name) ?: part.isVoice -> Role.VOICE
         else -> Role.ACCOMPANIMENT
     }
@@ -89,7 +89,7 @@ class PracticePlanner(private val config: Config) {
 
     /** Why no piano parts are added, or null if they are. */
     fun pianoSkipReason(score: Score): String? = when {
-        !config.pianoEnabled -> "off"
+        !config.playAlongPianoEnabled -> "off"
         score.parts.any { role(it) == Role.PIANO } -> "already added"
         else -> null
     }
@@ -97,7 +97,7 @@ class PracticePlanner(private val config: Config) {
     /** The score with a beat track and play-along pianos added, as far as the settings ask for them. */
     fun prepare(score: Score): Score {
         var prepared = score
-        if (pianoSkipReason(score) == null) prepared = PianoTrack.addTo(prepared, voices(prepared))
+        if (pianoSkipReason(score) == null) prepared = PlayAlongPianoTrack.addTo(prepared, voices(prepared))
         if (beatSkipReason(score) == null) prepared = BeatTrack.addTo(prepared, config.beatGroups)
         return prepared
     }
@@ -195,7 +195,7 @@ class PracticePlanner(private val config: Config) {
         if (overrides.isEmpty()) return emptyMap()
         fun fail(why: String): Nothing = throw RepetitorException("Fragment '${fragment.name}': overrides: $why")
         val voices = voices(score)
-        val parts = score.parts.filter { !it.isGeneratedBeat && PianoTrack.voiceOf(it) == null }
+        val parts = score.parts.filter { !it.isGeneratedBeat && PlayAlongPianoTrack.voiceOf(it) == null }
         val sections = config.sections.orEmpty().mapValues { (_, s) -> voices.filter { it.name in s.voices } }.filterValues { it.isNotEmpty() }
 
         fun find(wanted: String): List<Part> =
@@ -212,7 +212,7 @@ class PracticePlanner(private val config: Config) {
         }
         if (voices.isNotEmpty() && voices.all { result[it.id]?.skip == true }) fail("every voice is skipped")
         for (part in score.parts) when (role(part)) {
-            Role.PIANO -> voices.firstOrNull { it.name == PianoTrack.voiceOf(part) }?.let { result[it.id] }?.let { result[part.id] = it }
+            Role.PIANO -> voices.firstOrNull { it.name == PlayAlongPianoTrack.voiceOf(part) }?.let { result[it.id] }?.let { result[part.id] = it }
             // Does not sound in any file, so the fragment need not be long enough for it.
             Role.SKIPPED -> result[part.id] = FragmentOverride(skip = true)
             else -> Unit
@@ -325,7 +325,7 @@ class PracticePlanner(private val config: Config) {
             if (part == focus) TrackSetting(levels.focusDb, pan?.let { -it })
             else TrackSetting(levels.otherVoicesDb + sectionDb.getValue(part), pan)
         }, TrackSetting(levels.accompanimentDb), beatSetting(config.beatInParts, levels.beatDb), { piano ->
-            if (PianoTrack.voiceOf(piano) == focus.name) TrackSetting(levels.pianoDb, pan?.let { -it })
+            if (PlayAlongPianoTrack.voiceOf(piano) == focus.name) TrackSetting(levels.pianoDb, pan?.let { -it })
             else TrackSetting(mute = true)
         })
     }

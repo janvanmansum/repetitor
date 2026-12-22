@@ -27,7 +27,7 @@ The text is in `gradle/license-header.txt`.
 ## Structure
 
 - `core`: reading the score (`Score`), deciding which files get which mix (`PracticePlanner`), settings (`Config`),
-  making the beat track and the doubling piano (`BeatTrack`, `PianoTrack`, with `ScoreEdit`), fragments (`Fragment`),
+  making the beat track and the doubling piano (`BeatTrack`, `PlayAlongPianoTrack`, with `ScoreEdit`), fragments (`Fragment`),
   dynamics (`Dynamics`), finding and calling MuseScore (`MuseScore`, `Renderer`). A GUI can be built on this later.
 - `cli`: the commands (Clikt).
 
