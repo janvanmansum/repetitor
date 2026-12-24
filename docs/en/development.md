@@ -24,6 +24,30 @@ update them:
 
 The text is in `gradle/license-header.txt`.
 
+### Code formatting
+
+The Kotlin code is formatted by IntelliJ IDEA, with the code style in `docs/resources/code-style.xml`, not with the
+settings that are active in the IDE. To format the whole project:
+
+```bash
+./gradlew reformat
+```
+
+To format only the files that are new or changed since the last commit:
+
+```bash
+./gradlew reformatChanged
+```
+
+`./gradlew build` checks those same files, and stops if one is not formatted.
+
+This needs IntelliJ IDEA, installed with JetBrains Toolbox or with its command `idea` on the `PATH`; otherwise, add `-Pidea=`
+with the path of the program. The IDE may stay open. Without IntelliJ IDEA, skip the check with
+`./gradlew build -x checkFormat`.
+
+To change the code style, export it from IntelliJ IDEA to that file, as *IntelliJ IDEA code style XML*. To get the same
+formatting in the IDE, import the file there. Both are in the settings, under *Editor* > *Code Style*.
+
 ## Structure
 
 - `core`: reading the score (`Score`), with the music (`ScoreXml`) and the mixer settings (`AudioSettings`) in it, deciding

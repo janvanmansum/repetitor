@@ -25,10 +25,13 @@ Rules for AI agents that work on `repetitor`. How to build the project, and how 
 - The user's score is never changed: `repetitor` works on temporary copies. Keep it that way, and try out exports on a copy
   of a score, in a temporary directory.
 - The program has to work on Linux, Windows and macOS. Do not assume Unix paths or line endings, in tests either.
+- Run `./gradlew reformatChanged` after changing Kotlin code: `build` fails if a changed file is not formatted. It uses
+  IntelliJ IDEA with the code style in `docs/resources/code-style.xml`. Do not add an `.editorconfig`: it overrides that file.
 - Every source file has a license header. `./gradlew spotlessApply` adds it; put comments below the header and the first
   line of code, because Spotless replaces everything above that line.
 - The YAML files in `core/src/main/resources` get no license header: `config --init` copies them to the user's settings.
-- Run `./gradlew build` before calling a change finished. It runs the tests and checks the license headers.
+- Run `./gradlew build` before calling a change finished. It runs the tests, and checks the
+  license headers and the formatting.
 
 ## Documentation
 

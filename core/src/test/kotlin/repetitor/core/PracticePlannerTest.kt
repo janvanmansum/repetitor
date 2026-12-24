@@ -34,7 +34,9 @@ class PracticePlannerTest {
     private val noSounds = Config.DEFAULTS.copy(sounds = emptyMap())
 
     @AfterTest
-    fun cleanUp() { dir.toFile().deleteRecursively() }
+    fun cleanUp() {
+        dir.toFile().deleteRecursively()
+    }
 
     @Test
     fun `one file per voice plus tutti`() {
@@ -79,10 +81,12 @@ class PracticePlannerTest {
         withClue("accompaniment 0 dB by default") {
             tutti.mix shouldBe mapOf("1" to TrackSetting(), "2" to TrackSetting(), "3" to TrackSetting())
         }
-        val softer = noSounds.overriddenBy(Config(
-            part = PartFileConfig(mix = MixConfig(accompanimentDb = -20.0)),
-            tutti = TuttiFileConfig(mix = TuttiMixConfig(accompanimentDb = -12.0)),
-        ))
+        val softer = noSounds.overriddenBy(
+            Config(
+                part = PartFileConfig(mix = MixConfig(accompanimentDb = -20.0)),
+                tutti = TuttiFileConfig(mix = TuttiMixConfig(accompanimentDb = -12.0)),
+            )
+        )
         PracticePlanner(softer).plan(score, parts = false).single().mix["3"] shouldBe TrackSetting(-12.0)
         PracticePlanner(softer).plan(score, only = listOf("S1"), tutti = false).single().mix["3"] shouldBe TrackSetting(-20.0)
     }
@@ -98,7 +102,13 @@ class PracticePlannerTest {
 
     @Test
     fun `duplicate labels are refused`() {
-        val s = Score.open(testScore(dir, "Dup.mscz", listOf("Soprano 1" to "voice.soprano", "Soprano 2" to "voice.soprano", "Sopranino 2" to "voice.soprano")))
+        val s = Score.open(
+            testScore(
+                dir,
+                "Dup.mscz",
+                listOf("Soprano 1" to "voice.soprano", "Soprano 2" to "voice.soprano", "Sopranino 2" to "voice.soprano")
+            )
+        )
         shouldThrow<RepetitorException> { PracticePlanner(noSounds).plan(s) }
     }
 
@@ -108,7 +118,13 @@ class PracticePlannerTest {
     }
 
     private val splitScore by lazy {
-        Score.open(testScore(dir, "Split.mscz", listOf("Soprano" to "voice.soprano", "Mezzo-soprano" to "voice.mezzo-soprano", "Alto" to "voice.alto")))
+        Score.open(
+            testScore(
+                dir,
+                "Split.mscz",
+                listOf("Soprano" to "voice.soprano", "Mezzo-soprano" to "voice.mezzo-soprano", "Alto" to "voice.alto")
+            )
+        )
     }
 
     private fun gain(v: Variant, partId: String) = v.mix.getValue(partId).gainDb
@@ -129,10 +145,12 @@ class PracticePlannerTest {
 
     @Test
     fun `section sizes set the balance between sections`() {
-        val config = noSounds.copy(sections = mapOf(
-            "sopranos" to SectionConfig(12.0, listOf("Soprano", "Mezzo-soprano")),
-            "altos" to SectionConfig(4.0, listOf("Alto")),
-        ))
+        val config = noSounds.copy(
+            sections = mapOf(
+                "sopranos" to SectionConfig(12.0, listOf("Soprano", "Mezzo-soprano")),
+                "altos" to SectionConfig(4.0, listOf("Alto")),
+            )
+        )
         val sections = PracticePlanner(config).sections(splitScore)
         sections.map { it.name } shouldBe listOf("sopranos", "altos")
         sections[0].gainDb shouldBe (10 * kotlin.math.log10(12.0 / 8) - 3.0103 plusOrMinus 0.001)
@@ -149,8 +167,10 @@ class PracticePlannerTest {
             e.message shouldContain text
         }
         fails(mapOf("sopranos" to SectionConfig(1.0, listOf("Soprano", "Mezzo-soprano"))), "Not in a section: Alto")
-        fails(mapOf("all" to SectionConfig(1.0, listOf("Soprano", "Mezzo-soprano", "Alto")), "altos" to SectionConfig(1.0, listOf("Alto"))),
-            "'Alto' is in several sections")
+        fails(
+            mapOf("all" to SectionConfig(1.0, listOf("Soprano", "Mezzo-soprano", "Alto")), "altos" to SectionConfig(1.0, listOf("Alto"))),
+            "'Alto' is in several sections"
+        )
         fails(mapOf("all" to SectionConfig(null, listOf("Soprano", "Mezzo-soprano", "Alto"))), "Section 'all' has no size")
         fails(mapOf("all" to SectionConfig(0.0, listOf("Soprano", "Mezzo-soprano", "Alto"))), "must be more than 0")
     }
@@ -158,14 +178,16 @@ class PracticePlannerTest {
     @Test
     fun `sections are read from yaml and replace the ones before`() {
         val file = dir.resolve("s.yml")
-        Files.writeString(file, """
+        Files.writeString(
+            file, """
             sections:
               women:
                 size: 60
                 voices:
                   - "Soprano"
                   - "Alto"
-        """.trimIndent())
+        """.trimIndent()
+        )
         val config = Config.DEFAULTS.overriddenBy(Config.load(file))
         config.sections shouldBe mapOf("women" to SectionConfig(60.0, listOf("Soprano", "Alto")))
     }

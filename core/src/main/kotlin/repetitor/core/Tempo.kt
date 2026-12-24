@@ -52,10 +52,14 @@ object Tempo {
             stream.events(staff).any { it.element.tagName == "Tempo" && it.measure == 0 && it.offset == Frac.ZERO }
         }
         if (!tempoAtStart) {
-            stream.insert(staves.first(), Frac.ZERO, edit.doc.element("Tempo",
-                edit.doc.element("tempo", text = number(DEFAULT_TEMPO * speed.factor)),
-                edit.doc.element("visible", text = "0"),
-                edit.doc.element("text", text = "repetitor: $speed")))
+            stream.insert(
+                staves.first(), Frac.ZERO, edit.doc.element(
+                    "Tempo",
+                    edit.doc.element("tempo", text = number(DEFAULT_TEMPO * speed.factor)),
+                    edit.doc.element("visible", text = "0"),
+                    edit.doc.element("text", text = "repetitor: $speed")
+                )
+            )
         }
         return edit.result()
     }

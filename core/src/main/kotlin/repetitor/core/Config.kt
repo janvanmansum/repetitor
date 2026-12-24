@@ -244,6 +244,7 @@ data class FragmentConfig(
     /** [part] and [tutti] with the settings for both filled in. */
     @get:JsonIgnore
     val ownPart: PartFileConfig get() = PartFileConfig(speeds, leadInMeasures, leadOutMeasures, fillIncompleteMeasures).overriddenBy(part)
+
     @get:JsonIgnore
     val ownTutti: TuttiFileConfig get() = TuttiFileConfig(speeds, leadInMeasures, leadOutMeasures, fillIncompleteMeasures).overriddenBy(tutti)
 
@@ -262,12 +263,14 @@ data class FragmentConfig(
 
     /** "measure 1 to measure 16 before beat 4, only for S1, A; B: measure 1 to measure 17; A2: skipped". */
     fun describe(): String = (listOf(describeRange() + onlyFor?.let { ", only for ${it.joinToString()}" }.orEmpty()) +
-        overrides.orEmpty().map { "${it.voices.joinToString()}: ${if (it.skip == true) "skipped" else forVoices(it).describeRange()}" })
+            overrides.orEmpty().map { "${it.voices.joinToString()}: ${if (it.skip == true) "skipped" else forVoices(it).describeRange()}" })
         .joinToString("; ")
 
     private fun describeRange(): String {
-        val start = listOfNotNull(startMeasure?.let { "measure $it" } ?: "the start", startBeat?.let { "beat ${it.toPlainString()}" }).joinToString(" ")
-        val end = listOfNotNull(endMeasure?.let { "measure $it" } ?: "the end", endBeforeBeat?.let { "before beat ${it.toPlainString()}" }).joinToString(" ")
+        val start =
+            listOfNotNull(startMeasure?.let { "measure $it" } ?: "the start", startBeat?.let { "beat ${it.toPlainString()}" }).joinToString(" ")
+        val end = listOfNotNull(endMeasure?.let { "measure $it" } ?: "the end",
+            endBeforeBeat?.let { "before beat ${it.toPlainString()}" }).joinToString(" ")
         return "$start to $end"
     }
 
@@ -286,7 +289,14 @@ data class FragmentConfig(
 }
 
 /** Levels of the part files with every value filled in. */
-data class Levels(val focusDb: Double, val otherVoicesDb: Double, val accompanimentDb: Double, val pan: Double, val beatDb: Double, val pianoDb: Double)
+data class Levels(
+    val focusDb: Double,
+    val otherVoicesDb: Double,
+    val accompanimentDb: Double,
+    val pan: Double,
+    val beatDb: Double,
+    val pianoDb: Double
+)
 
 /** Levels of the tutti file with every value filled in. */
 data class TuttiLevels(val accompanimentDb: Double, val beatDb: Double)
@@ -372,19 +382,24 @@ data class Config(
 
     @get:JsonIgnore
     val playAlongPianoEnabled: Boolean get() = part?.piano ?: false
+
     @get:JsonIgnore
     val beatInParts: Boolean get() = part?.beat ?: false
+
     @get:JsonIgnore
     val beatInTutti: Boolean get() = tutti?.beat ?: false
+
     /** A beat track is added to the score: it is in the part files, the tutti file, or both. */
     @get:JsonIgnore
     val beatEnabled: Boolean get() = beatInParts || beatInTutti
+
     @get:JsonIgnore
     val beatGroups: Map<String, String> get() = beat?.groups.orEmpty()
 
     /** The speeds of the part files, each once. */
     @get:JsonIgnore
     val partSpeeds: List<Speed> get() = speeds("part", part?.speeds)
+
     /** The speeds of the tutti file, each once. */
     @get:JsonIgnore
     val tuttiSpeeds: List<Speed> get() = speeds("tutti", tutti?.speeds)
@@ -392,19 +407,23 @@ data class Config(
     /** The measures added before and after the score in the part files. */
     @get:JsonIgnore
     val partLead: Lead get() = lead("part", part?.leadInMeasures, part?.leadOutMeasures, part?.fillIncompleteMeasures)
+
     /** The measures added before and after the score in the tutti file. */
     @get:JsonIgnore
     val tuttiLead: Lead get() = lead("tutti", tutti?.leadInMeasures, tutti?.leadOutMeasures, tutti?.fillIncompleteMeasures)
 
     private fun lead(section: String, leadIn: Int?, leadOut: Int?, fill: String?): Lead {
         fun check(name: String, n: Int?) = (n ?: 0).also { if (it < 0) throw RepetitorException("$section $name must be 0 or more") }
-        return Lead(check("leadInMeasures", leadIn), check("leadOutMeasures", leadOut),
-            DynamicsSettings.parseEnum("$section fillIncompleteMeasures", fill, FillMeasures.AUTO))
+        return Lead(
+            check("leadInMeasures", leadIn), check("leadOutMeasures", leadOut),
+            DynamicsSettings.parseEnum("$section fillIncompleteMeasures", fill, FillMeasures.AUTO)
+        )
     }
 
     /** The sound profile of the part files; null for the one of the score. */
     @get:JsonIgnore
     val partSoundProfile: String? get() = soundProfile(part?.soundProfile)
+
     /** The sound profile of the tutti file; null for the one of the score. */
     @get:JsonIgnore
     val tuttiSoundProfile: String? get() = soundProfile(tutti?.soundProfile)

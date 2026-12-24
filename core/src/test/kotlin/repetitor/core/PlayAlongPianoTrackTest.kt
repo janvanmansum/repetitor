@@ -28,7 +28,9 @@ class PlayAlongPianoTrackTest {
     private val dir = Files.createTempDirectory("repetitor-test")
 
     @AfterTest
-    fun cleanUp() { dir.toFile().deleteRecursively() }
+    fun cleanUp() {
+        dir.toFile().deleteRecursively()
+    }
 
     @Test
     fun `addTo copies the notes of the voice to a piano part`() {
@@ -56,11 +58,13 @@ class PlayAlongPianoTrackTest {
 
     @Test
     fun `only the piano of the practiced voice plays`() {
-        val config = Config.DEFAULTS.overriddenBy(Config(
-            part = PartFileConfig(piano = true, mix = MixConfig(pan = 0.5)),
-            voices = listOf("Soprano", "Piano"), // two voices, so there is a file with all voices
-            sections = Config.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
-        ))
+        val config = Config.DEFAULTS.overriddenBy(
+            Config(
+                part = PartFileConfig(piano = true, mix = MixConfig(pan = 0.5)),
+                voices = listOf("Soprano", "Piano"), // two voices, so there is a file with all voices
+                sections = Config.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
+            )
+        )
         val planner = PracticePlanner(config)
         val score = planner.prepare(Score.open(scoreWithMeasures(dir)))
         val pianos = score.parts.filter { planner.role(it) == Role.PIANO }

@@ -31,7 +31,9 @@ class BeatTrackTest {
     private val dir = Files.createTempDirectory("repetitor-test")
 
     @AfterTest
-    fun cleanUp() { dir.toFile().deleteRecursively() }
+    fun cleanUp() {
+        dir.toFile().deleteRecursively()
+    }
 
     private fun pattern(meter: String, groups: Map<String, String> = emptyMap()) =
         BeatTrack.describe(BeatTrack.pattern(Meter.parse(meter)!!, groups))
@@ -113,17 +115,20 @@ class BeatTrackTest {
     fun `the beat can be in the part files, the tutti file or both`() {
         val score = Score.open(scoreWithMeasures(dir))
         fun beatOf(part: Boolean, tutti: Boolean): List<TrackSetting> {
-            val config = Config.DEFAULTS.overriddenBy(Config(
-                voices = listOf("Soprano", "Piano"), // two voices, so there is a tutti file
-                sections = Config.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
-                part = PartFileConfig(beat = part),
-                tutti = TuttiFileConfig(beat = tutti, mix = TuttiMixConfig(beatDb = -10.0)),
-            ))
+            val config = Config.DEFAULTS.overriddenBy(
+                Config(
+                    voices = listOf("Soprano", "Piano"), // two voices, so there is a tutti file
+                    sections = Config.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
+                    part = PartFileConfig(beat = part),
+                    tutti = TuttiFileConfig(beat = tutti, mix = TuttiMixConfig(beatDb = -10.0)),
+                )
+            )
             val planner = PracticePlanner(config)
             val prepared = planner.prepare(score)
             val beat = prepared.parts.single { planner.role(it) == Role.BEAT }
             return planner.plan(prepared).map { it.mix.getValue(beat.id) } // S1, P, TUTTI
         }
+
         val muted = TrackSetting(mute = true)
         val part = TrackSetting(Config.DEFAULT_MIX.beatDb!!)
         beatOf(part = true, tutti = false) shouldBe listOf(part, part, muted)
@@ -134,7 +139,8 @@ class BeatTrackTest {
 
 /** A score with Soprano and Piano, a pickup of 1/4 in 3/4, one full 3/4 measure and one 2/4 measure. */
 internal fun scoreWithMeasures(dir: Path): Path {
-    val mscx = compactXml("""
+    val mscx = compactXml(
+        """
         <?xml version="1.0" encoding="UTF-8"?>
         <museScore version="4.60">
           <Score>
@@ -183,12 +189,15 @@ internal fun scoreWithMeasures(dir: Path): Path {
             </Staff>
           </Score>
         </museScore>
-    """)
+    """
+    )
     val tracks = listOf("1", "2").map { mapOf("partId" to it, "out" to mapOf("volumeDb" to 0.0)) }
     val audio = jacksonObjectMapper().writeValueAsBytes(mapOf("tracks" to tracks))
     val path = dir.resolve("Measures.mscz")
     ZipOutputStream(Files.newOutputStream(path)).use { zip ->
-        fun add(n: String, data: ByteArray) { zip.putNextEntry(ZipEntry(n)); zip.write(data); zip.closeEntry() }
+        fun add(n: String, data: ByteArray) {
+            zip.putNextEntry(ZipEntry(n)); zip.write(data); zip.closeEntry()
+        }
         add("Measures.mscx", mscx.toByteArray())
         add("audiosettings.json", audio)
     }

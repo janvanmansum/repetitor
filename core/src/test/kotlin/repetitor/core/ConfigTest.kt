@@ -30,13 +30,17 @@ class ConfigTest {
     private val dir = Files.createTempDirectory("repetitor-test")
 
     @AfterTest
-    fun cleanUp() { dir.toFile().deleteRecursively() }
+    fun cleanUp() {
+        dir.toFile().deleteRecursively()
+    }
 
     private fun load(text: String): Config? = dir.resolve("Stuk.repetitor.yml").also { Files.writeString(it, text) }.let(Config::load)
 
     @Test
     fun `part and tutti sections, with yes and no`() {
-        val config = Config.DEFAULTS.overriddenBy(load("""
+        val config = Config.DEFAULTS.overriddenBy(
+            load(
+                """
             part:
               mix:
                 accompanimentDb: -32
@@ -51,7 +55,9 @@ class ConfigTest {
             beat:
               groups:
                 "7/8": 3+2+2
-        """.trimIndent()))
+        """.trimIndent()
+            )
+        )
         config.playAlongPianoEnabled.shouldBeTrue()
         config.beatInParts.shouldBeFalse()
         config.beatInTutti.shouldBeTrue()
@@ -72,46 +78,62 @@ class ConfigTest {
     @Test
     fun `an unknown setting is refused, with the settings that are possible there`() {
         fun message(text: String) = shouldThrow<RepetitorException> { load(text) }.message!!.substringAfter(".yml: ")
-        val top = message("""
+        val top = message(
+            """
             mix:
               focusDb: 0
-        """.trimIndent())
+        """.trimIndent()
+        )
         top shouldStartWith """unknown setting "mix". Possible here: voices, """
-        message("""
+        message(
+            """
             part:
               mix:
                 otherVoiceDb: -20
-        """.trimIndent()) shouldBe
-            """unknown setting "otherVoiceDb" in "part: mix". """ +
-            "Possible here: focusDb, otherVoicesDb, accompanimentDb, pan, beatDb, pianoDb"
-        message("""
+        """.trimIndent()
+        ) shouldBe
+                """unknown setting "otherVoiceDb" in "part: mix". """ +
+                "Possible here: focusDb, otherVoicesDb, accompanimentDb, pan, beatDb, pianoDb"
+        message(
+            """
             beat:
               enabled: true
-        """.trimIndent()) shouldBe """unknown setting "enabled" in "beat". Possible here: groups"""
-        val fragment = message("""
+        """.trimIndent()
+        ) shouldBe """unknown setting "enabled" in "beat". Possible here: groups"""
+        val fragment = message(
+            """
             fragments:
               - name: A
               - name: B
                 part:
                   speed: 75%
-        """.trimIndent())
+        """.trimIndent()
+        )
         fragment shouldStartWith """unknown setting "speed" in "fragments: number 2: part". Possible here: speeds, """
     }
 
     @Test
     fun `part and tutti have their own sound profile`() {
         Config.DEFAULTS.partSoundProfile.shouldBeNull()
-        val config = Config.DEFAULTS.overriddenBy(load("""
+        val config = Config.DEFAULTS.overriddenBy(
+            load(
+                """
             tutti:
               soundProfile: MuseSounds
-        """.trimIndent()))
+        """.trimIndent()
+            )
+        )
         config.partSoundProfile.shouldBeNull()
         config.tuttiSoundProfile shouldBe "MuseSounds"
         withClue("back to the score's own") {
-            config.overriddenBy(load("""
+            config.overriddenBy(
+                load(
+                    """
                 tutti:
                   soundProfile: score
-            """.trimIndent())).tuttiSoundProfile.shouldBeNull()
+            """.trimIndent()
+                )
+            ).tuttiSoundProfile.shouldBeNull()
         }
         withClue("only under part: and tutti:") { shouldThrow<RepetitorException> { load("soundProfile: MuseSounds") } }
     }

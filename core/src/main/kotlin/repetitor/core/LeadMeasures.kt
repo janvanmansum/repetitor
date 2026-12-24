@@ -63,7 +63,7 @@ object LeadMeasures {
         fun measure(staff: Element, new: New): Element {
             val voice = edit.doc.element("voice")
             val events = if (staff in beatStaves) BeatTrack.events(new.info, new.start, edit.division, beatGroups)
-                else listOf(BeatTrack.Rest("measure", new.info.len ?: new.info.meter.toString()))
+            else listOf(BeatTrack.Rest("measure", new.info.len ?: new.info.meter.toString()))
             events.forEach { voice.appendChild(it.toXml(edit.doc)) }
             // Irregular measures are not counted, so the measure numbers stay those of the score.
             return edit.doc.element("Measure", edit.doc.element("irregular", text = "1"), voice)
@@ -73,7 +73,7 @@ object LeadMeasures {
         val firstStaff = staves.first().children("Measure")
         val first = measures.first()
         val before = if (leadIn == 0 && !always) emptyList() else List(leadIn) { New.full(first.meter) } +
-            listOfNotNull(New.between(first.meter, Frac.ZERO, position?.first ?: Frac.of(starts.first().toLong(), whole.toLong()), whole))
+                listOfNotNull(New.between(first.meter, Frac.ZERO, position?.first ?: Frac.of(starts.first().toLong(), whole.toLong()), whole))
         val after = if (leadOut == 0 && !always) emptyList() else {
             // With a Fine, the score ends in that measure. The time signature there is only used if it is also the last one.
             val lastIndex = fineMeasure(firstStaff)?.takeIf { measures[it].meter == measures.last().meter } ?: measures.lastIndex
@@ -173,10 +173,12 @@ object LeadMeasures {
 
     /** Puts a marker in [measure] that jumps can go to. */
     private fun mark(edit: ScoreEdit, measure: Element, label: String) {
-        val marker = edit.doc.element("Marker",
+        val marker = edit.doc.element(
+            "Marker",
             edit.doc.element("text", text = label),
             edit.doc.element("label", text = label),
-            edit.doc.element("markerType", text = "segno"))
+            edit.doc.element("markerType", text = "segno")
+        )
         measure.insertBefore(marker, measure.children("voice").firstOrNull())
     }
 }

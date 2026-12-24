@@ -100,7 +100,8 @@ data class DynamicsSettings(
         fun parseRange(s: String?): ClosedRange<Level>? {
             if (s == null || s.isBlank() || s.trim() == "written") return null
             val (low, high) = s.split('-').map { Level.of(it) }.takeIf { it.size == 2 && it.all { l -> l != null } }
-                ?.map { it!! } ?: throw RepetitorException("""Dynamics range "$s" must be two levels like "p-f" (${Level.entries.joinToString(" ")})""")
+                ?.map { it!! }
+                ?: throw RepetitorException("""Dynamics range "$s" must be two levels like "p-f" (${Level.entries.joinToString(" ")})""")
             if (low > high) throw RepetitorException("""Dynamics range "$s": the first level must be the softer one""")
             return low..high
         }
@@ -115,7 +116,7 @@ data class DynamicsSettings(
 data class Conflict(val voice: String, val firstMeasure: Int, val lastMeasure: Int, val own: Level, val other: Level, val otherVoice: String) {
     override fun toString() =
         "${if (firstMeasure == lastMeasure) "measure $firstMeasure" else "measures $firstMeasure-$lastMeasure"}: " +
-            "$voice $own against $otherVoice $other"
+                "$voice $own against $otherVoice $other"
 }
 
 /**
@@ -166,20 +167,24 @@ internal class DynamicsEdit(val edit: ScoreEdit) {
                     result += Event(e, voice, measure, cursor, d)
                     cursor += d
                 }
+
                 "Tuplet" -> {
                     val normal = e.childText("normalNotes")?.toLongOrNull() ?: 1
                     val actual = e.childText("actualNotes")?.toLongOrNull() ?: 1
                     tuplets.addLast(Frac.of(normal, actual))
                     result += Event(e, voice, measure, cursor, Frac.ZERO)
                 }
+
                 "endTuplet" -> {
                     tuplets.removeLastOrNull()
                     result += Event(e, voice, measure, cursor, Frac.ZERO)
                 }
+
                 "location" -> {
                     cursor += Frac.parse(e.childText("fractions")) ?: Frac.ZERO
                     result += Event(e, voice, measure, cursor, Frac.ZERO)
                 }
+
                 else -> result += Event(e, voice, measure, cursor, Frac.ZERO)
             }
         }
@@ -206,12 +211,14 @@ internal class DynamicsEdit(val edit: ScoreEdit) {
         val ends = spanners.filter { it.element.children("prev").isNotEmpty() }
         return spanners.filter { it.element.children("next").isNotEmpty() }.map { start ->
             val next = start.element.children("next").first().children("location").firstOrNull()
-            val endTick = tick(start.measure + (next?.childText("measures")?.toIntOrNull() ?: 0),
+            val endTick = tick(
+                start.measure + (next?.childText("measures")?.toIntOrNull() ?: 0),
                 start.offset + (next?.let { Frac.parse(it.childText("fractions")) } ?: Frac.ZERO))
             val startTick = tick(start.measure, start.offset)
             val end = ends.firstOrNull { e ->
                 val prev = e.element.children("prev").first().children("location").firstOrNull()
-                tick(e.measure, e.offset) == endTick && tick(e.measure + (prev?.childText("measures")?.toIntOrNull() ?: 0),
+                tick(e.measure, e.offset) == endTick && tick(
+                    e.measure + (prev?.childText("measures")?.toIntOrNull() ?: 0),
                     e.offset + (prev?.let { Frac.parse(it.childText("fractions")) } ?: Frac.ZERO)) == startTick
             }
             val subtype = start.element.children("HairPin").firstOrNull()?.childText("subtype")?.toIntOrNull() ?: 0
@@ -267,9 +274,11 @@ internal class DynamicsEdit(val edit: ScoreEdit) {
     fun endOf(voice: Element): Frac = voiceEvents(voice, 0).lastOrNull()?.let { it.offset + it.duration } ?: Frac.ZERO
 
     /** A move of the place in a voice where the next element comes. */
-    fun location(fraction: Frac, timeTick: Boolean = false): Element = edit.doc.element("location",
+    fun location(fraction: Frac, timeTick: Boolean = false): Element = edit.doc.element(
+        "location",
         edit.doc.element("fractions", text = fraction.toString()),
-        *listOfNotNull(if (timeTick) edit.doc.element("timeTick", text = "1") else null).toTypedArray())
+        *listOfNotNull(if (timeTick) edit.doc.element("timeTick", text = "1") else null).toTypedArray()
+    )
 
     /** The level in force at [tick], given the markings of a staff. */
     fun levelAt(marks: List<Pair<Frac, Level>>, tick: Frac): Level = marks.lastOrNull { it.first <= tick }?.second ?: Level.DEFAULT
@@ -387,6 +396,7 @@ object Dynamics {
         val ticks = (focusMarks.map { it.first } + otherMarks.values.flatten().map { it.first } + Frac.ZERO).distinct().sorted()
 
         data class Worst(val number: Int, val own: Level, val other: Level, val otherVoice: String)
+
         val perMeasure = sortedMapOf<Int, Worst>()
         ticks.forEachIndexed { i, tick ->
             val own = d.levelAt(focusMarks, tick)

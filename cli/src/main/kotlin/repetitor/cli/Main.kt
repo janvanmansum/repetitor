@@ -90,7 +90,19 @@ class InfoCommand : CliktCommand(name = "info") {
         echo("Sound profile:  ${score.soundProfile ?: "(none; no audiosettings.json)"}")
         echo("Score settings: $configFile${if (configFile.exists()) "" else " (not present)"}")
         echo()
-        echo("%-4s  %-20s  %-13s  %-6s  %-18s  %8s  %7s  %-36s  %s".format("Id", "Name", "Role", "Label", "Section", "Volume", "Balance", "Sound", "Mixer"))
+        echo(
+            "%-4s  %-20s  %-13s  %-6s  %-18s  %8s  %7s  %-36s  %s".format(
+                "Id",
+                "Name",
+                "Role",
+                "Label",
+                "Section",
+                "Volume",
+                "Balance",
+                "Sound",
+                "Mixer"
+            )
+        )
         for (part in score.parts) {
             val role = planner.role(part)
             val track = tracks[part.id]?.firstOrNull()
@@ -120,8 +132,22 @@ class InfoCommand : CliktCommand(name = "info") {
         echo()
         echo("Sections:       ${sections.fold({ describeSections(it) }, { "ERROR: ${it.message}" })}")
         val pianoSkipReason = planner.pianoSkipReason(score)
-        echo("Piano:          ${if (pianoSkipReason == null) "added for ${planner.voices(score).joinToString { it.name }}" else "not added: $pianoSkipReason"}")
-        echo("Dynamics:       ${describeConflicts(planner, score, planner.voices(score)).ifEmpty { "no voice is 2 or more levels softer than another" }}")
+        echo(
+            "Piano:          ${
+                if (pianoSkipReason == null) "added for ${
+                    planner.voices(score).joinToString { it.name }
+                }" else "not added: $pianoSkipReason"
+            }"
+        )
+        echo(
+            "Dynamics:       ${
+                describeConflicts(
+                    planner,
+                    score,
+                    planner.voices(score)
+                ).ifEmpty { "no voice is 2 or more levels softer than another" }
+            }"
+        )
         for (fragment in config.checkedFragments()) {
             val problem = runCatching {
                 planner.select(score, fragment, PracticePlanner.Selection(emptyList(), parts = true, tutti = true))
@@ -161,10 +187,15 @@ class RenderCommand : CliktCommand(name = "render") {
     private val scorePath by argument("SCORE", help = "The score; leave out with --all").path(mustExist = true, canBeDir = false).optional()
     private val outputDir by option("-o", "--output", help = "Output directory; default: 'outputDir' in settings.yml").path()
     private val all by option("--all", help = "Render every score (*.mscz) in the scores directory").flag()
-    private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A; no tutti file").split(",").default(emptyList())
+    private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A; no tutti file").split(",")
+        .default(emptyList())
     private val partsOnly by option("--parts-only", help = "Make only the part files, not the tutti file").flag()
     private val tuttiOnly by option("--tutti-only", help = "Make only the tutti file, not the part files").flag()
-    private val fragmentNames by option("--fragment", metavar = "NAME", help = "Make only this fragment, not the whole score; can be repeated").multiple()
+    private val fragmentNames by option(
+        "--fragment",
+        metavar = "NAME",
+        help = "Make only this fragment, not the whole score; can be repeated"
+    ).multiple()
     private val fragmentsOnly by option("--fragments-only", help = "Make only the fragments, not the whole score").flag()
     private val wholeOnly by option("--whole-only", help = "Make only the whole score, not the fragments").flag()
     private val speeds by speedOption("--speed", "Speed of all files, e.g. 75% or 0.75; repeat for several speeds")
@@ -174,27 +205,41 @@ class RenderCommand : CliktCommand(name = "render") {
     private val partLeadOut by option("--part-lead-out-measures", help = "Measures added after the score in the part files").int()
     private val tuttiLeadIn by option("--tutti-lead-in-measures", help = "Measures added before the score in the tutti file").int()
     private val tuttiLeadOut by option("--tutti-lead-out-measures", help = "Measures added after the score in the tutti file").int()
-    private val partFill by option("--part-fill-incomplete-measures", help = "Fill up a pickup and a short last measure in the part files: " +
-        "only where measures are added (auto), or always").choice("auto", "always")
-    private val tuttiFill by option("--tutti-fill-incomplete-measures", help = "Fill up a pickup and a short last measure in the tutti file: " +
-        "only where measures are added (auto), or always").choice("auto", "always")
+    private val partFill by option(
+        "--part-fill-incomplete-measures", help = "Fill up a pickup and a short last measure in the part files: " +
+                "only where measures are added (auto), or always"
+    ).choice("auto", "always")
+    private val tuttiFill by option(
+        "--tutti-fill-incomplete-measures", help = "Fill up a pickup and a short last measure in the tutti file: " +
+                "only where measures are added (auto), or always"
+    ).choice("auto", "always")
     private val pan by option("--pan", help = "0..1: put the voice left and the other voices right").double()
     private val focusDb by option("--focus-db", help = "Gain of the practiced voice in dB").double()
     private val othersDb by option("--others-db", help = "Gain of the other voices in dB").double()
     private val accompanimentDb by option("--accompaniment-db", help = "Gain of piano, wood blocks etc. in dB").double()
-    private val beat by option(help = "Add a beat track (wood blocks on every beat) to the part files, or not").switch("--beat" to true, "--no-beat" to false)
+    private val beat by option(help = "Add a beat track (wood blocks on every beat) to the part files, or not").switch(
+        "--beat" to true,
+        "--no-beat" to false
+    )
     private val beatDb by option("--beat-db", help = "Gain of the beat track in dB").double()
-    private val piano by option(help = "Add a piano that plays along with the practiced voice, or not").switch("--piano" to true, "--no-piano" to false)
+    private val piano by option(help = "Add a piano that plays along with the practiced voice, or not").switch(
+        "--piano" to true,
+        "--no-piano" to false
+    )
     private val pianoDb by option("--piano-db", help = "Gain of the play-along piano in dB").double()
     private val dynamicsRange by option("--dynamics-range", help = "Part files: move softer and louder dynamics to these levels, e.g. p-f")
-    private val others by option("--others", help = "Dynamics of the other voices in the file of a voice: as written, " +
-        "following that voice, or capped at its level").choice("written", "follow", "cap")
+    private val others by option(
+        "--others", help = "Dynamics of the other voices in the file of a voice: as written, " +
+                "following that voice, or capped at its level"
+    ).choice("written", "follow", "cap")
     private val capLevels by option("--cap-levels", help = "With --others cap: how many levels the others may be louder").int()
     private val pianoDynamics by option(help = "Play-along piano always mf, or with the dynamics of the voice")
         .switch("--piano-steady" to "steady", "--piano-written" to "written")
     private val scoreSounds by option("--score-sounds", help = "Use the sounds chosen in the score; ignore 'sounds' in the settings").flag()
-    private val soundProfile by option("--sound-profile", help = """Sound profile of all files: "MuseScore Basic", "MuseSounds", """ +
-        """or "score" for the one of the score""")
+    private val soundProfile by option(
+        "--sound-profile", help = """Sound profile of all files: "MuseScore Basic", "MuseSounds", """ +
+                """or "score" for the one of the score"""
+    )
     private val partSoundProfile by option("--part-sound-profile", help = "Sound profile of the part files, instead of --sound-profile")
     private val tuttiSoundProfile by option("--tutti-sound-profile", help = "Sound profile of the tutti file, instead of --sound-profile")
     private val bitrate by option("-b", "--bitrate", help = "MP3 bitrate in kbps").int()
@@ -204,7 +249,12 @@ class RenderCommand : CliktCommand(name = "render") {
 
     override fun run() {
         if (tuttiOnly && partsOnly) throw UsageError("Use either --parts-only or --tutti-only, not both")
-        if (parts.any { it.equals(PracticePlanner.TUTTI_LABEL, true) }) throw UsageError("The tutti file is not a part; use --tutti-only instead of -p")
+        if (parts.any {
+                it.equals(
+                    PracticePlanner.TUTTI_LABEL,
+                    true
+                )
+            }) throw UsageError("The tutti file is not a part; use --tutti-only instead of -p")
         if (tuttiOnly && parts.isNotEmpty()) throw UsageError("Use either --parts or --tutti-only, not both")
         if (wholeOnly && (fragmentsOnly || fragmentNames.isNotEmpty())) throw UsageError("Use either --whole-only or --fragment/--fragments-only, not both")
         if (all && fragmentNames.isNotEmpty()) throw UsageError("Use --fragment with one score; with --all, use --fragments-only")
@@ -262,7 +312,14 @@ class RenderCommand : CliktCommand(name = "render") {
                 leadOutMeasures = partLeadOut,
                 fillIncompleteMeasures = partFill,
                 soundProfile = partSoundProfile ?: soundProfile,
-                mix = MixConfig(focusDb = focusDb, otherVoicesDb = othersDb, accompanimentDb = accompanimentDb, pan = pan, beatDb = beatDb, pianoDb = pianoDb),
+                mix = MixConfig(
+                    focusDb = focusDb,
+                    otherVoicesDb = othersDb,
+                    accompanimentDb = accompanimentDb,
+                    pan = pan,
+                    beatDb = beatDb,
+                    pianoDb = pianoDb
+                ),
                 dynamics = DynamicsConfig(range = dynamicsRange, others = others, capLevels = capLevels, piano = pianoDynamics),
                 piano = piano,
                 beat = beat,
@@ -335,7 +392,11 @@ class RenderCommand : CliktCommand(name = "render") {
         if (fragmentNames.isEmpty()) return fragments
         val unknown = fragmentNames.filter { name -> fragments.none { it.name!!.trim().equals(name.trim(), true) } }
         if (unknown.isNotEmpty()) {
-            throw RepetitorException("Unknown fragment(s): ${unknown.joinToString()}. Known: ${fragments.joinToString { it.name!! }.ifEmpty { "none" }}")
+            throw RepetitorException(
+                "Unknown fragment(s): ${unknown.joinToString()}. Known: ${
+                    fragments.joinToString { it.name!! }.ifEmpty { "none" }
+                }"
+            )
         }
         val chosen = fragments.filter { f -> fragmentNames.any { it.trim().equals(f.name!!.trim(), true) } }
         // both the fragment and its files are named on the command line: that goes before its onlyFor
@@ -350,7 +411,8 @@ class RenderCommand : CliktCommand(name = "render") {
         val checked = mutableSetOf<String>() // the conflicts of a voice are the same at every speed
         for (v in variants) {
             echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
-            v.voice?.takeIf { checked.add(v.label) }?.let { voice -> planner.conflicts(v.score ?: score, voice, fragment).forEach { echo("             may be drowned out in $it") } }
+            v.voice?.takeIf { checked.add(v.label) }
+                ?.let { voice -> planner.conflicts(v.score ?: score, voice, fragment).forEach { echo("             may be drowned out in $it") } }
         }
         return variants
     }
@@ -365,7 +427,8 @@ class RenderCommand : CliktCommand(name = "render") {
         val beatSkipReason = planner.beatSkipReason(original)
         return listOf(
             "Part files:  voice %+.1f dB, other voices %+.1f dB, accompaniment %+.1f dB, pan %.2f; dynamics %s".format(
-                levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan, planner.dynamics.describe()),
+                levels.focusDb, levels.otherVoicesDb, levels.accompanimentDb, levels.pan, planner.dynamics.describe()
+            ),
             "Tutti file:  accompaniment %+.1f dB; dynamics %s".format(tuttiLevels.accompanimentDb, planner.tuttiDynamics.describe()),
             "Speeds:      part files ${planner.speeds.joinToString()}; tutti file ${planner.tuttiSpeeds.joinToString()}",
             "Measures:    part files ${describeLead(planner.lead)}; tutti file ${describeLead(planner.tuttiLead)}",
@@ -396,7 +459,10 @@ class InitCommand : CliktCommand(name = "init") {
 
 class ConfigCommand : CliktCommand(name = "config") {
     override fun help(context: Context) = "Show where the settings files are, and which MuseScore will be used."
-    private val init by option("--init", help = "Write settings.yml and score-defaults.yml with the defaults (asks before overwriting an existing file)").flag()
+    private val init by option(
+        "--init",
+        help = "Write settings.yml and score-defaults.yml with the defaults (asks before overwriting an existing file)"
+    ).flag()
 
     override fun run() {
         val settingsPath = Settings.path()
@@ -444,7 +510,7 @@ private fun describeBeat(config: Config): String = listOfNotNull(
 /** "2 before, 1 after the score" or "none added", and whether incomplete measures are always filled up. */
 private fun describeLead(lead: Lead): String =
     (if (lead.leadIn == 0 && lead.leadOut == 0) "none added" else "${lead.leadIn} before, ${lead.leadOut} after the score") +
-        (if (lead.fill == FillMeasures.ALWAYS) ", incomplete ones filled up" else "")
+            (if (lead.fill == FillMeasures.ALWAYS) ", incomplete ones filled up" else "")
 
 /** An option for a speed that can be given more than once. */
 private fun CliktCommand.speedOption(name: String, help: String) = option(name, help = help, metavar = "SPEED").convert {

@@ -83,7 +83,10 @@ object Fragment {
                 val i = numbers.size
                 count += e.childText("noOffset")?.toIntOrNull() ?: 0
                 when {
-                    e.children("irregular").isEmpty() -> { numbers += ++count; fillOpen(count) }
+                    e.children("irregular").isEmpty() -> {
+                        numbers += ++count; fillOpen(count)
+                    }
+
                     i > 0 && starts[i] > 0 -> numbers += numbers.last()
                     else -> numbers += null
                 }
@@ -103,7 +106,8 @@ object Fragment {
 internal class Range private constructor(
     val first: Int, val from: Frac, val last: Int, val to: Frac,
     /** Whether the first measure starts, and the last one ends, where it does in the score. */
-    val wholeStart: Boolean, val wholeEnd: Boolean,
+    val wholeStart: Boolean,
+    val wholeEnd: Boolean,
     val startPosition: Frac, val endPosition: Frac,
     val firstNumber: Int,
 ) {
@@ -130,8 +134,10 @@ internal class Range private constructor(
                 val found = numbers.indices.filter { numbers[it] == number }
                 if (found.isEmpty()) fail("$setting $number is not in the score (measures ${numbers.min()}-${numbers.max()})")
                 if (found.last() - found.first() >= found.size) {
-                    fail("$setting $number is ambiguous: the measure numbers start again in the score. Switch off " +
-                        """"Reset measure numbers for new section" in the properties of the section breaks in MuseScore""")
+                    fail(
+                        "$setting $number is ambiguous: the measure numbers start again in the score. Switch off " +
+                                """"Reset measure numbers for new section" in the properties of the section breaks in MuseScore"""
+                    )
                 }
                 return found.first()..found.last()
             }
@@ -157,8 +163,10 @@ internal class Range private constructor(
             val (last, to) = fragment.endBeforeBeat?.let { beat ->
                 val p = position("endBeforeBeat", beat, measures[endMeasures.first].meter)
                 val i = endMeasures.firstOrNull { p > starts[it] && p <= starts[it] + length(it) }
-                    ?: fail("endBeforeBeat $beat leaves nothing of measure ${numbers[endMeasures.first]}, or is after its last beat; " +
-                        "to end with a full measure, leave out endBeforeBeat")
+                    ?: fail(
+                        "endBeforeBeat $beat leaves nothing of measure ${numbers[endMeasures.first]}, or is after its last beat; " +
+                                "to end with a full measure, leave out endBeforeBeat"
+                    )
                 i to p - starts[i]
             } ?: (endMeasures.last to length(endMeasures.last))
             if (last < first || last == first && to <= from) fail("ends before it starts")
@@ -186,6 +194,7 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
     /** A line, seen from the element at one of its ends. */
     private class Line(val element: Element, val event: DynamicsEdit.Event, val otherMeasure: Int, val otherOffset: Frac, val isStart: Boolean) {
         val type: String get() = element.getAttribute("type")
+
         /** Attached to a note or chord, like a tie or slur; not to a moment. */
         val onNote: Boolean get() = element.parentNode !== event.voice
     }
@@ -231,8 +240,10 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
             }
             // A note that is struck again keeps its tie to the next one, from the last of the notes it is written as.
             val moved = lineEnd - durations(lineEnd - from).last().length - lineStart
-            setLocation(l.element, l.isStart, l.otherMeasure - l.event.measure,
-                l.otherOffset - l.event.offset + if (l.isStart) -moved else moved)
+            setLocation(
+                l.element, l.isStart, l.otherMeasure - l.event.measure,
+                l.otherOffset - l.event.offset + if (l.isStart) -moved else moved
+            )
         }
         for ((voice, events) in stream.events(staff).groupBy { it.voice }) {
             val measure = events.first().measure
@@ -267,6 +278,7 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
                         silentTupletEnd = last ?: events.last()
                     } else items += Item(element, offset)
                 }
+
                 "Rest" -> items += Item(element, offset, if (event.duration == Frac.ZERO) full else event.duration)
                 "Chord" -> {
                     val end = offset + event.duration
@@ -378,10 +390,12 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
             warnings += "the tempo changes gradually before or at the start; it starts at the last tempo written before that"
         }
         if (last < 0 || isKeptAtStart(tempos[last])) return null
-        return edit.doc.element("Tempo",
+        return edit.doc.element(
+            "Tempo",
             edit.doc.element("tempo", text = values[last] ?: return null),
             edit.doc.element("visible", text = "0"),
-            edit.doc.element("text", text = "repetitor: tempo"))
+            edit.doc.element("text", text = "repetitor: tempo")
+        )
     }
 
     // ---- Repeats and jumps
@@ -390,7 +404,7 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
 
     /** Whether the whole measures [measures] are in the fragment. */
     private fun contains(measures: IntRange) = measures.first >= range.first && measures.last <= range.last &&
-        (measures.first > range.first || range.wholeStart) && (measures.last < range.last || range.wholeEnd)
+            (measures.first > range.first || range.wholeStart) && (measures.last < range.last || range.wholeEnd)
 
     /** Removes the repeats that are not completely in the fragment, and returns where they were. */
     private fun repeats(): List<Dropped> {
@@ -435,7 +449,9 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
     /** Removes the jumps (D.C., D.S.) from or to something outside the fragment. */
     private fun jumps() {
         val measures = staves.first().children("Measure")
-        val labels = measures.flatMapIndexed { i, m -> m.children("Marker").mapNotNull { it.childText("label")?.let { l -> l to i } } }.groupBy({ it.first }, { it.second })
+        val labels = measures.flatMapIndexed { i, m -> m.children("Marker").mapNotNull { it.childText("label")?.let { l -> l to i } } }
+            .groupBy({ it.first }, { it.second })
+
         fun inside(label: String) = labels[label].orEmpty().any { contains(it..it) }
         for ((i, measure) in measures.withIndex()) {
             if (i !in range.first..range.last) continue
@@ -446,12 +462,14 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
                 val until = jump.childText("playUntil")
                 val next = jump.childText("continueAt")
                 val complete = contains(i..i) &&
-                    (if (to == null || to == "start") contains(sectionStart..sectionStart) else inside(to)) &&
-                    (if (until == null || until == "end") contains(sectionEnd..sectionEnd) else inside(until)) &&
-                    (next == null || inside(next))
+                        (if (to == null || to == "start") contains(sectionStart..sectionStart) else inside(to)) &&
+                        (if (until == null || until == "end") contains(sectionEnd..sectionEnd) else inside(until)) &&
+                        (next == null || inside(next))
                 if (complete) continue
                 measure.removeChild(jump)
-                warnings += "a jump (${jump.children("text").firstOrNull()?.textContent?.trim()?.ifEmpty { null } ?: "D.C. or D.S."}) goes outside it and is not played"
+                warnings += "a jump (${
+                    jump.children("text").firstOrNull()?.textContent?.trim()?.ifEmpty { null } ?: "D.C. or D.S."
+                }) goes outside it and is not played"
             }
         }
     }
@@ -462,8 +480,10 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
         val isStart = element.children("next").isNotEmpty()
         val side = element.children(if (isStart) "next" else "prev").firstOrNull() ?: return null
         val location = side.children("location").firstOrNull()
-        return Line(element, event, event.measure + (location?.childText("measures")?.toIntOrNull() ?: 0),
-            event.offset + (Frac.parse(location?.childText("fractions")) ?: Frac.ZERO), isStart)
+        return Line(
+            element, event, event.measure + (location?.childText("measures")?.toIntOrNull() ?: 0),
+            event.offset + (Frac.parse(location?.childText("fractions")) ?: Frac.ZERO), isStart
+        )
     }
 
     private fun voiceLine(e: DynamicsEdit.Event): Line? = if (e.element.tagName == "Spanner") line(e.element, e) else null
@@ -472,6 +492,7 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
         e.element.tagName == "Spanner" -> listOfNotNull(line(e.element, e))
         e.element.tagName == "Chord" -> (e.element.children("Spanner") + e.element.children("Note").flatMap { it.children("Spanner") })
             .mapNotNull { line(it, e) }
+
         else -> emptyList()
     }
 
@@ -538,7 +559,8 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
             val measures = otherMeasure - l.event.measure
             setLocation(l.element, l.isStart, measures, otherOffset - ownOffset)
             if (relocated) {
-                val ending = edit.doc.element("Spanner", edit.doc.element("prev", edit.doc.element("location"))).also { it.setAttribute("type", l.type) }
+                val ending =
+                    edit.doc.element("Spanner", edit.doc.element("prev", edit.doc.element("location"))).also { it.setAttribute("type", l.type) }
                 setLocation(ending, false, -measures, ownOffset - otherOffset)
                 val voice = (l.event.voice.parentNode as Element).children("voice").indexOf(l.event.voice)
                 endings.getOrPut(voice) { mutableListOf() } += ending
@@ -557,7 +579,13 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
 
     // ---- Measures
 
-    private fun trim(staff: Element, events: List<DynamicsEdit.Event>, replaced: Map<Element, Element>, held: HeldNotes, endings: Map<Int, List<Element>>) {
+    private fun trim(
+        staff: Element,
+        events: List<DynamicsEdit.Event>,
+        replaced: Map<Element, Element>,
+        held: HeldNotes,
+        endings: Map<Int, List<Element>>
+    ) {
         val measures = staff.children("Measure")
         val firstMeasure = measures[range.first]
         val lastMeasure = measures[range.last]
@@ -611,6 +639,7 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
                     tuplets.addLast(keep)
                     if (keep) items += Item(element, offset)
                 }
+
                 "endTuplet" -> if (tuplets.removeLastOrNull() != false) items += Item(element, offset)
                 "Spanner" -> items += Item(element, offset) // the others are already removed
                 "Chord", "Rest" -> {
@@ -625,12 +654,18 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
                         if (offset >= from) items += graceNotes
                         when {
                             start == offset && end == offset + duration -> items += Item(element, offset, duration)
-                            element.tagName == "Rest" || offset < from && held == HeldNotes.OMIT -> items += rests(start, end, start == from && end == to)
+                            element.tagName == "Rest" || offset < from && held == HeldNotes.OMIT -> items += rests(
+                                start,
+                                end,
+                                start == from && end == to
+                            )
+
                             else -> items += shorten(element, start, end, struckAgain = offset < from)
                         }
                     }
                     graceNotes.clear()
                 }
+
                 "Breath" -> if (offset > from && offset < to) items += Item(element, offset)
                 else -> if (offset >= from && (offset < to || offset == to && to == full)) items += Item(element, offset)
             }
@@ -651,8 +686,10 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
     /** Fails when [from] or [to] is in the middle of the tuplet from [start] to [end]. */
     private fun checkTuplet(start: Frac, end: Frac, from: Frac, to: Frac, measure: Int) {
         for (edge in listOf(from, to)) if (start < edge && edge < end) {
-            throw RepetitorException("$where ${if (edge == from) "starts" else "ends"} in the middle of a tuplet in measure " +
-                "${stream.measureNumber(stream.tick(measure, Frac.ZERO))}; choose another beat")
+            throw RepetitorException(
+                "$where ${if (edge == from) "starts" else "ends"} in the middle of a tuplet in measure " +
+                        "${stream.measureNumber(stream.tick(measure, Frac.ZERO))}; choose another beat"
+            )
         }
     }
 
@@ -682,11 +719,17 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
                 stream.copyOf(note).also { n -> (n.children("Spanner") + n.children("Accidental")).forEach(n::removeChild) }
             }.toTypedArray())
         }
+
         fun tie(note: Element, isStart: Boolean, distance: Frac): Element {
-            val tie = edit.doc.element("Spanner", *listOfNotNull(
-                if (isStart) edit.doc.element("Tie") else null,
-                edit.doc.element(if (isStart) "next" else "prev", edit.doc.element("location", edit.doc.element("fractions", text = "$distance"))),
-            ).toTypedArray()).also { it.setAttribute("type", "Tie") }
+            val tie = edit.doc.element(
+                "Spanner", *listOfNotNull(
+                    if (isStart) edit.doc.element("Tie") else null,
+                    edit.doc.element(
+                        if (isStart) "next" else "prev",
+                        edit.doc.element("location", edit.doc.element("fractions", text = "$distance"))
+                    ),
+                ).toTypedArray()
+            ).also { it.setAttribute("type", "Tie") }
             note.insertBefore(tie, note.firstChild)
             return tie
         }
@@ -727,7 +770,8 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
         val result = mutableListOf<Duration>()
         var left = length
         while (left > Frac.ZERO) {
-            val next = NOTE_VALUES.firstOrNull { it.length <= left } ?: throw RepetitorException("$where cannot start or end here: a note cannot be cut there")
+            val next = NOTE_VALUES.firstOrNull { it.length <= left }
+                ?: throw RepetitorException("$where cannot start or end here: a note cannot be cut there")
             result += next
             left -= next.length
         }

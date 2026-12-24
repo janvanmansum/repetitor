@@ -40,5 +40,5 @@ private fun unknownSetting(e: UnrecognizedPropertyException): String {
         ?: e.referringClass.declaredFields.map { it.name }
     val possible = e.knownPropertyIds.map { it.toString() }.sortedBy { order.indexOf(it) }
     return """unknown setting "${e.propertyName}"""" + (if (place.isEmpty()) "" else """ in "$place"""") +
-        ". Possible here: ${possible.joinToString()}"
+            ". Possible here: ${possible.joinToString()}"
 }

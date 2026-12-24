@@ -54,18 +54,22 @@ data class Section(val name: String, val size: Double, val voices: List<Part>, v
 class PracticePlanner(private val config: Config) {
     private val levels = config.levels
     private val tuttiLevels = config.tuttiLevels
+
     /** The dynamics of the part files. */
     val dynamics: DynamicsSettings = (config.part?.dynamics ?: DynamicsConfig()).settings()
+
     /** The dynamics of the tutti file. */
     val tuttiDynamics: DynamicsSettings = (config.tutti?.dynamics ?: TuttiDynamicsConfig()).settings()
 
     /** The speeds of the part files. */
     val speeds: List<Speed> = config.partSpeeds
+
     /** The speeds of the tutti file. */
     val tuttiSpeeds: List<Speed> = config.tuttiSpeeds
 
     /** The measures added to the part files. */
     val lead: Lead = config.partLead
+
     /** The measures added to the tutti file. */
     val tuttiLead: Lead = config.tuttiLead
 
@@ -250,7 +254,13 @@ class PracticePlanner(private val config: Config) {
      * @param fragment the part of the score to make the files of; null for the whole score. The settings of the
      *   fragment itself must already be in those of this planner (see [Config.forFragment]).
      */
-    fun plan(score: Score, only: Collection<String> = emptyList(), parts: Boolean = true, tutti: Boolean = only.isEmpty(), fragment: FragmentConfig? = null): List<Variant> {
+    fun plan(
+        score: Score,
+        only: Collection<String> = emptyList(),
+        parts: Boolean = true,
+        tutti: Boolean = only.isEmpty(),
+        fragment: FragmentConfig? = null
+    ): List<Variant> {
         val voices = voices(score)
         score.parts.forEach(::sound) // fails early on a sound name that does not exist
         if (voices.isEmpty()) {
@@ -258,11 +268,11 @@ class PracticePlanner(private val config: Config) {
         }
         val labels = voices.associateWith(::label)
         val duplicates = labels.values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys +
-            labels.values.filter { it.equals(TUTTI_LABEL, true) } // the tutti file has that label
+                labels.values.filter { it.equals(TUTTI_LABEL, true) } // the tutti file has that label
         if (duplicates.isNotEmpty()) {
             throw RepetitorException(
                 "Several voices get the label ${duplicates.joinToString()}. " +
-                    "Set 'labels:' in ${Config.scoreConfigPath(score.path)} (see 'repetitor init')."
+                        "Set 'labels:' in ${Config.scoreConfigPath(score.path)} (see 'repetitor init')."
             )
         }
 
@@ -276,12 +286,31 @@ class PracticePlanner(private val config: Config) {
         return buildList {
             for (voice in selected) {
                 val label = labels.getValue(voice)
-                addAll(files(score, speeds, lead, fragment, Variant(label, "${voice.name} prominent", focusMix(score, voice, sectionDb),
-                    if (dynamics.changesScore) Dynamics.apply(score, dynamics, voice, ::role) else null, voice, soundProfile = config.partSoundProfile)))
+                addAll(
+                    files(
+                        score, speeds, lead, fragment, Variant(
+                            label,
+                            "${voice.name} prominent",
+                            focusMix(score, voice, sectionDb),
+                            if (dynamics.changesScore) Dynamics.apply(score, dynamics, voice, ::role) else null,
+                            voice,
+                            soundProfile = config.partSoundProfile
+                        )
+                    )
+                )
             }
             if (tutti && voices.size > 1) {
-                addAll(files(score, tuttiSpeeds, tuttiLead, fragment, Variant(TUTTI_LABEL, "all voices", tuttiMix(score, sectionDb),
-                    if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, null, ::role) else null, soundProfile = config.tuttiSoundProfile)))
+                addAll(
+                    files(
+                        score, tuttiSpeeds, tuttiLead, fragment, Variant(
+                            TUTTI_LABEL,
+                            "all voices",
+                            tuttiMix(score, sectionDb),
+                            if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, null, ::role) else null,
+                            soundProfile = config.tuttiSoundProfile
+                        )
+                    )
+                )
             }
         }
     }
@@ -292,8 +321,10 @@ class PracticePlanner(private val config: Config) {
         val cut = fragment?.let { cut(own, it) }
         val withLead = LeadMeasures.addTo(cut?.score ?: own, lead.leadIn, lead.leadOut, config.beatGroups, lead.fill, cut?.let { it.start to it.end })
         return speeds.map { speed ->
-            variant.copy(score = Tempo.apply(withLead, speed).takeIf { it !== score }, speed = speed,
-                fragment = fragment?.fileName, warnings = cut?.warnings.orEmpty())
+            variant.copy(
+                score = Tempo.apply(withLead, speed).takeIf { it !== score }, speed = speed,
+                fragment = fragment?.fileName, warnings = cut?.warnings.orEmpty()
+            )
         }
     }
 
@@ -331,8 +362,10 @@ class PracticePlanner(private val config: Config) {
     }
 
     private fun tuttiMix(score: Score, sectionDb: Map<Part, Double>): Mix =
-        mix(score, { TrackSetting(sectionDb.getValue(it)) }, TrackSetting(tuttiLevels.accompanimentDb),
-            beatSetting(config.beatInTutti, tuttiLevels.beatDb))
+        mix(
+            score, { TrackSetting(sectionDb.getValue(it)) }, TrackSetting(tuttiLevels.accompanimentDb),
+            beatSetting(config.beatInTutti, tuttiLevels.beatDb)
+        )
 
     /** The beat track is in the score when the part files or the tutti file have it; muted in the others. */
     private fun beatSetting(on: Boolean, gainDb: Double) = if (on) TrackSetting(gainDb) else TrackSetting(mute = true)

@@ -31,7 +31,9 @@ class LeadMeasuresTest {
     private val score = Score.open(scoreWithMeasures(dir))
 
     @AfterTest
-    fun cleanUp() { dir.toFile().deleteRecursively() }
+    fun cleanUp() {
+        dir.toFile().deleteRecursively()
+    }
 
     private fun staves(score: Score) = score.scoreXml.scoreElement().children("Staff").map { it.children("Measure") }
     private fun lengths(measures: List<Element>) = measures.map { it.getAttribute("len") }
@@ -126,12 +128,14 @@ class LeadMeasuresTest {
 
     @Test
     fun `part and tutti files have their own measures`() {
-        val config = Config.DEFAULTS.overriddenBy(Config(
-            voices = listOf("Soprano", "Piano"),
-            sections = Config.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
-            part = PartFileConfig(leadInMeasures = 1),
-            tutti = TuttiFileConfig(leadOutMeasures = 2),
-        ))
+        val config = Config.DEFAULTS.overriddenBy(
+            Config(
+                voices = listOf("Soprano", "Piano"),
+                sections = Config.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
+                part = PartFileConfig(leadInMeasures = 1),
+                tutti = TuttiFileConfig(leadOutMeasures = 2),
+            )
+        )
         val variants = PracticePlanner(config).plan(score)
         variants.map { staves(it.score!!).first().size } shouldBe listOf(5, 5, 5)
         lengths(staves(variants.first().score!!).first()) shouldBe listOf("", "1/2", "1/4", "", "")

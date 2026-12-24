@@ -50,7 +50,8 @@ object MuseScoreSettings {
     /** On Linux the name of the documents directory depends on the language; it is in user-dirs.dirs. */
     private fun documentsDir(): Path {
         val userDirs = linuxConfigHome().resolve("user-dirs.dirs")
-        val fromFile = if (MuseScore.os == MuseScore.Companion.Os.LINUX && userDirs.isRegularFile()) documentsDir(Files.readString(userDirs)) else null
+        val fromFile =
+            if (MuseScore.os == MuseScore.Companion.Os.LINUX && userDirs.isRegularFile()) documentsDir(Files.readString(userDirs)) else null
         return fromFile ?: Path(home, "Documents")
     }
 
@@ -80,7 +81,7 @@ object MuseScoreSettings {
         } else {
             // The empty line gives the text a line break at the end.
             ini.trimEnd() + (if (ini.isBlank()) "" else "\n\n") +
-                """
+                    """
                 [application]
                 $METRONOME=false
 

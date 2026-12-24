@@ -45,7 +45,8 @@ object PlayAlongPianoTrack {
                 ?: throw RepetitorException("Part ${voice.name} not found in ${score.path}")
             val staves = edit.stavesOf(voice.id).map { copy(it) }
             val name = xmlText(PART_PREFIX + voice.name)
-            val part = edit.importXml("""
+            val part = edit.importXml(
+                """
                 <Part>
                   <trackName>$name</trackName>
                   <Instrument id="piano">
@@ -56,7 +57,8 @@ object PlayAlongPianoTrack {
                     <Channel><program value="0"/><synti>Fluid</synti></Channel>
                   </Instrument>
                 </Part>
-            """.trimIndent())
+            """.trimIndent()
+            )
             // The staff definitions (clef, staff type) of the voice, so the copy reads the same.
             voicePart.children("Staff").reversed().forEach { part.insertBefore(copy(it), part.firstChild) }
             edit.addPart(part, staves, "piano")

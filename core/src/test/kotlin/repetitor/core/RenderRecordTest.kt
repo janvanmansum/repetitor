@@ -37,21 +37,39 @@ class RenderRecordTest {
     private val rendered = dir.resolve("rendered")
 
     @AfterTest
-    fun cleanUp() { dir.toFile().deleteRecursively() }
+    fun cleanUp() {
+        dir.toFile().deleteRecursively()
+    }
 
     private fun header(at: String = "2026-12-16T21:30:05+01:00") =
-        RenderRecord.Header(OffsetDateTime.parse(at), "repetitor render Stuk.mscz", "test", Path("/opt/mscore"), dir, listOf(dir.resolve("Stuk-S1.mp3")))
+        RenderRecord.Header(
+            OffsetDateTime.parse(at),
+            "repetitor render Stuk.mscz",
+            "test",
+            Path("/opt/mscore"),
+            dir,
+            listOf(dir.resolve("Stuk-S1.mp3"))
+        )
 
     private fun text(config: Config, at: String = "2026-12-16T21:30:05+01:00") =
         RenderRecord.text(scorePath, RenderRecord.settingsUsed(config, score), header(at))
 
     @Test
     fun `render yml read as the score's settings gives the same settings`() {
-        val config = Config.DEFAULTS.overriddenBy(Config(
-            part = PartFileConfig(speeds = listOf("100%", "0.75").map(Speed::parse), leadInMeasures = 2, fillIncompleteMeasures = "always", mix = MixConfig(pan = 0.6), dynamics = DynamicsConfig(others = "cap"), beat = true),
-            tutti = TuttiFileConfig(soundProfile = "MuseSounds", dynamics = TuttiDynamicsConfig(range = "p-f")),
-            bitrate = 192,
-        ))
+        val config = Config.DEFAULTS.overriddenBy(
+            Config(
+                part = PartFileConfig(
+                    speeds = listOf("100%", "0.75").map(Speed::parse),
+                    leadInMeasures = 2,
+                    fillIncompleteMeasures = "always",
+                    mix = MixConfig(pan = 0.6),
+                    dynamics = DynamicsConfig(others = "cap"),
+                    beat = true
+                ),
+                tutti = TuttiFileConfig(soundProfile = "MuseSounds", dynamics = TuttiDynamicsConfig(range = "p-f")),
+                bitrate = 192,
+            )
+        )
         val used = RenderRecord.settingsUsed(config, score)
         val file = dir.resolve("copy.yml")
         Files.writeString(file, RenderRecord.text(scorePath, used, header()))

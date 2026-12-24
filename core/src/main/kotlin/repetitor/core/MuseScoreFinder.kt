@@ -42,7 +42,7 @@ internal class MuseScoreFinder(
         }
         return candidates().firstOrNull() ?: throw RepetitorException(
             "MuseScore Studio 4 not found. Set 'musescore:' in ${Settings.path()}, " +
-                "set the MUSESCORE environment variable, or use --musescore."
+                    "set the MUSESCORE environment variable, or use --musescore."
         )
     }
 
@@ -63,11 +63,13 @@ internal class MuseScoreFinder(
         Os.WINDOWS -> listOfNotNull(env("ProgramFiles"), env("ProgramFiles(x86)")).flatMap { dir ->
             listOf("MuseScore Studio 4", "MuseScore 4").map { Path(dir, it, "bin", "MuseScore4.exe") }
         }
+
         Os.MAC -> listOf(Path(root, "Applications"), Path(home, "Applications")).flatMap { dir ->
             listOf("MuseScore Studio 4.app", "MuseScore 4.app").map { dir.resolve(it).resolve("Contents").resolve("MacOS").resolve("mscore") }
         }
+
         Os.LINUX -> (listOf(Path(root, "opt", "musescore"), Path(root, "opt")) +
-            listOf("Applications", "bin", ".local/bin", "Downloads").map { Path(home, it) })
+                listOf("Applications", "bin", ".local/bin", "Downloads").map { Path(home, it) })
             .filter { Files.isDirectory(it) }
             .flatMap { dir -> dir.listDirectoryEntries().filter { isMuseScoreAppImage(it.name) } }
             .sortedWith { a, b -> versionComparator.compare(versionOf(b.name), versionOf(a.name)) } // newest first

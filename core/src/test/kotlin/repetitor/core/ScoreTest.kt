@@ -41,27 +41,35 @@ fun testScore(dir: Path, name: String = "Test.mscz", partNames: List<Pair<String
           <Instrument id="x"><longName>$name</longName><instrumentId>$instrument</instrumentId></Instrument>
         </Part>"""
     }.joinToString("")
-    val mscx = compactXml("""
+    val mscx = compactXml(
+        """
         <?xml version="1.0" encoding="UTF-8"?>
         <museScore version="4.40">
           <Score>$parts</Score>
         </museScore>
-    """)
+    """
+    )
     val tracks = partNames.indices.map { i ->
         mapOf(
             "partId" to "${i + 1}", "instrumentId" to "x",
             "out" to mapOf("volumeDb" to if (i == 0) -2.0 else 0.0, "balance" to 0.0),
             "soloMuteState" to mapOf("mute" to false, "solo" to (i == 1)),
-            "in" to mapOf("resourceMeta" to if (i == 1) mapOf("id" to "Choir", "type" to "muse_sampler")
-                else mapOf("id" to "MS Basic", "type" to "fluid_soundfont", "attributes" to mapOf("soundFontName" to "MS Basic"))),
+            "in" to mapOf(
+                "resourceMeta" to if (i == 1) mapOf("id" to "Choir", "type" to "muse_sampler")
+                else mapOf("id" to "MS Basic", "type" to "fluid_soundfont", "attributes" to mapOf("soundFontName" to "MS Basic"))
+            ),
         )
-    } + mapOf("partId" to "999", "instrumentId" to "metronome", "out" to mapOf("volumeDb" to 0.0),
-        "soloMuteState" to mapOf("mute" to true, "solo" to false))
+    } + mapOf(
+        "partId" to "999", "instrumentId" to "metronome", "out" to mapOf("volumeDb" to 0.0),
+        "soloMuteState" to mapOf("mute" to true, "solo" to false)
+    )
     val audio = jacksonObjectMapper().writeValueAsBytes(mapOf("activeSoundProfile" to "MuseScore Basic", "tracks" to tracks))
 
     val path = dir.resolve(name)
     ZipOutputStream(Files.newOutputStream(path)).use { zip ->
-        fun add(n: String, data: ByteArray) { zip.putNextEntry(ZipEntry(n)); zip.write(data); zip.closeEntry() }
+        fun add(n: String, data: ByteArray) {
+            zip.putNextEntry(ZipEntry(n)); zip.write(data); zip.closeEntry()
+        }
         add("META-INF/container.xml", """<container><rootfiles><rootfile full-path="Test.mscx"/></rootfiles></container>""".toByteArray())
         add("Test.mscx", mscx.toByteArray())
         add("audiosettings.json", audio)
@@ -75,7 +83,9 @@ class ScoreTest {
     private val dir = Files.createTempDirectory("repetitor-test")
 
     @AfterTest
-    fun cleanUp() { dir.toFile().deleteRecursively() }
+    fun cleanUp() {
+        dir.toFile().deleteRecursively()
+    }
 
     @Test
     fun `reads parts and mixer channels`() {
@@ -102,7 +112,9 @@ class ScoreTest {
         val withParts = dir.resolve("parts.mscz")
         ZipOutputStream(Files.newOutputStream(withParts)).use { out ->
             ZipFile(path.toFile()).use { zip ->
-                for (e in zip.entries()) { out.putNextEntry(ZipEntry(e.name)); zip.getInputStream(e).copyTo(out); out.closeEntry() }
+                for (e in zip.entries()) {
+                    out.putNextEntry(ZipEntry(e.name)); zip.getInputStream(e).copyTo(out); out.closeEntry()
+                }
             }
             out.putNextEntry(ZipEntry("Excerpts/0_Soprano/0_Soprano.mscx")); out.write("<museScore/>".toByteArray()); out.closeEntry()
         }
@@ -115,11 +127,13 @@ class ScoreTest {
     @Test
     fun `withMix adds gain to the saved volume, sets balance and mute, clears solo`() {
         val score = Score.open(testScore(dir))
-        val bytes = score.withMix(mapOf(
-            "1" to TrackSetting(gainDb = -16.0, balance = 0.5),
-            "2" to TrackSetting(gainDb = 100.0),
-            "3" to TrackSetting(mute = true),
-        ))
+        val bytes = score.withMix(
+            mapOf(
+                "1" to TrackSetting(gainDb = -16.0, balance = 0.5),
+                "2" to TrackSetting(gainDb = 100.0),
+                "3" to TrackSetting(mute = true),
+            )
+        )
         val copy = dir.resolve("copy.mscz")
         Files.write(copy, bytes)
         val tracks = Score.open(copy).mixerTracks.associateBy { it.partId }
@@ -132,7 +146,7 @@ class ScoreTest {
         withClue("channels not in the mix stay as they were") { tracks.getValue("999").mute.shouldBeTrue() }
         withClue("all other files are copied") {
             ZipFile(copy.toFile()).use { z -> z.entries().toList().map { it.name } } shouldBe
-                ZipFile(score.path.toFile()).use { z -> z.entries().toList().map { it.name } }
+                    ZipFile(score.path.toFile()).use { z -> z.entries().toList().map { it.name } }
         }
     }
 
@@ -140,10 +154,14 @@ class ScoreTest {
     fun `withMix chooses SoundFont sounds, but leaves other sound libraries alone`() {
         val score = Score.open(testScore(dir))
         val copy = dir.resolve("copy.mscz")
-        Files.write(copy, score.withMix(mapOf(
-            "1" to TrackSetting(sound = Sound.parse("Choir Aahs")),
-            "2" to TrackSetting(sound = Sound.parse("Choir Aahs")),
-        )))
+        Files.write(
+            copy, score.withMix(
+                mapOf(
+                    "1" to TrackSetting(sound = Sound.parse("Choir Aahs")),
+                    "2" to TrackSetting(sound = Sound.parse("Choir Aahs")),
+                )
+            )
+        )
         val tracks = Score.open(copy).mixerTracks.associateBy { it.partId }
         tracks.getValue("1").sound shouldBe Sound(52)
         tracks.getValue("1").isSoundFont.shouldBeTrue()

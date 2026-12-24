@@ -103,9 +103,13 @@ object BeatTrack {
             m.len?.let { measure.setAttribute("len", it) }
             val voice = doc.element("voice")
             if (m.meter != previousMeter) {
-                voice.appendChild(doc.element("TimeSig",
-                    doc.element("sigN", text = "${m.meter.numerator}"),
-                    doc.element("sigD", text = "${m.meter.denominator}")))
+                voice.appendChild(
+                    doc.element(
+                        "TimeSig",
+                        doc.element("sigN", text = "${m.meter.numerator}"),
+                        doc.element("sigD", text = "${m.meter.denominator}")
+                    )
+                )
             }
             previousMeter = m.meter
             events(m, starts[index], edit.division, overrides).forEach { voice.appendChild(it.toXml(doc)) }
@@ -137,20 +141,24 @@ object BeatTrack {
     }
 
     internal data class Note(val tick: Tick, val duration: String) : Event {
-        override fun toXml(doc: Document) = doc.element("Chord",
+        override fun toXml(doc: Document) = doc.element(
+            "Chord",
             doc.element("durationType", text = duration),
             *listOfNotNull(
                 if (tick != Tick.LOW) doc.element("Articulation", doc.element("subtype", text = "articAccentBelow")) else null,
             ).toTypedArray(),
             doc.element("StemDirection", text = "up"),
-            doc.element("Note",
+            doc.element(
+                "Note",
                 doc.element("pitch", text = if (tick == Tick.HIGH_ACCENT) "$HIGH" else "$LOW"),
-                doc.element("tpc", text = if (tick == Tick.HIGH_ACCENT) "18" else "13")),
+                doc.element("tpc", text = if (tick == Tick.HIGH_ACCENT) "18" else "13")
+            ),
         )
     }
 
     internal data class Rest(val duration: String, val measureLength: String? = null) : Event {
-        override fun toXml(doc: Document) = doc.element("Rest",
+        override fun toXml(doc: Document) = doc.element(
+            "Rest",
             doc.element("durationType", text = duration),
             *listOfNotNull(measureLength?.let { doc.element("duration", text = it) }).toTypedArray(),
         )
@@ -217,8 +225,8 @@ object BeatTrack {
     /** Splits [ticks] into plain note values, longest first; null if that cannot be done exactly. */
     private fun durations(ticks: Int, division: Int): List<String>? {
         val values = listOf("whole" to 4, "half" to 2, "quarter" to 1).map { (name, q) -> name to q * division } +
-            listOf("eighth" to 2, "16th" to 4, "32nd" to 8, "64th" to 16)
-                .filter { (_, d) -> division % d == 0 }.map { (name, d) -> name to division / d }
+                listOf("eighth" to 2, "16th" to 4, "32nd" to 8, "64th" to 16)
+                    .filter { (_, d) -> division % d == 0 }.map { (name, d) -> name to division / d }
         val result = mutableListOf<String>()
         var left = ticks
         while (left > 0) {

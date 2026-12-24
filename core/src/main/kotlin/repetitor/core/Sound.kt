@@ -62,7 +62,7 @@ data class Sound(val program: Int, val bank: Int = 0) {
                 val close = suggestions(text)
                 throw RepetitorException(
                     """Unknown sound "$s". Use a General MIDI name or a number from 0 to 127 (one less than in a list that starts at 1)""" +
-                        (if (close.isNotEmpty()) ", e.g. ${close.take(5).joinToString { """"$it"""" }}" else "") + "."
+                            (if (close.isNotEmpty()) ", e.g. ${close.take(5).joinToString { """"$it"""" }}" else "") + "."
                 )
             }
             return Sound(program)

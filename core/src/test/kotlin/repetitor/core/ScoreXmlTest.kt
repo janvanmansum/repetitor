@@ -22,7 +22,8 @@ import kotlin.test.Test
 class ScoreXmlTest {
     private fun scoreXml(xml: String) = ScoreXml(compactXml(xml).toByteArray())
 
-    private val scoreXml = scoreXml("""
+    private val scoreXml = scoreXml(
+        """
         <museScore version="4.60">
           <Score>
             <Part id="1">
@@ -35,7 +36,8 @@ class ScoreXmlTest {
             <Part id="3"/>
           </Score>
         </museScore>
-    """)
+    """
+    )
 
     @Test
     fun `parts without a name get the one of the instrument, or a number`() {

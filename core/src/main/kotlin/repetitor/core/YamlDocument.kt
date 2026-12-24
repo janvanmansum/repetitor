@@ -38,7 +38,9 @@ internal class YamlDocument {
     private val blocks = mutableListOf<String>()
 
     /** A comment of its own, not above an entry. */
-    fun comment(text: String) { blocks += asComment(text) }
+    fun comment(text: String) {
+        blocks += asComment(text)
+    }
 
     fun entry(key: String, value: Node, comment: String? = null, commentedOut: Boolean = false) =
         entry(NodeTuple(plain(key), value), comment, commentedOut)

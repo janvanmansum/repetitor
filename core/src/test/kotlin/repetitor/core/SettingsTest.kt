@@ -31,7 +31,9 @@ class SettingsTest {
     private val settings = Settings(musescore = "auto", scoresDir = "~/Koor", outputDir = "_mp3", renderSettingsDir = "_rendered")
 
     @AfterTest
-    fun cleanUp() { Files.deleteIfExists(file) }
+    fun cleanUp() {
+        Files.deleteIfExists(file)
+    }
 
     private fun load(text: String): Settings = Settings.load(file.also { Files.writeString(it, text) })
 

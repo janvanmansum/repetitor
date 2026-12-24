@@ -33,11 +33,14 @@ class FragmentTest {
     private val template = Score.open(scoreWithMeasures(dir))
 
     @AfterTest
-    fun cleanUp() { dir.toFile().deleteRecursively() }
+    fun cleanUp() {
+        dir.toFile().deleteRecursively()
+    }
 
     private val sig = "<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
     private fun note(type: String, pitch: Int, inNote: String = "", inChord: String = "") =
         "<Chord>$inChord<durationType>$type</durationType><Note>$inNote<pitch>$pitch</pitch></Note></Chord>"
+
     private fun tie(side: String, location: String) = """<Spanner type="Tie"><$side><location>$location</location></$side></Spanner>"""
     private fun quarters(pitch: Int) = (0..3).joinToString("") { note("quarter", pitch + it) }
     private val emptyMeasure = "<Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>"
@@ -46,8 +49,12 @@ class FragmentTest {
     private fun score(vararg measures: String): Score {
         val xml = template.scoreXml.toBytes().toString(Charsets.UTF_8)
         val staff = measures.joinToString("") { if (it.startsWith("<Measure")) it else "<Measure><voice>$it</voice></Measure>" }
-        return template.with(ScoreXml((xml.substringBefore("""<Staff id="1">""") + """<Staff id="1">$staff</Staff>""" +
-            """<Staff id="2">${emptyMeasure.repeat(measures.size)}</Staff></Score></museScore>""").toByteArray()))
+        return template.with(
+            ScoreXml(
+                (xml.substringBefore("""<Staff id="1">""") + """<Staff id="1">$staff</Staff>""" +
+                        """<Staff id="2">${emptyMeasure.repeat(measures.size)}</Staff></Score></museScore>""").toByteArray()
+            )
+        )
     }
 
     private fun fragment(start: Int? = null, startBeat: String? = null, end: Int? = null, endBefore: String? = null, held: String? = null) =
@@ -57,9 +64,13 @@ class FragmentTest {
         score.scoreXml.scoreElement().children("Staff")[staff].children("Measure")
 
     /** "60:quarter" for a note, "-:quarter" for a rest, with "." for a dot. */
-    private fun Element.content(): List<String> = children("voice").flatMap { it.children() }.filter { it.tagName == "Chord" || it.tagName == "Rest" }.map { c ->
-        (c.children("Note").joinToString("+") { it.childText("pitch")!! }.ifEmpty { "-" }) + ":" + c.childText("durationType") + (if (c.childText("dots") == "1") "." else "")
-    }
+    private fun Element.content(): List<String> =
+        children("voice").flatMap { it.children() }.filter { it.tagName == "Chord" || it.tagName == "Rest" }.map { c ->
+            (c.children("Note").joinToString("+") { it.childText("pitch")!! }.ifEmpty { "-" }) + ":" + c.childText("durationType") + (if (c.childText(
+                    "dots"
+                ) == "1"
+            ) "." else "")
+        }
 
     private val plain = score(sig + quarters(10), quarters(20), quarters(30), quarters(40))
 
@@ -98,8 +109,10 @@ class FragmentTest {
         val led = LeadMeasures.addTo(cut.score, 1, 1, position = cut.start to cut.end)
         measures(led).map { it.getAttribute("len") } shouldBe listOf("", "3/4", "1/4", "3/4", "1/4", "")
         val ticks = measures(led, 2).map { m -> m.content().map { it.substringBefore(":") } }
-        ticks shouldBe listOf(listOf("76", "77", "77", "77"), listOf("76", "77", "77"), listOf("77"), listOf("76", "77", "77"), listOf("77"),
-            listOf("76", "77", "77", "77"))
+        ticks shouldBe listOf(
+            listOf("76", "77", "77", "77"), listOf("76", "77", "77"), listOf("77"), listOf("76", "77", "77"), listOf("77"),
+            listOf("76", "77", "77", "77")
+        )
     }
 
     @Test
@@ -143,7 +156,7 @@ class FragmentTest {
     @Test
     fun `a tuplet is kept whole`() {
         val tuplet = "<Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes></Tuplet>" +
-            (0..2).joinToString("") { note("eighth", 50 + it) } + "<endTuplet/>"
+                (0..2).joinToString("") { note("eighth", 50 + it) } + "<endTuplet/>"
         val score = score(sig + note("quarter", 60) + tuplet + note("half", 61))
         fun tags(f: FragmentConfig) = measures(Fragment.cut(score, f).score).single().children("voice").single().children().map { it.tagName }
         tags(fragment(1, "2", 1, "3")) shouldBe listOf("TimeSig", "Tuplet", "Chord", "Chord", "Chord", "endTuplet")
@@ -159,6 +172,7 @@ class FragmentTest {
             "<Tempo><tempo>2.5</tempo></Tempo>" + quarters(20),
             "<Tempo><tempo>9</tempo><followText>1</followText><text>Tempo primo</text></Tempo><Dynamic><subtype>f</subtype></Dynamic>" + quarters(30),
         )
+
         fun texts(e: Element, tag: String) = e.getElementsByTagName(tag).let { l -> (0 until l.length).map { l.item(it).textContent } }
         val second = measures(Fragment.cut(score, fragment(2, "2")).score)
         texts(second[0], "tempo") shouldBe listOf("2.5")
@@ -178,6 +192,7 @@ class FragmentTest {
             sig + note("half", 10) + hairpin("next", "<measures>1</measures><fractions>-1/2</fractions>") + note("half", 11),
             hairpin("prev", "<measures>-1</measures><fractions>1/2</fractions>") + quarters(20),
         )
+
         fun spanners(f: FragmentConfig) = measures(Fragment.cut(score, f).score).flatMap { m ->
             m.getElementsByTagName("location").let { l -> (0 until l.length).map { l.item(it) as Element } }
                 .filter { it.parentNode.nodeName in listOf("next", "prev") }.map { it.childText("measures") to it.childText("fractions") }
@@ -224,7 +239,11 @@ class FragmentTest {
         measures(Fragment.cut(numbered, fragment(1, "4")).score).first().content() shouldBe listOf("1:quarter")
         withClue("kept in the fragment") { numbers(Fragment.cut(numbered, fragment(7, "3")).score) shouldBe listOf(7, 8) }
 
-        val restarted = score("<Measure><LayoutBreak><subtype>section</subtype></LayoutBreak><voice>$sig${quarters(10)}</voice></Measure>", quarters(20), quarters(30))
+        val restarted = score(
+            "<Measure><LayoutBreak><subtype>section</subtype></LayoutBreak><voice>$sig${quarters(10)}</voice></Measure>",
+            quarters(20),
+            quarters(30)
+        )
         numbers(restarted) shouldBe listOf(1, 1, 2)
         measures(Fragment.cut(restarted, fragment(2)).score).size shouldBe 1
     }
@@ -239,7 +258,8 @@ class FragmentTest {
     @Test
     fun `a fragment has the settings of the score, with its own over them`() {
         val file = dir.resolve("x.yml")
-        Files.writeString(file, """
+        Files.writeString(
+            file, """
             voices: [Soprano, Piano]
             sections: {all: {size: 1, voices: [Soprano, Piano]}}
             part: {leadInMeasures: 2, beat: yes}
@@ -250,7 +270,8 @@ class FragmentTest {
                 startBeat: 4
                 speeds: [75%]
                 tutti: {speeds: [100%], leadOutMeasures: 1}
-        """.trimIndent())
+        """.trimIndent()
+        )
         val config = Config.DEFAULTS.overriddenBy(Config.load(file))
         val fragment = config.checkedFragments().single()
         val own = config.forFragment(fragment)
@@ -267,14 +288,18 @@ class FragmentTest {
 
         val used = RenderRecord.settingsUsed(config.copy(fragments = listOf(faster)), plain)
         val copy = dir.resolve("copy.yml")
-        Files.writeString(copy, RenderRecord.text(plain.path, used, RenderRecord.Header(java.time.OffsetDateTime.now(), "x", "x", dir, dir, emptyList())))
+        Files.writeString(
+            copy,
+            RenderRecord.text(plain.path, used, RenderRecord.Header(java.time.OffsetDateTime.now(), "x", "x", dir, dir, emptyList()))
+        )
         Config.load(copy) shouldBe used
     }
 
     @Test
     fun `a fragment can be for some of the files`() {
         val file = dir.resolve("x.yml")
-        Files.writeString(file, """
+        Files.writeString(
+            file, """
             voices: [Soprano, Piano]
             sections: {all: {size: 1, voices: [Soprano, Piano]}}
             fragments:
@@ -283,7 +308,8 @@ class FragmentTest {
               - {name: tutti, startMeasure: 2, onlyFor: [TUTTI]}
               - {name: all, startMeasure: 2}
               - {name: wrong, startMeasure: 2, onlyFor: [S9]}
-        """.trimIndent())
+        """.trimIndent()
+        )
         val config = Config.DEFAULTS.overriddenBy(Config.load(file))
         val planner = PracticePlanner(config)
         val fragments = config.checkedFragments()
@@ -316,11 +342,20 @@ class FragmentTest {
     /** [plain], or another score, with these measures in the second staff, the piano, too. */
     private fun withPiano(score: Score, vararg measures: String): Score {
         val xml = score.scoreXml.toBytes().toString(Charsets.UTF_8)
-        return score.with(ScoreXml((xml.substringBefore("""<Staff id="2">""") + """<Staff id="2">""" +
-            measures.joinToString("") { "<Measure><voice>$it</voice></Measure>" } + "</Staff></Score></museScore>").toByteArray()))
+        return score.with(
+            ScoreXml(
+                (xml.substringBefore("""<Staff id="2">""") + """<Staff id="2">""" +
+                        measures.joinToString("") { "<Measure><voice>$it</voice></Measure>" } + "</Staff></Score></museScore>").toByteArray()))
     }
 
-    private fun override(start: Int? = null, startBeat: String? = null, end: Int? = null, endBefore: String? = null, held: String? = null, skip: Boolean? = null) =
+    private fun override(
+        start: Int? = null,
+        startBeat: String? = null,
+        end: Int? = null,
+        endBefore: String? = null,
+        held: String? = null,
+        skip: Boolean? = null
+    ) =
         FragmentOverride(listOf("Piano"), start, startBeat?.toBigDecimal(), end, endBefore?.toBigDecimal(), held, skip)
 
     /** The notes of the second staff, the piano, for which [override] is. */
@@ -334,9 +369,9 @@ class FragmentTest {
         measures(cut.score).map { it.getAttribute("len") } shouldBe listOf("", "", "1/2")
         cut.end shouldBe Frac.of(1, 2)
         measures(cut.score).drop(1).map { it.content() } shouldBe
-            listOf(listOf("20:quarter", "21:quarter", "22:quarter", "-:quarter"), listOf("-:quarter", "-:quarter"))
+                listOf(listOf("20:quarter", "21:quarter", "22:quarter", "-:quarter"), listOf("-:quarter", "-:quarter"))
         measures(cut.score, 1).drop(1).map { it.content() } shouldBe
-            listOf(listOf("60:quarter", "61:quarter", "62:quarter", "63:quarter"), listOf("70:quarter", "71:quarter"))
+                listOf(listOf("60:quarter", "61:quarter", "62:quarter", "63:quarter"), listOf("70:quarter", "71:quarter"))
         val whole = Fragment.cut(both, fragment(1, end = 2, endBefore = "4"), mapOf("2" to override(end = 3)))
         withClue("the beat of the fragment is not for another measure") {
             measures(whole.score).map { it.getAttribute("len") } shouldBe listOf("", "", "")
@@ -351,15 +386,17 @@ class FragmentTest {
         val earlier = Fragment.cut(both, fragment(3), mapOf("2" to override(2, "4")))
         earlier.start shouldBe Frac.of(3, 4)
         measures(earlier.score).take(2).map { it.content() } shouldBe
-            listOf(listOf("-:quarter"), listOf("30:quarter", "31:quarter", "32:quarter", "33:quarter"))
+                listOf(listOf("-:quarter"), listOf("30:quarter", "31:quarter", "32:quarter", "33:quarter"))
         measures(earlier.score, 1).first().content() shouldBe listOf("63:quarter")
     }
 
     @Test
     fun `a note held at the start of a voice is left out or struck again`() {
-        val held = withPiano(plain, quarters(50),
+        val held = withPiano(
+            plain, quarters(50),
             note("whole", 60, tie("next", "<measures>1</measures>")),
-            note("half", 60, tie("prev", "<measures>-1</measures>")) + note("half", 61), quarters(80))
+            note("half", 60, tie("prev", "<measures>-1</measures>")) + note("half", 61), quarters(80)
+        )
         piano(held, fragment(2, end = 3), override(2, "2")) shouldBe listOf(listOf("-:whole"), listOf("-:half", "61:half"))
         val cut = Fragment.cut(held, fragment(2, end = 3), mapOf("2" to override(2, "1.5", held = "play")))
         val own = measures(cut.score, 1)
@@ -377,7 +414,7 @@ class FragmentTest {
     @Test
     fun `a silent tuplet does not matter to the other voices`() {
         val tuplet = "<Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes></Tuplet>" +
-            note("quarter", 50) + "<Dynamic><subtype>f</subtype></Dynamic>" + note("quarter", 51) + note("quarter", 52) + "<endTuplet/>"
+                note("quarter", 50) + "<Dynamic><subtype>f</subtype></Dynamic>" + note("quarter", 51) + note("quarter", 52) + "<endTuplet/>"
         val both = withPiano(plain, quarters(50), tuplet + note("half", 61), quarters(70), quarters(80))
         shouldThrow<RepetitorException> { piano(both, fragment(2, "2"), override()) }
         shouldThrow<RepetitorException> { piano(both, fragment(2), override(2, "2")) }
@@ -405,7 +442,8 @@ class FragmentTest {
     @Test
     fun `overrides are for labels, parts and sections`() {
         val file = dir.resolve("x.yml")
-        Files.writeString(file, """
+        Files.writeString(
+            file, """
             voices: [Soprano, Piano]
             labels: {Piano: low}
             sections: {high: {size: 1, voices: [Soprano]}, deep: {size: 1, voices: [Piano]}, soprano: {size: 1, voices: [Flute]}}
@@ -416,7 +454,8 @@ class FragmentTest {
                 overrides:
                   - {voices: [DEEP], startMeasure: 3, startBeat: 2}
                   - {voices: [soprano], skip: yes}
-        """.trimIndent())
+        """.trimIndent()
+        )
         val config = Config.DEFAULTS.overriddenBy(Config.load(file))
         val planner = PracticePlanner(config)
         val fragment = config.checkedFragments().single()
@@ -427,7 +466,9 @@ class FragmentTest {
         for (part in prepared.parts) {
             val voice = PlayAlongPianoTrack.voiceOf(part) ?: part.name
             withClue(part.name) {
-                found[part.id]?.let { it.skip == true } shouldBe (when { part.isGeneratedBeat -> null; voice == "Soprano" -> true; else -> false })
+                found[part.id]?.let { it.skip == true } shouldBe (when {
+                    part.isGeneratedBeat -> null; voice == "Soprano" -> true; else -> false
+                })
             }
         }
         val all = PracticePlanner.Selection(emptyList(), parts = true, tutti = true)
@@ -447,7 +488,10 @@ class FragmentTest {
 
         val used = RenderRecord.settingsUsed(config, plain)
         val copy = dir.resolve("copy.yml")
-        Files.writeString(copy, RenderRecord.text(plain.path, used, RenderRecord.Header(java.time.OffsetDateTime.now(), "x", "x", dir, dir, emptyList())))
+        Files.writeString(
+            copy,
+            RenderRecord.text(plain.path, used, RenderRecord.Header(java.time.OffsetDateTime.now(), "x", "x", dir, dir, emptyList()))
+        )
         Config.load(copy) shouldBe used
     }
 

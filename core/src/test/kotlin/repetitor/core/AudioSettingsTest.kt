@@ -46,14 +46,14 @@ class AudioSettingsTest {
     )!!
 
     @Test
-    fun `a mix gives new settings and leaves these as they are`() {
-        val before = settings.tracks
+    fun `a mix gives new settings and leaves original unchanged`() {
+        val originalSettings = settings.tracks
         val (soprano, other) = settings.withMix(mapOf("1" to TrackSetting(gainDb = -3.0), "2" to TrackSetting(mute = true))).tracks
-        soprano shouldBe before[0].copy(volumeDb = -5.0, solo = false)
+        soprano shouldBe originalSettings[0].copy(volumeDb = -5.0, solo = false)
         withClue("values that are missing are added") {
-            other shouldBe before[1].copy(volumeDb = AudioSettings.MIN_VOLUME_DB, mute = true)
+            other shouldBe originalSettings[1].copy(volumeDb = AudioSettings.MIN_VOLUME_DB, mute = true)
         }
-        settings.tracks shouldBe before
+        settings.tracks shouldBe originalSettings
     }
 
     @Test
@@ -68,7 +68,7 @@ class AudioSettingsTest {
         val added = settings.withTrack("3", "piano")
         added.tracks.dropLast(1) shouldBe settings.tracks
         added.tracks.last() shouldBe
-            MixerTrack("3", "piano", volumeDb = 0.0, balance = 0.0, mute = false, solo = false, sound = null, isSoundFont = true)
+                MixerTrack("3", "piano", volumeDb = 0.0, balance = 0.0, mute = false, solo = false, sound = null, isSoundFont = true)
     }
 
     @Test

@@ -48,22 +48,31 @@ object ScoreConfigFile {
         return YamlDocument().apply {
             comment("repetitor settings for ${score.path.fileName}. These override ${Config.defaultsPath()}.")
             entry("voices", sequence(voices.map { quoted(it.name) }), "Parts that get their own practice file.")
-            entry("labels", quoted(voices.associate { it.name to planner.label(it) }),
-                "Label per voice, used in the file names. Labels must be unique.")
-            entry("sections", sections(sections), """
+            entry(
+                "labels", quoted(voices.associate { it.name to planner.label(it) }),
+                "Label per voice, used in the file names. Labels must be unique."
+            )
+            entry(
+                "sections", sections(sections), """
                 Sections of the choir: the voices in each and its size (only the ratio of the sizes counts). A section
                 with several voices is shared out among them. Every voice must be in exactly one section.
                 ${if (complete) CURRENT else "Some voices were in no section; each got a section of its own below. Check the sizes."}
-            """.trimIndent(), commentedOut = complete)
-            entry("sounds", quoted(withSound.associate { it.name to (planner.sound(it)?.name ?: Sound.SCORE) }), """
+            """.trimIndent(), commentedOut = complete
+            )
+            entry(
+                "sounds", quoted(withSound.associate { it.name to (planner.sound(it)?.name ?: Sound.SCORE) }), """
                 Sound per part: a General MIDI name ("Voice Oohs", "Choir Aahs", ...), a number from 0 to 127,
                 or "score" for the sound chosen in the score. Only for the "MuseScore Basic" sound profile.
                 Note: the numbers start at 0. If you look one up in a list that starts at 1, subtract 1 (Cello: 43 -> 42).
                 $CURRENT
-            """.trimIndent(), commentedOut = true)
-            entry("skip", sequence(emptyList()),
-                "Parts to mute in every file. Other parts: ${others.joinToString { it.name }.ifEmpty { "none" }}")
-            comment("""
+            """.trimIndent(), commentedOut = true
+            )
+            entry(
+                "skip", sequence(emptyList()),
+                "Parts to mute in every file. Other parts: ${others.joinToString { it.name }.ifEmpty { "none" }}"
+            )
+            comment(
+                """
                 Fragments: parts of the score that get files of their own, e.g. a difficult passage or a song from a
                 medley. 'wholeScore: no' leaves out the files of the whole score. Example:
                 wholeScore: yes
@@ -85,21 +94,28 @@ object ScoreConfigFile {
                         startMeasure: 17    # also: startBeat, endMeasure, endBeforeBeat, heldNotesAtStart
                       - voices: [A2]
                         skip: yes           # silent, and no file
-            """.trimIndent())
+            """.trimIndent()
+            )
             fileSettings(config).forEachIndexed { i, entry ->
-                entry(entry, """
+                entry(
+                    entry, """
                     The part files, the tutti file and the beat track. These are the current values; uncomment to
                     change them for this score only.
-                """.trimIndent().takeIf { i == 0 }, commentedOut = true)
+                """.trimIndent().takeIf { i == 0 }, commentedOut = true
+                )
             }
         }.toString()
     }
 
     private fun sections(sections: Map<String, SectionConfig>): Node = mapping(sections.map { (name, section) ->
-        NodeTuple(plain(name), mapping(listOf(
-            NodeTuple(plain("size"), (section.size ?: 1.0).let { plain(sizeText(it), if (it == Math.floor(it)) Tag.INT else Tag.FLOAT) }),
-            NodeTuple(plain("voices"), sequence(section.voices.map(::quoted))),
-        )))
+        NodeTuple(
+            plain(name), mapping(
+                listOf(
+                    NodeTuple(plain("size"), (section.size ?: 1.0).let { plain(sizeText(it), if (it == Math.floor(it)) Tag.INT else Tag.FLOAT) }),
+                    NodeTuple(plain("voices"), sequence(section.voices.map(::quoted))),
+                )
+            )
+        )
     })
 
     /** part:, tutti: and beat: with their comments from the resource score-defaults.yml, and the values of [config]. */

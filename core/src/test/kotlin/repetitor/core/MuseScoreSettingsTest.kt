@@ -57,9 +57,11 @@ class MuseScoreSettingsTest {
 
         """.trimIndent()
         MuseScoreSettings.withMetronomeOff("") shouldBe added
-        MuseScoreSettings.withMetronomeOff("""
+        MuseScoreSettings.withMetronomeOff(
+            """
             [cloud]
             x=1
-        """.trimIndent()) shouldEndWith added
+        """.trimIndent()
+        ) shouldEndWith added
     }
 }

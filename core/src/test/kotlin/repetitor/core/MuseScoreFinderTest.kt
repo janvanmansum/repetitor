@@ -35,7 +35,9 @@ class MuseScoreFinderTest {
     private val home = dir.resolve("home")
 
     @AfterTest
-    fun cleanUp() { dir.toFile().deleteRecursively() }
+    fun cleanUp() {
+        dir.toFile().deleteRecursively()
+    }
 
     private fun executable(path: String): Path =
         dir.resolve(path).createParentDirectories().createFile().also { it.toFile().setExecutable(true) }
@@ -97,7 +99,8 @@ class MuseScoreFinderTest {
             "MuseScore-Studio-4.7.6.261022093-x86_64.AppImage",
             "MuseScore-Studio-4.7.10.1-x86_64.AppImage",
         )
-        val sorted = names.sortedWith { a, b -> MuseScoreFinder.versionComparator.compare(MuseScoreFinder.versionOf(b), MuseScoreFinder.versionOf(a)) }
+        val sorted =
+            names.sortedWith { a, b -> MuseScoreFinder.versionComparator.compare(MuseScoreFinder.versionOf(b), MuseScoreFinder.versionOf(a)) }
         sorted shouldBe listOf(names[2], names[1], names[0])
     }
 

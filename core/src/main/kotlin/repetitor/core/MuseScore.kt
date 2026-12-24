@@ -57,7 +57,8 @@ class MuseScore(val executable: Path) {
             }
             // MuseScore's own metronome ends up in every export when it is on in MuseScore. Give this MuseScore a copy
             // of the settings with the metronome off, so the MuseScore you use yourself keeps its settings.
-            process.environment()["XDG_CONFIG_HOME"] = MuseScoreSettings.copyWithMetronomeOff(workDir.resolve("musescore-config")).toString()
+            process.environment()["XDG_CONFIG_HOME"] =
+                MuseScoreSettings.copyWithMetronomeOff(workDir.resolve("musescore-config")).toString()
         }
         val exitCode = process.start().waitFor()
 
@@ -66,7 +67,7 @@ class MuseScore(val executable: Path) {
             val tail = log.readLines().takeLast(15).joinToString("\n") { "  $it" }
             throw RepetitorException(
                 "MuseScore failed (exit code $exitCode); " +
-                    "${missing.size} of ${jobs.size} files not made. Last lines of $log:\n$tail"
+                        "${missing.size} of ${jobs.size} files not made. Last lines of $log:\n$tail"
             )
         }
     }

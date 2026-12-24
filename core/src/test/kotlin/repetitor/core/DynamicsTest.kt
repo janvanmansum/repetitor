@@ -37,7 +37,9 @@ class DynamicsTest {
     private val dir = Files.createTempDirectory("repetitor-test")
 
     @AfterTest
-    fun cleanUp() { dir.toFile().deleteRecursively() }
+    fun cleanUp() {
+        dir.toFile().deleteRecursively()
+    }
 
     private fun dyn(level: String) = "<Dynamic><subtype>$level</subtype><velocity>80</velocity></Dynamic>"
     private fun note(type: String) = "<Chord><durationType>$type</durationType><Note><pitch>60</pitch></Note></Chord>"
@@ -45,6 +47,7 @@ class DynamicsTest {
 
     private fun hairpinStart(location: String) =
         """<Spanner type="HairPin"><HairPin><subtype>0</subtype></HairPin><next><location>$location</location></next></Spanner>"""
+
     private fun hairpinEnd(location: String) = """<Spanner type="HairPin"><prev><location>$location</location></prev></Spanner>"""
 
     /**
@@ -54,17 +57,20 @@ class DynamicsTest {
     private fun score(): Score {
         val crescStart = hairpinStart("<fractions>1/2</fractions>")
         val crescEnd = hairpinEnd("<fractions>-1/2</fractions>")
-        val soprano = measure("<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>", dyn("p"), note("quarter"), crescStart,
-            note("quarter"), note("quarter"), crescEnd, note("quarter")) +
-            measure(note("half"), dyn("f"), note("half"))
+        val soprano = measure(
+            "<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>", dyn("p"), note("quarter"), crescStart,
+            note("quarter"), note("quarter"), crescEnd, note("quarter")
+        ) +
+                measure(note("half"), dyn("f"), note("half"))
         val altoCresc = hairpinStart("<measures>1</measures>")
         val altoCrescEnd = hairpinEnd("<measures>-1</measures>")
         val alto = measure(dyn("f"), note("half"), note("half")) + measure(altoCresc, note("half"), note("half")) +
-            measure(altoCrescEnd, dyn("ff"), note("whole"))
+                measure(altoCrescEnd, dyn("ff"), note("whole"))
         val piano = measure(dyn("ff"), note("whole")) + measure(note("whole")) + measure(note("whole"))
         val sopranoAll = soprano + measure(note("whole"))
 
-        val mscx = compactXml("""
+        val mscx = compactXml(
+            """
             <?xml version="1.0" encoding="UTF-8"?>
             <museScore version="4.60">
               <Score>
@@ -89,11 +95,14 @@ class DynamicsTest {
                 <Staff id="3">$piano</Staff>
               </Score>
             </museScore>
-        """)
+        """
+        )
         val tracks = (1..3).map { mapOf("partId" to "$it", "out" to mapOf("volumeDb" to 0.0)) }
         val path = dir.resolve("Dyn.mscz")
         ZipOutputStream(Files.newOutputStream(path)).use { zip ->
-            fun add(n: String, data: ByteArray) { zip.putNextEntry(ZipEntry(n)); zip.write(data); zip.closeEntry() }
+            fun add(n: String, data: ByteArray) {
+                zip.putNextEntry(ZipEntry(n)); zip.write(data); zip.closeEntry()
+            }
             add("Dyn.mscx", mscx.toByteArray())
             add("audiosettings.json", jacksonObjectMapper().writeValueAsBytes(mapOf("tracks" to tracks)))
         }

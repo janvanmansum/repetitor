@@ -24,6 +24,30 @@ ze toe of werk je ze bij:
 
 De tekst staat in `gradle/license-header.txt`.
 
+### Codeopmaak
+
+De Kotlin-code wordt opgemaakt door IntelliJ IDEA, met de codestijl in `docs/resources/code-style.xml`, niet met de
+instellingen die in de IDE actief zijn. Zo maak je het hele project op:
+
+```bash
+./gradlew reformat
+```
+
+Alleen de bestanden opmaken die nieuw of gewijzigd zijn sinds de laatste commit:
+
+```bash
+./gradlew reformatChanged
+```
+
+`./gradlew build` controleert diezelfde bestanden, en stopt als er een niet is opgemaakt.
+
+Hiervoor is IntelliJ IDEA nodig, geïnstalleerd met JetBrains Toolbox of met het commando `idea` op het `PATH`; geef anders
+`-Pidea=` mee met het pad van het programma. De IDE mag open blijven. Zonder IntelliJ IDEA sla je de controle over met
+`./gradlew build -x checkFormat`.
+
+Wil je de codestijl wijzigen, exporteer die dan vanuit IntelliJ IDEA naar dat bestand, als *IntelliJ IDEA code style XML*.
+Voor dezelfde opmaak in de IDE importeer je het bestand daar. Beide staan in de instellingen, onder *Editor* > *Code Style*.
+
 ## Structuur
 
 - `core`: partituur lezen (`Score`), met de muziek (`ScoreXml`) en de mixerinstellingen (`AudioSettings`) daarin, bepalen welke bestanden met welke mix (`PracticePlanner`), instellingen
