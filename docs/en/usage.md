@@ -71,6 +71,13 @@ repetitor render --score-sounds Piece.mscz
 repetitor render --others cap Piece.mscz
 ```
 
+While it works, `repetitor` shows a line for each file. `DONE` appears when the file is finished:
+
+```text
+Rendering Piece-S.mp3 ... DONE
+Rendering Piece-A.mp3 ...
+```
+
 `render --all` renders the scores directly in `scoresDir`, not those in subfolders. The other options apply to every
 piece. With `--tutti-only`, pieces with one voice are skipped: they have no tutti file. If a piece fails, `repetitor`
 continues with the rest and reports at the end which pieces failed.

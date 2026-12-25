@@ -15,6 +15,7 @@
  */
 package repetitor.cli
 
+import repetitor.core.ExportListener
 import repetitor.core.RepetitorException
 import repetitor.core.PartFileConfig
 import repetitor.core.BeatTrack
@@ -379,7 +380,7 @@ class RenderCommand : CliktCommand(name = "render") {
         val used = RenderRecord.settingsUsed(config, original)
         echo("Exporting ${variants.size} files with ${museScore.executable} ...")
         val start = System.nanoTime()
-        val files = Renderer(museScore).render(score, variants, out, config.bitrate, workDir)
+        val files = Renderer(museScore).render(score, variants, out, config.bitrate, workDir, progressLines)
         echo("Done in %.1f s.".format((System.nanoTime() - start) / 1e9))
 
         val now = OffsetDateTime.now()
@@ -387,6 +388,13 @@ class RenderCommand : CliktCommand(name = "render") {
         val record = RenderRecord.write(scorePath, RenderRecord.text(scorePath, used, header), now, settings.renderSettingsPath)
         echo("Settings used: $record")
         return true
+    }
+
+    /** A line for each file: the name when MuseScore starts on it, and the result when it is finished. */
+    private val progressLines = object : ExportListener {
+        override fun started(output: Path) = echo("Rendering ${output.name} ... ", trailingNewline = false)
+
+        override fun finished(output: Path, success: Boolean) = echo(if (success) "DONE" else "FAILED")
     }
 
     private fun chooseFragments(fragments: List<FragmentConfig>): List<FragmentConfig> {
@@ -412,7 +420,7 @@ class RenderCommand : CliktCommand(name = "render") {
         variants.flatMap { it.warnings }.distinct().forEach { echo("  Warning: $it") }
         val checked = mutableSetOf<String>() // the conflicts of a voice are the same at every speed
         for (v in variants) {
-            echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
+            echo("  %-10s %-28s -> %s".format(v.label, v.description, out.relativize(Renderer.outputFile(score, v, out))))
             if (!checked.add(v.label)) continue
             for (voice in v.voices) planner.conflicts(v.score ?: score, voice, fragment).forEach { echo("             may be drowned out in $it") }
         }

@@ -71,6 +71,13 @@ repetitor render --score-sounds Stuk.mscz
 repetitor render --others cap Stuk.mscz
 ```
 
+Tijdens het werk toont `repetitor` een regel voor elk bestand. `DONE` verschijnt als het bestand klaar is:
+
+```text
+Rendering Stuk-S.mp3 ... DONE
+Rendering Stuk-A.mp3 ...
+```
+
 `render --all` rendert de partituren die direct in `scoresDir` staan, niet die in submappen. De andere opties gelden voor
 elk stuk. Met `--tutti-only` worden stukken met één stem overgeslagen: die hebben geen tutti-bestand. Mislukt een stuk, dan
 gaat `repetitor` door met de rest en meldt het aan het eind welke stukken niet gelukt zijn.

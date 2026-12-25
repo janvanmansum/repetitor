@@ -18,6 +18,7 @@ package repetitor.core
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readLines
@@ -33,8 +34,16 @@ class MuseScore(val executable: Path) {
      *
      * @param soundProfile for all [jobs], as MuseScore takes one per process; null for the one of each score
      * @param suffix goes in the names of the job file and the log, to keep those of several exports in [workDir] apart
+     * @param listener is told when each file is started and finished
      */
-    fun export(jobs: List<ExportJob>, workDir: Path, soundProfile: String? = null, bitrate: Int? = null, suffix: String = "") {
+    fun export(
+        jobs: List<ExportJob>,
+        workDir: Path,
+        soundProfile: String? = null,
+        bitrate: Int? = null,
+        suffix: String = "",
+        listener: ExportListener = ExportListener.NONE,
+    ) {
         val jobFile = workDir.resolve("job$suffix.json")
         jacksonObjectMapper().writeValue(
             jobFile.toFile(),
@@ -60,7 +69,11 @@ class MuseScore(val executable: Path) {
             process.environment()["XDG_CONFIG_HOME"] =
                 MuseScoreSettings.copyWithMetronomeOff(workDir.resolve("musescore-config")).toString()
         }
-        val exitCode = process.start().waitFor()
+        val running = process.start()
+        val progress = ExportProgress(jobs.map { it.output }, listener)
+        while (!running.waitFor(200, TimeUnit.MILLISECONDS)) progress.update()
+        val exitCode = running.exitValue()
+        progress.finish(exitCode == 0)
 
         val missing = jobs.filter { !it.output.isRegularFile() || Files.size(it.output) == 0L }
         if (exitCode != 0 || missing.isNotEmpty()) {
@@ -113,6 +126,7 @@ class Renderer(private val museScore: MuseScore) {
     /**
      * @param workDir where to put the temporary scores and MuseScore's log; if given it is kept,
      *   otherwise a temporary directory is used and removed afterward
+     * @param listener is told when each file is started and finished
      */
     fun render(
         score: Score,
@@ -120,6 +134,7 @@ class Renderer(private val museScore: MuseScore) {
         outputDir: Path,
         bitrate: Int? = null,
         workDir: Path? = null,
+        listener: ExportListener = ExportListener.NONE,
     ): List<Path> {
         Files.createDirectories(outputDir)
         val work = workDir?.also { Files.createDirectories(it) } ?: Files.createTempDirectory("repetitor-")
@@ -130,7 +145,7 @@ class Renderer(private val museScore: MuseScore) {
                 ExportJob(input, outputFile(score, variant, outputDir))
             }
             jobs.zip(variants).groupBy({ it.second.soundProfile }, { it.first }).entries.forEachIndexed { i, (soundProfile, group) ->
-                museScore.export(group, work, soundProfile, bitrate, if (i == 0) "" else "-${i + 1}")
+                museScore.export(group, work, soundProfile, bitrate, if (i == 0) "" else "-${i + 1}", listener)
             }
             return jobs.map { it.output }
         } finally {
