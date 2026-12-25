@@ -189,7 +189,7 @@ class PracticePlanner(private val config: Config) {
         }
         for (together in fragment?.overrides.orEmpty().mapNotNull { it.togetherAs }) {
             if (files.count { it.label.equals(together.label, true) } > 1) {
-                throw RepetitorException("Fragment '${fragment?.name}': several files would get the label ${together.label}; change it in 'togetherAs'")
+                throw FragmentException("Fragment '${fragment?.name}': several files would get the label ${together.label}; change it in 'togetherAs'")
             }
         }
         return files
@@ -208,7 +208,8 @@ class PracticePlanner(private val config: Config) {
         val unknown = names.filter { wanted -> voices.none { it.isCalled(wanted) } && together.none { it.equals(wanted, true) } }
         if (unknown.isNotEmpty()) {
             val known = (voices.map(::label) + together).distinct()
-            throw RepetitorException("${where}Unknown voice(s): ${unknown.joinToString()}. Known: ${known.joinToString()}$alsoKnown")
+            val message = "${where}Unknown voice(s): ${unknown.joinToString()}. Known: ${known.joinToString()}$alsoKnown"
+            throw if (where.isEmpty()) RepetitorException(message) else FragmentException(message) // without where: from the command line
         }
     }
 
@@ -244,7 +245,7 @@ class PracticePlanner(private val config: Config) {
     fun overrides(score: Score, fragment: FragmentConfig): Map<String, FragmentOverride> {
         val overrides = fragment.overrides.orEmpty()
         if (overrides.isEmpty()) return emptyMap()
-        fun fail(why: String): Nothing = throw RepetitorException("Fragment '${fragment.name}': overrides: $why")
+        fun fail(why: String): Nothing = throw FragmentException("Fragment '${fragment.name}': overrides: $why")
         val voices = voices(score)
         val parts = score.parts.filter { !it.isGeneratedBeat && PlayAlongPianoTrack.voiceOf(it) == null }
         val sections = config.sections.orEmpty().mapValues { (_, s) -> voices.filter { it.name in s.voices } }.filterValues { it.isNotEmpty() }

@@ -56,7 +56,7 @@ object Fragment {
             Audible(Range.of(edit, own, "$where: override for ${part.name}"), own.heldNotes)
         }
         val ranges = audible.values.mapNotNull { it.range }
-        if (ranges.isEmpty()) throw RepetitorException("$where: every part is skipped in it")
+        if (ranges.isEmpty()) throw FragmentException("$where: every part is skipped in it")
         val range = Range.around(ranges)
         val cutter = Cutter(edit, range, where)
         val heldNotes = mutableMapOf<Element, HeldNotes>()
@@ -121,7 +121,7 @@ internal class Range private constructor(
 
         /** @param where what the range is of, for the errors */
         fun of(edit: ScoreEdit, fragment: FragmentConfig, where: String): Range {
-            fun fail(why: String): Nothing = throw RepetitorException("$where: $why")
+            fun fail(why: String): Nothing = throw FragmentException("$where: $why")
             val whole = 4 * edit.division
             val measures = BeatTrack.measures(edit.scoreElement)
             val numbers = Fragment.measureNumbers(edit.scoreElement, whole)
@@ -686,7 +686,7 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
     /** Fails when [from] or [to] is in the middle of the tuplet from [start] to [end]. */
     private fun checkTuplet(start: Frac, end: Frac, from: Frac, to: Frac, measure: Int) {
         for (edge in listOf(from, to)) if (start < edge && edge < end) {
-            throw RepetitorException(
+            throw FragmentException(
                 "$where ${if (edge == from) "starts" else "ends"} in the middle of a tuplet in measure " +
                         "${stream.measureNumber(stream.tick(measure, Frac.ZERO))}; choose another beat"
             )
@@ -771,7 +771,7 @@ private class Cutter(private val edit: ScoreEdit, private val range: Range, priv
         var left = length
         while (left > Frac.ZERO) {
             val next = NOTE_VALUES.firstOrNull { it.length <= left }
-                ?: throw RepetitorException("$where cannot start or end here: a note cannot be cut there")
+                ?: throw FragmentException("$where cannot start or end here: a note cannot be cut there")
             result += next
             left -= next.length
         }

@@ -245,7 +245,12 @@ data class FragmentConfig(
     val overrides: List<FragmentOverride>? = null,
 ) {
     @get:JsonIgnore
-    val heldNotes: HeldNotes get() = DynamicsSettings.parseEnum("Fragment '$name': heldNotesAtStart", heldNotesAtStart, HeldNotes.OMIT)
+    val heldNotes: HeldNotes
+        get() = try {
+            DynamicsSettings.parseEnum("Fragment '$name': heldNotesAtStart", heldNotesAtStart, HeldNotes.OMIT)
+        } catch (e: RepetitorException) {
+            throw FragmentException(e.message!!, e)
+        }
 
     /** The name as used in file names: without characters that are not allowed there. */
     @get:JsonIgnore
@@ -381,8 +386,8 @@ data class Config(
         val fragments = fragments.orEmpty()
         val names = mutableMapOf<String, String>()
         for ((i, f) in fragments.withIndex()) {
-            if (f.fileName.isEmpty()) throw RepetitorException("Fragment ${i + 1} in 'fragments:' has no name")
-            fun fail(why: String): Nothing = throw RepetitorException("Fragment '${f.name}': $why")
+            if (f.fileName.isEmpty()) throw FragmentException("Fragment ${i + 1} in 'fragments:' has no name")
+            fun fail(why: String): Nothing = throw FragmentException("Fragment '${f.name}': $why")
             names.put(f.fileName.lowercase(), f.name!!)?.let { fail("its files would have the same names as those of fragment '$it'") }
             fun checkBeats(startMeasure: Int?, startBeat: BigDecimal?, endMeasure: Int?, endBeforeBeat: BigDecimal?, where: String = "") {
                 if (startBeat != null && startMeasure == null) fail("${where}startBeat needs startMeasure")
@@ -539,6 +544,10 @@ data class Config(
         fun forAnyScore(): Config = DEFAULTS.overriddenBy(load(defaultsPath()))
 
         fun forScore(score: Path): Config = forAnyScore().overriddenBy(load(scoreConfigPath(score)))
+
+        /** The file the fragments of [score] are in: its own, or the defaults for every score. */
+        internal fun fragmentsPath(score: Path): Path =
+            scoreConfigPath(score).takeIf { load(it)?.fragments != null } ?: defaultsPath()
     }
 }
 

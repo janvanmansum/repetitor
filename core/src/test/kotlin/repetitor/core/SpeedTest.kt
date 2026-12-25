@@ -97,7 +97,7 @@ class SpeedTest {
             )
         }
         e.message shouldContain "Stuk.repetitor.yml"
-        e.message shouldEndWith "did you mean 70%?"
+        e.message!!.lines()[1] shouldEndWith "did you mean 70%?"
         shouldThrow<RepetitorException> {
             PracticePlanner(
                 Config.DEFAULTS.overriddenBy(

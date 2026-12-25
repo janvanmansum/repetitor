@@ -16,6 +16,7 @@
 package repetitor.cli
 
 import repetitor.core.ExportListener
+import repetitor.core.namingFragmentsFile
 import repetitor.core.RepetitorException
 import repetitor.core.PartFileConfig
 import repetitor.core.BeatTrack
@@ -64,6 +65,9 @@ import kotlin.io.path.Path
 import kotlin.io.path.exists
 import kotlin.io.path.name
 import kotlin.system.exitProcess
+
+/** An error in a settings file already starts with "Error in". */
+private fun errorText(message: String) = if (message.startsWith("Error in ")) message else "Error: $message"
 
 class RepetitorCommand : CliktCommand(name = "repetitor") {
     override fun help(context: Context) = "Makes practice tracks for every voice of a choir piece from a MuseScore 4 score."
@@ -149,7 +153,7 @@ class InfoCommand : CliktCommand(name = "info") {
                 ).ifEmpty { "no voice is 2 or more levels softer than another" }
             }"
         )
-        for (fragment in config.checkedFragments()) {
+        for (fragment in namingFragmentsFile(scorePath) { config.checkedFragments() }) {
             val problem = runCatching {
                 planner.select(score, fragment, PracticePlanner.Selection(emptyList(), parts = true, tutti = true))
                 planner.cut(score, fragment)
@@ -265,7 +269,7 @@ class RenderCommand : CliktCommand(name = "render") {
         val single = scorePath
         if (!all) {
             if (single == null) throw UsageError("Give a SCORE, or use --all for every score in the scores directory")
-            renderScore(single, settings, out)
+            namingFragmentsFile(single) { renderScore(single, settings, out) }
             return
         }
         if (single != null) throw UsageError("Give no SCORE with --all; the scores come from 'scoresDir' in ${Settings.path()}")
@@ -283,10 +287,10 @@ class RenderCommand : CliktCommand(name = "render") {
             echo()
             echo("== ${score.name}")
             try {
-                if (!renderScore(score, settings, out)) skipped++
+                if (!namingFragmentsFile(score) { renderScore(score, settings, out) }) skipped++
             } catch (e: Exception) { // e.g. a damaged score: go on with the others
                 val why = (e as? RepetitorException)?.message ?: e.toString()
-                echo("Error: $why", err = true)
+                echo(errorText(why), err = true)
                 failed[score] = why
             }
         }
@@ -570,7 +574,7 @@ fun main(args: Array<String>) {
         command.echoFormattedHelp(e)
         exitProcess(e.statusCode)
     } catch (e: RepetitorException) {
-        System.err.println("Error: ${e.message}")
+        System.err.println(errorText(e.message.orEmpty()))
         exitProcess(1)
     }
 }

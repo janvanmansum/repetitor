@@ -77,6 +77,9 @@ internal class YamlDocument {
         fun read(text: String): MappingNode =
             Yaml(LoaderOptions().apply { isProcessComments = true }).compose(StringReader(text)) as MappingNode
 
+        /** The tree of [text], in which every node knows its line; null for an empty text. */
+        fun compose(text: String): Node? = Yaml(LoaderOptions()).compose(StringReader(text))
+
         private fun write(node: Node): String {
             markComments(node)
             val options = DumperOptions().apply {

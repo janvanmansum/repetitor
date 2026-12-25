@@ -23,7 +23,10 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlin.io.path.name
 
-class RepetitorException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+open class RepetitorException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+
+/** Something is wrong with a fragment in the settings; see [namingFragmentsFile]. */
+class FragmentException(message: String, cause: Throwable? = null) : RepetitorException(message, cause)
 
 /**
  * A MuseScore 4 score (.mscz). The file is a zip archive holding the score itself (.mscx, XML) and the

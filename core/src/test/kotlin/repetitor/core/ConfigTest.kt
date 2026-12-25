@@ -77,7 +77,7 @@ class ConfigTest {
 
     @Test
     fun `an unknown setting is refused, with the settings that are possible there`() {
-        fun message(text: String) = shouldThrow<RepetitorException> { load(text) }.message!!.substringAfter(".yml: ")
+        fun message(text: String) = shouldThrow<RepetitorException> { load(text) }.message!!.lines()[1].trim()
         val top = message(
             """
             mix:

@@ -103,7 +103,7 @@ class SettingsTest {
             )
         }
         val expected = """unknown setting "outputdir". Possible here: musescore, scoresDir, outputDir, renderSettingsDir"""
-        e.message shouldEndWith expected
+        e.message!!.lines()[1].trim() shouldBe expected
     }
 
     @Test
