@@ -76,6 +76,32 @@ enum class Level(val mark: String) {
 enum class OthersDynamics { WRITTEN, FOLLOW, CAP }
 enum class PianoDynamics { WRITTEN, STEADY }
 
+/**
+ * The other voices are [levels] softer in measures where they sing [pitch] (a MIDI number, written as [name]) or higher,
+ * but not softer than [floor].
+ */
+data class HighNotes(val pitch: Int, val levels: Int, val name: String, val floor: Level) {
+    /** The level instead of [own], which stays as it is when it is not above the floor. */
+    fun lowered(own: Level): Level = if (own <= floor) own else maxOf(own.plus(-levels), floor)
+
+    companion object {
+        private val NOTE = Regex("([A-Ga-g])([#b]?)([0-9])")
+        private val STEPS = mapOf('C' to 0, 'D' to 2, 'E' to 4, 'F' to 5, 'G' to 7, 'A' to 9, 'B' to 11)
+
+        /** The MIDI number of a note such as "B4", "C#5" or "Bb4"; C4 is middle C, 60. */
+        fun parsePitch(s: String): Int {
+            val (step, accidental, octave) = NOTE.matchEntire(s.trim())?.destructured
+                ?: throw RepetitorException("""part dynamics highNotes from must be a note like B4, C#5 or Bb4, or none, not "$s"""")
+            val alter = when (accidental) {
+                "#" -> 1
+                "b" -> -1
+                else -> 0
+            }
+            return 12 * (octave.toInt() + 1) + STEPS.getValue(step.single().uppercaseChar()) + alter
+        }
+    }
+}
+
 /** How repetitor changes the dynamics of a score; see [DynamicsConfig] and [TuttiDynamicsConfig]. The defaults change nothing. */
 data class DynamicsSettings(
     /** Levels outside this range are moved to its edge; null keeps all levels. */
@@ -83,8 +109,11 @@ data class DynamicsSettings(
     val others: OthersDynamics = OthersDynamics.WRITTEN,
     val capLevels: Int = 0,
     val piano: PianoDynamics = PianoDynamics.WRITTEN,
+    /** Null when high notes of the other voices make no difference. */
+    val highNotes: HighNotes? = null,
 ) {
-    val changesScore: Boolean get() = range != null || others != OthersDynamics.WRITTEN || piano != PianoDynamics.WRITTEN
+    val changesScore: Boolean
+        get() = range != null || others != OthersDynamics.WRITTEN || highNotes != null || piano != PianoDynamics.WRITTEN
 
     fun describe(): String = listOfNotNull(
         range?.let { "range ${it.start}-${it.endInclusive}" },
@@ -93,6 +122,7 @@ data class DynamicsSettings(
             OthersDynamics.FOLLOW -> "other voices follow the voice"
             OthersDynamics.CAP -> "other voices at most ${if (capLevels == 0) "as loud as" else "$capLevels level(s) louder than"} the voice"
         },
+        highNotes?.let { "other voices ${it.levels} level(s) softer, but not below ${it.floor}, where they sing ${it.name} or higher" },
         "steady piano".takeIf { piano == PianoDynamics.STEADY },
     ).joinToString(", ").ifEmpty { "as written" }
 
@@ -230,6 +260,28 @@ internal class DynamicsEdit(val edit: ScoreEdit) {
         .filter { it.element.tagName == "Dynamic" && (!onlyLevels || Level.after(it.element.childText("subtype") ?: "") != null) }
         .forEach { remove(it.element) }
 
+    /** Removes the markings that change the level in [measures]. */
+    fun removeLevels(staff: Element, measures: Set<Int>) = events(staff)
+        .filter { it.measure in measures && it.element.tagName == "Dynamic" && Level.after(it.element.childText("subtype") ?: "") != null }
+        .forEach { remove(it.element) }
+
+    /** The measures in which [staff] has a note of [pitch] or higher. */
+    fun highMeasures(staff: Element, pitch: Int): List<Int> = events(staff)
+        .filter { e -> e.element.tagName == "Chord" && e.element.children("Note").any { (it.childText("pitch")?.toIntOrNull() ?: 0) >= pitch } }
+        .map { it.measure }
+        .distinct()
+
+    /** The measures where playback can arrive from elsewhere than the measure before: repeats, voltas and jumps. */
+    fun arrivals(): List<Int> {
+        val measures = edit.scoreElement.children("Staff").firstOrNull()?.children("Measure").orEmpty()
+        return measures.indices.filter { m ->
+            val measure = measures[m]
+            m == 0 || measures[m - 1].children("endRepeat").isNotEmpty() ||
+                    measure.children().any { it.tagName == "startRepeat" || it.tagName == "Marker" } ||
+                    measure.children("voice").flatMap { it.children("Spanner") }.any { it.getAttribute("type") == "Volta" }
+        }
+    }
+
     fun removeHairpins(staff: Element) = events(staff)
         .filter { it.element.tagName == "Spanner" && it.element.getAttribute("type") == "HairPin" }
         .forEach { remove(it.element) }
@@ -325,6 +377,8 @@ object Dynamics {
                 OthersDynamics.FOLLOW -> others.forEach { follow(d, focusStaves.first(), it) }
                 OthersDynamics.CAP -> for (focusStaff in focusStaves) others.forEach { cap(d, focusStaff, it, settings.capLevels) }
             }
+            val highNotes = settings.highNotes
+            if (highNotes != null && focusStaves.isNotEmpty()) others.forEach { lowerHighNotes(d, focusStaves, it, highNotes) }
             if (settings.piano == PianoDynamics.STEADY) {
                 for (piano in score.parts.filter { roles(it) == Role.PIANO }.flatMap(staffOf)) {
                     d.removeDynamics(piano)
@@ -382,6 +436,50 @@ object Dynamics {
         d.removeDynamics(other, onlyLevels = true)
         for (tick in (f.map { it.first } + o.map { it.first } + Frac.ZERO).distinct().sorted()) {
             d.insert(other, tick, d.dynamic(minOf(d.levelAt(o, tick), limit(tick))))
+        }
+    }
+
+    /**
+     * The other voice is softer in the measures where it sings high, as long as it is at least as loud as the softest
+     * of the [focusStaves] and above the floor; after them it has its own level again. A hairpin that is only partly in such measures is
+     * left out.
+     */
+    private fun lowerHighNotes(d: DynamicsEdit, focusStaves: List<Element>, other: Element, highNotes: HighNotes) {
+        val high = d.highMeasures(other, highNotes.pitch)
+        val focusMarks = focusStaves.map(d::marks)
+        val o = d.marks(other)
+        val isLowered = { tick: Frac ->
+            val own = d.levelAt(o, tick)
+            own > highNotes.floor && own >= focusMarks.minOf { d.levelAt(it, tick) }
+        }
+
+        // In a high measure: a marking at the start and wherever either voice has one.
+        val marksIn = (focusMarks.flatten() + o).map { it.first }.groupBy { d.locate(it).first }
+        val ticks = high.associateWith { m -> (marksIn[m].orEmpty() + d.tick(m, Frac.ZERO)).distinct().sorted() }
+            .filterValues { it.any(isLowered) }
+        if (ticks.isEmpty()) return
+
+        for (h in d.hairpins(other)) {
+            val first = d.locate(h.startTick).first
+            val measures = first until d.measureCount
+            val inside = measures.takeWhile { it == first || d.tick(it, Frac.ZERO) < h.endTick }.map { it in ticks }
+            if (inside.distinct().size > 1) {
+                d.remove(h.start.element)
+                h.end?.let { d.remove(it.element) }
+            }
+        }
+
+        d.removeLevels(other, ticks.keys)
+        for (tick in ticks.values.flatten()) {
+            val own = d.levelAt(o, tick)
+            d.insert(other, tick, d.dynamic(if (isLowered(tick)) highNotes.lowered(own) else own))
+        }
+        // The own level again after a high measure, and where playback can arrive from one by a repeat or jump.
+        val back = ticks.keys.map { it + 1 } + d.arrivals()
+        val marked = o.map { it.first }.toSet()
+        for (m in back.distinct().filter { it < d.measureCount && it !in ticks }) {
+            val tick = d.tick(m, Frac.ZERO)
+            if (tick !in marked) d.insert(other, tick, d.dynamic(d.levelAt(o, tick)))
         }
     }
 

@@ -86,8 +86,13 @@ object RenderRecord {
                 fillIncompleteMeasures = config.partLead.fill.name.lowercase(),
                 soundProfile = config.partSoundProfile ?: Config.SCORE_SOUND_PROFILE,
                 mix = Config.DEFAULT_MIX.overriddenBy(config.part?.mix),
-                dynamics = DynamicsConfig(range = "written", others = "written", capLevels = 0, piano = "written")
-                    .overriddenBy(config.part?.dynamics),
+                dynamics = DynamicsConfig(
+                    range = "written",
+                    others = "written",
+                    capLevels = 0,
+                    highNotes = HighNotesConfig(HighNotesConfig.NONE, HighNotesConfig.DEFAULT_LOWER_BY, HighNotesConfig.DEFAULT_NOT_BELOW),
+                    piano = "written"
+                ).overriddenBy(config.part?.dynamics),
                 piano = config.playAlongPianoEnabled,
                 beat = config.beatInParts,
             ),

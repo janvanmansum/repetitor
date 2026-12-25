@@ -52,7 +52,7 @@ class ScoreConfigFileTest {
                 part = PartFileConfig(
                     speeds = listOf("100%", "72.5%").map(Speed::parse),
                     mix = MixConfig(otherVoicesDb = -20.5),
-                    dynamics = DynamicsConfig(range = "p-f", capLevels = 1),
+                    dynamics = DynamicsConfig(range = "p-f", capLevels = 1, highNotes = HighNotesConfig(from = "Bb4", lowerBy = 1, notBelow = "p")),
                     piano = true
                 ),
                 tutti = TuttiFileConfig(leadOutMeasures = 1, soundProfile = "MuseSounds", beat = true),

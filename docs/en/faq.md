@@ -82,7 +82,8 @@ part:
 ```
 
 If it happens only in some places, the [dynamics](sound-and-balance.md#dynamics) are probably the cause: your voice sings
-p while another sings f. `others: cap` prevents that. A [doubling piano](piano-and-beat.md#doubling-piano) can help too.
+p while another sings f. `others: cap` prevents that. If the other voice
+sings high there, [`highNotes`](sound-and-balance.md#high-notes) makes it softer. A [doubling piano](piano-and-beat.md#doubling-piano) can help too.
 
 ### `repetitor` warns that a voice "may be drowned out". Is that a problem?
 

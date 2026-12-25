@@ -83,7 +83,8 @@ part:
 ```
 
 Gebeurt het maar op sommige plekken, dan ligt het waarschijnlijk aan de [dynamiek](sound-and-balance.md#dynamiek): jouw
-stem zingt p terwijl een andere f zingt. `others: cap` voorkomt dat. Een
+stem zingt p terwijl een andere f zingt. `others: cap` voorkomt dat. Zingt de
+andere stem daar hoog, dan maakt [`highNotes`](sound-and-balance.md#hoge-noten) haar zachter. Een
 [meespelende piano](piano-and-beat.md#meespelende-piano) kan ook helpen.
 
 ### `repetitor` waarschuwt dat een stem "may be drowned out". Is dat erg?

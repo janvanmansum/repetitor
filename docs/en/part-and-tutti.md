@@ -23,6 +23,10 @@ part:
     range: written              # or for example p-f
     others: written             # written | follow | cap
     capLevels: 0                # with cap: how many levels louder the others may be
+    highNotes:                  # the other voices softer where they sing high
+      from: none                # or for example B4
+      lowerBy: 2                # how many levels softer
+      notBelow: mp              # but not softer than this
     piano: written              # written | steady
   piano: no                     # doubling piano
   beat: no                      # beat track

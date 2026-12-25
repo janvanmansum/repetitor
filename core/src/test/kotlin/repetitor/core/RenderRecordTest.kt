@@ -63,7 +63,7 @@ class RenderRecordTest {
                     leadInMeasures = 2,
                     fillIncompleteMeasures = "always",
                     mix = MixConfig(pan = 0.6),
-                    dynamics = DynamicsConfig(others = "cap"),
+                    dynamics = DynamicsConfig(others = "cap", highNotes = HighNotesConfig(from = "B4")),
                     beat = true
                 ),
                 tutti = TuttiFileConfig(soundProfile = "MuseSounds", dynamics = TuttiDynamicsConfig(range = "p-f")),

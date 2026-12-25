@@ -89,8 +89,34 @@ with the markings, in the temporary copy. Everything is off by default; you can 
 | `others: follow` | `--others follow` | the other voices get the dynamics of your own voice |
 | `others: cap` | `--others cap` | the other voices keep their own dynamics, but never louder than your own voice |
 | `capLevels: 1` | `--cap-levels 1` | with `cap`: this many levels louder is allowed |
+| `highNotes: from: B4` | `--high-notes-from B4` | the other voices get softer where they sing high (see [High notes](#high-notes)) |
+| `highNotes: lowerBy: 2` | `--high-notes-lower-by 2` | with `highNotes`: how many levels softer |
+| `highNotes: notBelow: mp` | `--high-notes-not-below mp` | with `highNotes`: but not softer than this |
 | `piano: steady` | `--piano-steady` | the doubling piano always plays mf |
 
 The tutti file has only `tutti: dynamics: range:`, independent of the part files; by default it sounds as written.
 With `cap`, a crescendo of another voice that would go over the limit is dropped. The warnings look at the markings in
 the order of the score, without taking rests and repeats into account.
+
+### High notes
+
+A voice that sings high can cover your own voice even when both have the same dynamics, such as sopranos above altos in a
+loud passage. `cap` does not help there. `highNotes` makes the other voices softer in those measures:
+
+```yaml
+part:
+  dynamics:
+    highNotes:
+      from: B4        # a measure counts as high from this note up
+      lowerBy: 2      # this many levels softer, so ff becomes mf
+      notBelow: mp    # but not softer than this
+```
+
+| Setting or subject | Explanation |
+|---|---|
+| `from` | A note with its octave: `B4`, `C#5` or `Bb4`; C4 is middle C. `none`, the default, switches it off, for example for one fragment. |
+| `lowerBy` | How many levels softer; 2 by default. |
+| `notBelow` | The softest level it can lead to; `mp` by default. So f and mf become mp, and a voice that sings mp or softer stays as it is. |
+| Where | In every whole measure where another voice sings this note or a higher one, as long as it is at least as loud as your own voice. After that it returns to its own level. |
+| With `range`, `follow` or `cap` | Those come first; `lowerBy` counts from the level they leave. |
+| Crescendo or diminuendo | It is dropped if only part of it is in such measures. |

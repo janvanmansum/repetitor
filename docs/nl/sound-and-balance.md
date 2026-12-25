@@ -89,9 +89,35 @@ daarom met de tekens, in de tijdelijke kopie. Alles staat standaard uit; per stu
 | `others: follow` | `--others follow` | de andere stemmen krijgen de dynamiek van de eigen stem |
 | `others: cap` | `--others cap` | de andere stemmen houden hun eigen dynamiek, maar nooit harder dan de eigen stem |
 | `capLevels: 1` | `--cap-levels 1` | bij `cap`: zoveel niveaus harder mag wel |
+| `highNotes: from: B4` | `--high-notes-from B4` | de andere stemmen worden zachter waar ze hoog zingen (zie [Hoge noten](#hoge-noten)) |
+| `highNotes: lowerBy: 2` | `--high-notes-lower-by 2` | bij `highNotes`: hoeveel niveaus zachter |
+| `highNotes: notBelow: mp` | `--high-notes-not-below mp` | bij `highNotes`: maar niet zachter dan dit |
 | `piano: steady` | `--piano-steady` | de meespelende piano speelt altijd mf |
 
 Het tutti-bestand heeft alleen `tutti: dynamics: range:`, los van de partijbestanden; standaard klinkt het zoals
 geschreven.
 Bij `cap` vervalt een crescendo van een andere stem dat boven de grens zou uitkomen. De waarschuwingen kijken naar de
 tekens in volgorde van de partituur, zonder rusten en herhalingen mee te tellen.
+
+### Hoge noten
+
+Een stem die hoog zingt, kan de eigen stem overstemmen, ook als beide dezelfde dynamiek hebben, zoals sopranen boven
+alten in een luide passage. `cap` helpt daar niet. `highNotes` maakt de andere stemmen in die maten zachter:
+
+```yaml
+part:
+  dynamics:
+    highNotes:
+      from: B4        # vanaf deze noot telt een maat als hoog
+      lowerBy: 2      # zoveel niveaus zachter, dus ff wordt mf
+      notBelow: mp    # maar niet zachter dan dit
+```
+
+| Instelling of onderwerp | Uitleg |
+|---|---|
+| `from` | Een noot met het octaaf: `B4`, `C#5` of `Bb4`; C4 is de centrale C. `none`, de standaard, zet het uit, bijvoorbeeld voor één fragment. |
+| `lowerBy` | Hoeveel niveaus zachter; standaard 2. |
+| `notBelow` | Het zachtste niveau dat eruit kan komen; standaard `mp`. Dus f en mf worden mp, en een stem die mp of zachter zingt, blijft zoals ze is. |
+| Waar | In elke hele maat waarin een andere stem deze noot of een hogere zingt, als die minstens zo hard is als de eigen stem. Daarna krijgt die stem haar eigen niveau terug. |
+| Met `range`, `follow` of `cap` | Die gaan voor; `lowerBy` telt vanaf het niveau dat zij overlaten. |
+| Crescendo of diminuendo | Dat vervalt als maar een deel ervan in zulke maten valt. |

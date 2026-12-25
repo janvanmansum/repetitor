@@ -21,6 +21,10 @@ part:                       # the part files: one for each voice, that voice lou
     range: written          # or e.g. p-f: softer and louder markings become p and f
     others: written         # written | follow | cap: the other voices
     capLevels: 0            # with cap: how many levels the others may be louder than the voice
+    highNotes:              # the other voices softer in measures where they sing high and at least as loud as the voice
+      from: none            # or e.g. B4: the note from which a measure counts as high (C4 is middle C)
+      lowerBy: 2            # how many levels softer; 2: ff becomes mf
+      notBelow: mp          # but not softer than this; a voice at this level or a softer one stays as it is
     piano: written          # written | steady: the play-along piano always mf
   piano: no                 # a piano that plays along with the voice
   beat: no                  # wood blocks on every beat

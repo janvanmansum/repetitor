@@ -24,6 +24,10 @@ part:
     range: written              # of bijvoorbeeld p-f
     others: written             # written | follow | cap
     capLevels: 0                # bij cap: hoeveel niveaus harder de andere mogen zijn
+    highNotes:                  # de andere stemmen zachter waar ze hoog zingen
+      from: none                # of bijvoorbeeld B4
+      lowerBy: 2                # hoeveel niveaus zachter
+      notBelow: mp              # maar niet zachter dan dit
     piano: written              # written | steady
   piano: no                     # meespelende piano
   beat: no                      # beatspoor

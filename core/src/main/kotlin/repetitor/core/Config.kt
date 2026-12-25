@@ -63,6 +63,8 @@ data class DynamicsConfig(
     val others: String? = null,
     /** With others: cap, how many levels the other voices may be louder than the practiced voice. */
     val capLevels: Int? = null,
+    /** The other voices softer where they sing high. */
+    val highNotes: HighNotesConfig? = null,
     /** "written" or "steady" (the play-along piano always mf). */
     val piano: String? = null,
 ) {
@@ -70,6 +72,7 @@ data class DynamicsConfig(
         range = other.range ?: range,
         others = other.others ?: others,
         capLevels = other.capLevels ?: capLevels,
+        highNotes = highNotes?.overriddenBy(other.highNotes) ?: other.highNotes,
         piano = other.piano ?: piano,
     )
 
@@ -77,8 +80,41 @@ data class DynamicsConfig(
         range = DynamicsSettings.parseRange(range),
         others = DynamicsSettings.parseEnum("part dynamics others", others, OthersDynamics.WRITTEN),
         capLevels = (capLevels ?: 0).also { if (it < 0) throw RepetitorException("part dynamics capLevels must be 0 or more") },
+        highNotes = highNotes?.settings(),
         piano = DynamicsSettings.parseEnum("part dynamics piano", piano, PianoDynamics.WRITTEN),
     )
+}
+
+/** Makes the other voices softer in the measures where they sing high and at least as loud as the practiced voice. */
+data class HighNotesConfig(
+    /** The note from which a measure counts as high, such as "B4", or "none". */
+    val from: String? = null,
+    /** How many levels softer. */
+    val lowerBy: Int? = null,
+    /** The softest level a voice is lowered to, such as "mp"; a voice at this level or a softer one stays as it is. */
+    val notBelow: String? = null,
+) {
+    fun overriddenBy(other: HighNotesConfig?): HighNotesConfig = if (other == null) this else HighNotesConfig(
+        from = other.from ?: from,
+        lowerBy = other.lowerBy ?: lowerBy,
+        notBelow = other.notBelow ?: notBelow,
+    )
+
+    /** Null when it is off. */
+    fun settings(): HighNotes? {
+        val levels = lowerBy ?: DEFAULT_LOWER_BY
+        if (levels < 1) throw RepetitorException("part dynamics highNotes lowerBy must be 1 or more")
+        val floor = Level.of(notBelow ?: DEFAULT_NOT_BELOW)
+            ?: throw RepetitorException("""part dynamics highNotes notBelow must be a level such as p, mp or mf, not "$notBelow"""")
+        if (from == null || from.trim().equals(NONE, ignoreCase = true)) return null
+        return HighNotes(HighNotes.parsePitch(from), levels, from.trim(), floor)
+    }
+
+    companion object {
+        const val NONE = "none"
+        const val DEFAULT_LOWER_BY = 2
+        const val DEFAULT_NOT_BELOW = "mp"
+    }
 }
 
 /** The part files: one for each voice, with that voice louder than the others. */

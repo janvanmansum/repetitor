@@ -24,6 +24,7 @@ import repetitor.core.Config
 import repetitor.core.DynamicsConfig
 import repetitor.core.FillMeasures
 import repetitor.core.FragmentConfig
+import repetitor.core.HighNotesConfig
 import repetitor.core.Lead
 import repetitor.core.MixConfig
 import repetitor.core.MuseScore
@@ -238,6 +239,12 @@ class RenderCommand : CliktCommand(name = "render") {
                 "following that voice, or capped at its level"
     ).choice("written", "follow", "cap")
     private val capLevels by option("--cap-levels", help = "With --others cap: how many levels the others may be louder").int()
+    private val highNotesFrom by option(
+        "--high-notes-from", help = "Part files: the other voices softer in measures where they sing this note or higher, " +
+                "e.g. B4, and at least as loud as the voice; none: off"
+    )
+    private val highNotesLowerBy by option("--high-notes-lower-by", help = "With --high-notes-from: how many levels softer").int()
+    private val highNotesNotBelow by option("--high-notes-not-below", help = "With --high-notes-from: not softer than this level, e.g. mp")
     private val pianoDynamics by option(help = "Play-along piano always mf, or with the dynamics of the voice")
         .switch("--piano-steady" to "steady", "--piano-written" to "written")
     private val scoreSounds by option("--score-sounds", help = "Use the sounds chosen in the score; ignore 'sounds' in the settings").flag()
@@ -325,7 +332,13 @@ class RenderCommand : CliktCommand(name = "render") {
                     beatDb = beatDb,
                     pianoDb = pianoDb
                 ),
-                dynamics = DynamicsConfig(range = dynamicsRange, others = others, capLevels = capLevels, piano = pianoDynamics),
+                dynamics = DynamicsConfig(
+                    range = dynamicsRange,
+                    others = others,
+                    capLevels = capLevels,
+                    highNotes = HighNotesConfig(highNotesFrom, highNotesLowerBy, highNotesNotBelow).takeIf { it != HighNotesConfig() },
+                    piano = pianoDynamics
+                ),
                 piano = piano,
                 beat = beat,
             ),
