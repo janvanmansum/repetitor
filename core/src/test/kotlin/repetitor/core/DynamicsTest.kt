@@ -151,7 +151,7 @@ class DynamicsTest {
     @Test
     fun `range moves markings of all parts to its edges`() {
         val score = score()
-        val changed = Dynamics.apply(score, DynamicsSettings(range = Level.MP..Level.MF), soprano(score), planner::role)
+        val changed = Dynamics.apply(score, DynamicsSettings(range = Level.MP..Level.MF), listOf(soprano(score)), planner::role)
         marks(changed, 0).map { it.third }.filter { Level.of(it) != null } shouldBe listOf("mp", "mf")
         marks(changed, 1).map { it.third }.filter { Level.of(it) != null } shouldBe listOf("mf", "mf")
         marks(changed, 2).map { it.third } shouldBe listOf("mf")
@@ -162,20 +162,20 @@ class DynamicsTest {
     fun `the tutti file has its own range, and nothing of the part files`() {
         val score = score()
         val partOnly = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(range = "mp-mf", others = "follow"))))
-        withClue("the tutti file is as written") { PracticePlanner(partOnly).plan(score).single { it.voice == null }.score.shouldBeNull() }
+        withClue("the tutti file is as written") { PracticePlanner(partOnly).plan(score).single { it.voices.isEmpty() }.score.shouldBeNull() }
 
         val tutti = Config.DEFAULTS.overriddenBy(Config(tutti = TuttiFileConfig(dynamics = TuttiDynamicsConfig(range = "mp-mf"))))
         val p = PracticePlanner(tutti)
         val variants = p.plan(score)
-        withClue("the part files are as written") { variants.filter { it.voice != null }.forAll { it.score.shouldBeNull() } }
-        val changed = variants.single { it.voice == null }.score!!
+        withClue("the part files are as written") { variants.filter { it.voices.isNotEmpty() }.forAll { it.score.shouldBeNull() } }
+        val changed = variants.single { it.voices.isEmpty() }.score!!
         marks(changed, 1).map { it.third }.filter { Level.of(it) != null } shouldBe listOf("mf", "mf")
     }
 
     @Test
     fun `follow gives the other voices the markings and hairpins of the voice, also in the middle of a note`() {
         val score = score()
-        val changed = Dynamics.apply(score, DynamicsSettings(others = OthersDynamics.FOLLOW), soprano(score), planner::role)
+        val changed = Dynamics.apply(score, DynamicsSettings(others = OthersDynamics.FOLLOW), listOf(soprano(score)), planner::role)
         marks(changed, 1) shouldBe marks(score, 0).filter { it.first <= 2 }
         // The crescendo runs from beat 2 to beat 4 of measure 1: both ends fall in the middle of the alto's half notes.
         val voice = staff(changed, 1).children("Measure")[0].children("voice")[0]
@@ -191,7 +191,7 @@ class DynamicsTest {
     @Test
     fun `cap keeps the other voices at most as loud as the voice`() {
         val score = score()
-        val changed = Dynamics.apply(score, DynamicsSettings(others = OthersDynamics.CAP), soprano(score), planner::role)
+        val changed = Dynamics.apply(score, DynamicsSettings(others = OthersDynamics.CAP), listOf(soprano(score)), planner::role)
         val levels = marks(changed, 1).filter { Level.of(it.third) != null }
         // Alto f against soprano p -> p; at the soprano's f in measure 2 the alto may be f again (its own level);
         // in measure 3 the alto's ff is capped at the soprano's f.
@@ -199,7 +199,7 @@ class DynamicsTest {
         // The alto's crescendo over measure 2 ends at ff, above the soprano's f: left out.
         marks(changed, 1).filter { it.third == "<" }.shouldBeEmpty()
 
-        val oneLevel = Dynamics.apply(score, DynamicsSettings(others = OthersDynamics.CAP, capLevels = 1), soprano(score), planner::role)
+        val oneLevel = Dynamics.apply(score, DynamicsSettings(others = OthersDynamics.CAP, capLevels = 1), listOf(soprano(score)), planner::role)
         marks(oneLevel, 1).first().third shouldBe "mp"
     }
 
@@ -208,7 +208,7 @@ class DynamicsTest {
         val config = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(piano = true)))
         val p = PracticePlanner(config)
         val score = p.prepare(score())
-        val changed = Dynamics.apply(score, DynamicsSettings(piano = PianoDynamics.STEADY), soprano(score), p::role)
+        val changed = Dynamics.apply(score, DynamicsSettings(piano = PianoDynamics.STEADY), listOf(soprano(score)), p::role)
         val pianoStaves = score.parts.indices.filter { p.role(score.parts[it]) == Role.PIANO }
         pianoStaves.shouldNotBeEmpty()
         for (i in pianoStaves) marks(changed, i) shouldBe listOf(Triple(1, "0/1", "mf"))
@@ -228,7 +228,7 @@ class DynamicsTest {
         planner.plan(score).forAll { it.score.shouldBeNull() }
         val config = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(others = "cap"))))
         val variants = PracticePlanner(config).plan(score)
-        variants.filter { it.voice != null }.forAll { it.score.shouldNotBeNull() }
-        variants.filter { it.voice == null }.forAll { it.score.shouldBeNull() }
+        variants.filter { it.voices.isNotEmpty() }.forAll { it.score.shouldNotBeNull() }
+        variants.filter { it.voices.isEmpty() }.forAll { it.score.shouldBeNull() }
     }
 }

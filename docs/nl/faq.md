@@ -66,6 +66,10 @@ Niet zolang ze in de partituur één partij zijn. Maak er in MuseScore eerst apa
 Met [`fragments`](fragments.md). Zingt één stem nog door terwijl de andere al aan het volgende liedje beginnen, gebruik
 dan [`overrides`](fragments.md#stemmen-die-ergens-anders-beginnen-of-eindigen).
 
+### In één liedje zingen alle sopranen hetzelfde. Kunnen ze één bestand krijgen?
+
+Ja, met [`togetherAs`](fragments.md#stemmen-die-hetzelfde-zingen) in het fragment van dat liedje.
+
 ## Klank
 
 ### Mijn eigen stem springt er niet genoeg uit. Wat kan ik doen?

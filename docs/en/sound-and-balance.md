@@ -12,12 +12,12 @@ tutti:
   soundProfile: MuseSounds
 ```
 
-- `score` (the default) keeps the sound profile chosen in the score.
-- `MuseSounds` works only if Muse Sounds (MuseSampler) is installed. Otherwise the file sounds the same as with
-  `MuseScore Basic`, without an error message.
-- With `render`, `--sound-profile` applies to all files, `--part-sound-profile` only to the part files and
-  `--tutti-sound-profile` only to the tutti file.
-- MuseScore takes one sound profile per run. If the profiles differ, `repetitor` starts MuseScore twice.
+| Setting or subject | Explanation |
+|---|---|
+| `score` | The default: keeps the sound profile chosen in the score. |
+| `MuseSounds` | Works only if Muse Sounds (MuseSampler) is installed. Otherwise the file sounds the same as with `MuseScore Basic`, without an error message. |
+| Options of `render` | `--sound-profile` applies to all files, `--part-sound-profile` only to the part files and `--tutti-sound-profile` only to the tutti file. |
+| Different profiles | MuseScore takes one sound profile per run. If the profiles differ, `repetitor` starts MuseScore twice. |
 
 ## Sound per voice
 
@@ -61,15 +61,16 @@ sections:
       - "Alto"
 ```
 
-- A voice gets 10·log10(size / number of voices in the section) dB, relative to the average size of the sections in the
-  piece. With equal sizes, two voices in one section each get −3 dB.
-- The voice being practiced itself stays at `focusDb`; the sections determine the balance of the other voices and of the
-  file with all voices. They come on top of the volume in the mixer of the score.
-- Every voice must be in exactly one section, and `size` is required; otherwise `render` stops with a message. By default
-  there are four sections of size 1 (sopranos, altos, tenors, basses) with the usual names.
-- `sections` in `Piece.repetitor.yml` completely replaces the global list. `repetitor init` puts the sections of the score
-  in the file, and makes a separate section for a voice that is not in any section yet.
-- `repetitor info` shows the section of each voice and the volume that follows from it.
+| Setting or subject | Explanation |
+|---|---|
+| Volume of a voice | A voice gets 10·log10(size / number of voices in the section) dB, relative to the average size of the sections in the piece. With equal sizes, two voices in one section each get −3 dB. |
+| The voice being practiced | It stays at `focusDb`; the sections determine the balance of the other voices and of the file with all voices. |
+| Mixer of the score | The volume from the sections comes on top of the volume in the mixer. |
+| `voices`, `size` | Every voice must be in exactly one section, and `size` is required; otherwise `render` stops with a message. |
+| Default | Four sections of size 1 (sopranos, altos, tenors, basses) with the usual names. |
+| `sections` in `Piece.repetitor.yml` | Completely replaces the global list. |
+| `repetitor init` | Puts the sections of the score in the file, and makes a separate section for a voice that is not in any section yet. |
+| `repetitor info` | Shows the section of each voice and the volume that follows from it. |
 
 ## Dynamics
 

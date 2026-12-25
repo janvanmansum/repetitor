@@ -189,6 +189,14 @@ data class SectionConfig(
     val voices: List<String> = emptyList(),
 )
 
+/** Voices that sing the same in a fragment and get one part file there; see [FragmentOverride.togetherAs]. */
+data class TogetherConfig(
+    /** Used in the file name instead of the labels of the voices. */
+    val label: String = "",
+    /** The voices whose notes are played for all of them, named as in [FragmentOverride.voices]; every voice when not set. */
+    val notesFrom: List<String>? = null,
+)
+
 /** What is different for some of the voices in a fragment; see [FragmentConfig.forVoices]. */
 data class FragmentOverride(
     /** Labels or names of parts, or names of sections; see [PracticePlanner.overrides]. */
@@ -201,6 +209,8 @@ data class FragmentOverride(
     val heldNotesAtStart: String? = null,
     /** Silent in the whole fragment, and no part file. */
     val skip: Boolean? = null,
+    /** One part file for all [voices]. */
+    val togetherAs: TogetherConfig? = null,
 )
 
 /**
@@ -263,8 +273,19 @@ data class FragmentConfig(
 
     /** "measure 1 to measure 16 before beat 4, only for S1, A; B: measure 1 to measure 17; A2: skipped". */
     fun describe(): String = (listOf(describeRange() + onlyFor?.let { ", only for ${it.joinToString()}" }.orEmpty()) +
-            overrides.orEmpty().map { "${it.voices.joinToString()}: ${if (it.skip == true) "skipped" else forVoices(it).describeRange()}" })
+            overrides.orEmpty().map { "${it.voices.joinToString()}: ${describe(it)}" })
         .joinToString("; ")
+
+    private fun describe(override: FragmentOverride): String {
+        if (override.skip == true) return "skipped"
+        val together = override.togetherAs ?: return forVoices(override).describeRange()
+        val ownRange = override.startMeasure != null || override.endMeasure != null
+        return listOfNotNull(
+            "together as ${together.label}",
+            together.notesFrom?.let { "notes from ${it.joinToString()}" },
+            forVoices(override).describeRange().takeIf { ownRange },
+        ).joinToString(", ")
+    }
 
     private fun describeRange(): String {
         val start =
@@ -371,10 +392,19 @@ data class Config(
             checkBeats(f.startMeasure, f.startBeat, f.endMeasure, f.endBeforeBeat)
             if (f.onlyFor?.isEmpty() == true) fail("onlyFor is empty; leave it out to make all files")
             f.heldNotes
+            val togetherLabels = mutableSetOf<String>()
             for ((j, o) in f.overrides.orEmpty().withIndex()) {
                 if (o.voices.isEmpty()) fail("override ${j + 1} has no voices")
                 checkBeats(o.startMeasure, o.startBeat, o.endMeasure, o.endBeforeBeat, "override for ${o.voices.joinToString()}: ")
                 f.forVoices(o).heldNotes
+                o.togetherAs?.let { together ->
+                    val where = "override for ${o.voices.joinToString()}: "
+                    if (o.skip == true) fail("${where}use either skip or togetherAs, not both")
+                    if (together.label.isBlank()) fail("${where}togetherAs has no label")
+                    if (together.label.equals(PracticePlanner.TUTTI_LABEL, true)) fail("${where}${together.label} is the label of the tutti file")
+                    if (together.notesFrom?.isEmpty() == true) fail("${where}notesFrom is empty; leave it out to hear all the voices")
+                    if (!togetherLabels.add(together.label.lowercase())) fail("several overrides have togetherAs with the label ${together.label}")
+                }
             }
         }
         return fragments

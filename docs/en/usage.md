@@ -47,7 +47,7 @@ repetitor render Piece.mscz --tutti-only
 repetitor render -n Piece.mscz
 
 # Only this fragment (see "Fragments")
-repetitor render --fragment "Hard part" Piece.mscz
+repetitor render --fragment "The_hard_part" Piece.mscz
 
 # Only the fragments, not the whole piece
 repetitor render --fragments-only Piece.mscz

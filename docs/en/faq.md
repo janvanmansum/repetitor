@@ -65,6 +65,10 @@ Not as long as they are one part in the score. Make them separate parts in MuseS
 With [`fragments`](fragments.md). If one voice is still singing while the others start the next song, use
 [`overrides`](fragments.md#voices-that-start-or-end-elsewhere).
 
+### In one song, all sopranos sing the same. Can they get one file?
+
+Yes, with [`togetherAs`](fragments.md#voices-that-sing-the-same) in the fragment of that song.
+
 ## Sound
 
 ### My own voice does not stand out enough. What can I do?

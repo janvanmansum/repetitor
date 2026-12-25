@@ -350,8 +350,10 @@ class RenderCommand : CliktCommand(name = "render") {
         }
         val asked = PracticePlanner.Selection(parts, parts = !tuttiOnly, tutti = !partsOnly && parts.isEmpty())
         val selections = fragments.map { it to PracticePlanner(config).select(original, it, asked) }
-        if (!whole && selections.all { (_, selection) -> selection == null }) {
-            val why = "no fragment has the files asked for (see 'onlyFor' and 'overrides')"
+        val selectionOfWhole = if (whole) PracticePlanner(config).select(original, null, asked) else null
+        if (selectionOfWhole == null && selections.all { (_, selection) -> selection == null }) {
+            val where = if (whole) "neither the whole score nor a chosen fragment" else "no fragment"
+            val why = "$where has the files asked for (see 'onlyFor' and 'overrides')"
             if (!all) throw RepetitorException("Nothing to make: $why")
             echo("Skipped: $why")
             return false
@@ -360,7 +362,7 @@ class RenderCommand : CliktCommand(name = "render") {
         val settingsOfWhole = describeSettings(config, original)
         settingsOfWhole.forEach(::echo)
         val variants = mutableListOf<Variant>()
-        if (whole) variants += plan(config, score, null, asked, out)
+        if (selectionOfWhole != null) variants += plan(config, score, null, selectionOfWhole, out)
         for ((fragment, selection) in selections) {
             echo("Fragment:    ${fragment.name}: ${fragment.describe()}${if (selection == null) "; skipped" else ""}")
             if (selection == null) continue
@@ -411,8 +413,8 @@ class RenderCommand : CliktCommand(name = "render") {
         val checked = mutableSetOf<String>() // the conflicts of a voice are the same at every speed
         for (v in variants) {
             echo("  %-10s %-28s -> %s".format(v.label, v.description, Renderer.outputFile(score, v, out)))
-            v.voice?.takeIf { checked.add(v.label) }
-                ?.let { voice -> planner.conflicts(v.score ?: score, voice, fragment).forEach { echo("             may be drowned out in $it") } }
+            if (!checked.add(v.label)) continue
+            for (voice in v.voices) planner.conflicts(v.score ?: score, voice, fragment).forEach { echo("             may be drowned out in $it") }
         }
         return variants
     }

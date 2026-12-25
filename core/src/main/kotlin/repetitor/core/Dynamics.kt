@@ -300,12 +300,13 @@ internal class DynamicsEdit(val edit: ScoreEdit) {
 /** Applies [DynamicsSettings] to a score, and finds where a voice may be drowned out. */
 object Dynamics {
     /**
-     * A copy of [score] with the dynamics changed for the part file of [focus], or for the tutti file if [focus] is
-     * null (then only the range is applied).
+     * A copy of [score] with the dynamics changed for the part file of the voices in [focus], or for the tutti file if
+     * there are none (then only the range is applied). With several voices, the other voices follow the first one, and are
+     * capped at the softest.
      *
      * @param roles the role of every part, as the planner decides it
      */
-    fun apply(score: Score, settings: DynamicsSettings, focus: Part?, roles: (Part) -> Role): Score {
+    fun apply(score: Score, settings: DynamicsSettings, focus: List<Part>, roles: (Part) -> Role): Score {
         val edit = ScoreEdit(score)
         val d = DynamicsEdit(edit)
         val staffOf = { part: Part -> edit.stavesOf(part.id) }
@@ -316,13 +317,13 @@ object Dynamics {
                 for (staff in staffOf(part)) clampRange(d, staff, range)
             }
         }
-        if (focus != null) {
-            val focusStaff = staffOf(focus).firstOrNull()
-            val others = score.parts.filter { it != focus && roles(it) == Role.VOICE }.flatMap(staffOf)
-            if (focusStaff != null) when (settings.others) {
+        if (focus.isNotEmpty()) {
+            val focusStaves = focus.mapNotNull { staffOf(it).firstOrNull() }
+            val others = score.parts.filter { it !in focus && roles(it) == Role.VOICE }.flatMap(staffOf)
+            if (focusStaves.isNotEmpty()) when (settings.others) {
                 OthersDynamics.WRITTEN -> Unit
-                OthersDynamics.FOLLOW -> others.forEach { follow(d, focusStaff, it) }
-                OthersDynamics.CAP -> others.forEach { cap(d, focusStaff, it, settings.capLevels) }
+                OthersDynamics.FOLLOW -> others.forEach { follow(d, focusStaves.first(), it) }
+                OthersDynamics.CAP -> for (focusStaff in focusStaves) others.forEach { cap(d, focusStaff, it, settings.capLevels) }
             }
             if (settings.piano == PianoDynamics.STEADY) {
                 for (piano in score.parts.filter { roles(it) == Role.PIANO }.flatMap(staffOf)) {

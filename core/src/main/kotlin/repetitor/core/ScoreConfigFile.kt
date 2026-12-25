@@ -77,12 +77,12 @@ object ScoreConfigFile {
                 medley. 'wholeScore: no' leaves out the files of the whole score. Example:
                 wholeScore: yes
                 fragments:
-                  - name: "Song 1"          # in the file names; here Name-Song 1-S1.mp3
+                  - name: "Song_1"          # in the file names; here Name-Song_1-S1.mp3
                     startMeasure: 1
                     endMeasure: 16
                     endBeforeBeat: 4        # beat 4 is the pickup of the next song
                     leadInMeasures: 1       # also: speeds, leadOutMeasures, fillIncompleteMeasures
-                  - name: "Song 2"
+                  - name: "Song_2"
                     startMeasure: 16
                     startBeat: 4
                     heldNotesAtStart: omit  # omit | play: notes that still sound from before the start
@@ -94,6 +94,10 @@ object ScoreConfigFile {
                         startMeasure: 17    # also: startBeat, endMeasure, endBeforeBeat, heldNotesAtStart
                       - voices: [A2]
                         skip: yes           # silent, and no file
+                      - voices: [S1, S2]    # sing the same here: one file, Name-Song_2-S.mp3
+                        togetherAs:
+                          label: S
+                          notesFrom: [S1]   # play only these notes; without it: those of all the voices
             """.trimIndent()
             )
             fileSettings(config).forEachIndexed { i, entry ->

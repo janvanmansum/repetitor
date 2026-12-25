@@ -47,7 +47,7 @@ repetitor render Stuk.mscz --tutti-only
 repetitor render -n Stuk.mscz
 
 # Alleen dit fragment (zie "Fragmenten")
-repetitor render --fragment "Lastig stuk" Stuk.mscz
+repetitor render --fragment "Lastig_stuk" Stuk.mscz
 
 # Alleen de fragmenten, niet het hele stuk
 repetitor render --fragments-only Stuk.mscz

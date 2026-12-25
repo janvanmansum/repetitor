@@ -21,8 +21,10 @@ import io.kotest.inspectors.forAll
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -504,5 +506,163 @@ class FragmentTest {
         shouldThrow<RepetitorException> { check(override(endBefore = "2")) }
         shouldThrow<RepetitorException> { check(override(1, "0")) }
         shouldThrow<RepetitorException> { check(override(held = "maybe")) }
+    }
+
+    /** Two measures in 4/4 for five voices; the pitches of the first staff start at 10 and 20, of the second at 30 and 40, ... */
+    private val choir by lazy {
+        val names = listOf("Soprano", "Mezzo-soprano", "Alto", "Baritone", "Bass")
+        val score = Score.open(testScore(dir, "Choir.mscz", names.map { it to "voice.${it.lowercase()}" }))
+        val staves = names.indices.joinToString("") { i ->
+            val measures = listOf(sig + quarters(20 * i + 10), quarters(20 * i + 20))
+            """<Staff id="${i + 1}">${measures.joinToString("") { "<Measure><voice>$it</voice></Measure>" }}</Staff>"""
+        }
+        val xml = score.scoreXml.toBytes().toString(Charsets.UTF_8)
+        score.with(ScoreXml(xml.replace("<Score>", "<Score><Division>480</Division>").replace("</Score>", "$staves</Score>").toByteArray()))
+    }
+
+    private fun choirConfig(vararg overrides: FragmentOverride, onlyFor: List<String>? = null) = Config.DEFAULTS.copy(
+        sounds = emptyMap(),
+        labels = mapOf("Soprano" to "S1", "Mezzo-soprano" to "S2", "Baritone" to "Bar"),
+        sections = mapOf(
+            "sopranos" to SectionConfig(1.0, listOf("Soprano", "Mezzo-soprano")),
+            "altos" to SectionConfig(1.0, listOf("Alto")),
+            "basses" to SectionConfig(1.0, listOf("Baritone", "Bass")),
+        ),
+        fragments = listOf(FragmentConfig("F", startMeasure = 2, onlyFor = onlyFor, overrides = overrides.toList())),
+    )
+
+    private fun together(vararg voices: String, label: String, notesFrom: List<String>? = null) =
+        FragmentOverride(voices.toList(), togetherAs = TogetherConfig(label, notesFrom))
+
+    private fun files(
+        config: Config, only: List<String> = emptyList(), tutti: Boolean = only.isEmpty(),
+        fragment: FragmentConfig? = config.checkedFragments().single(),
+    ): List<Variant> {
+        val planner = PracticePlanner(config)
+        val selection = planner.select(choir, fragment, PracticePlanner.Selection(only, true, tutti)) ?: return emptyList()
+        return planner.plan(planner.prepare(choir), selection.only, selection.parts, selection.tutti, fragment)
+    }
+
+    private fun Variant.gain(part: String) = mix.getValue(part).gainDb
+
+    @Test
+    fun `voices together get one file, with the notes of one of them`() {
+        val config = choirConfig(together("S1", "S2", label = "S", notesFrom = listOf("S1")), FragmentOverride(listOf("Bar"), skip = true))
+        config.checkedFragments().single().describe() shouldBe "measure 2 to the end; S1, S2: together as S, notes from S1; Bar: skipped"
+        val variants = files(config)
+        variants.map { it.fileLabel } shouldBe listOf("F-S", "F-A", "F-B", "F-TUTTI")
+        val (sopranos, alto, _, tutti) = variants
+        sopranos.voices.map { it.name } shouldBe listOf("Soprano")
+        measures(sopranos.score!!, 0).single().content().first() shouldBe "20:quarter"
+        withClue("the other one is silent") { measures(sopranos.score, 1).single().content() shouldBe List(4) { "-:quarter" } }
+
+        sopranos.gain("1") shouldBe 0.0
+        withClue("as loud as the whole section") {
+            alto.gain("1") shouldBe (-16.0 plusOrMinus 0.001)
+            tutti.gain("1") shouldBe (0.0 plusOrMinus 0.001)
+        }
+        withClue("a voice next to a skipped one keeps its level") { tutti.gain("5") shouldBe (-3.0103 plusOrMinus 0.001) }
+    }
+
+    @Test
+    fun `voices together can all sound, each softer`() {
+        val config = choirConfig(together("sopranos", label = "S")).overriddenBy(Config(part = PartFileConfig(piano = true)))
+        val variants = files(config)
+        variants.map { it.label } shouldBe listOf("S", "A", "Bar", "B", "TUTTI")
+        val sopranos = variants.first()
+        sopranos.voices.map { it.name } shouldBe listOf("Soprano", "Mezzo-soprano")
+        for ((i, pitch) in listOf(0 to 20, 1 to 40)) measures(sopranos.score!!, i).single().content().first() shouldBe "$pitch:quarter"
+        for (id in listOf("1", "2")) {
+            sopranos.gain(id) shouldBe (-3.0103 plusOrMinus 0.001)
+            variants.last().gain(id) shouldBe (-3.0103 plusOrMinus 0.001)
+        }
+        val prepared = PracticePlanner(config).prepare(choir)
+        val pianos = prepared.parts.filter { PlayAlongPianoTrack.voiceOf(it) != null && !sopranos.mix.getValue(it.id).mute }
+        pianos.map { PlayAlongPianoTrack.voiceOf(it) } shouldBe listOf("Soprano", "Mezzo-soprano")
+    }
+
+    @Test
+    fun `voices together from several sections have the level of both`() {
+        val tutti = files(choirConfig(together("Alto", "Bar", label = "AB", notesFrom = listOf("Alto")))).last()
+        tutti.gain("3") shouldBe (1.7609 plusOrMinus 0.001) // a whole section and half of one: 10 * log10(1.5)
+    }
+
+    @Test
+    fun `a file of voices together is found by its label and by its voices`() {
+        val config = choirConfig(together("S1", "S2", label = "S", notesFrom = listOf("S1")), together("Bar", "B", label = "B"))
+        fun labels(vararg only: String) = files(config, only.toList()).map { it.label }
+        for (name in listOf("s", "S1", "S2", "Mezzo-soprano")) withClue(name) { labels(name) shouldBe listOf("S") }
+        labels("S1", "S2", "Bar") shouldBe listOf("S", "B")
+        shouldThrow<RepetitorException> { labels("X") }
+        withClue("the whole score has no such file") {
+            files(config, listOf("S"), fragment = null).shouldBeEmpty()
+            files(config, listOf("S", "A"), fragment = null).map { it.label } shouldBe listOf("A")
+        }
+        for (name in listOf("S", "S2")) {
+            val limited = choirConfig(together("S1", "S2", label = "S"), onlyFor = listOf(name))
+            withClue("onlyFor $name") { files(limited).map { it.label } shouldBe listOf("S") }
+        }
+    }
+
+    @Test
+    fun `the other voices are not louder than any of the voices together`() {
+        val xml = choir.scoreXml.toBytes().toString(Charsets.UTF_8)
+        fun mark(pitch: Int, level: String, to: String) =
+            to.replaceFirst(note("quarter", pitch), "<Dynamic><subtype>$level</subtype></Dynamic>" + note("quarter", pitch))
+
+        val marked = choir.with(ScoreXml(mark(10, "f", mark(30, "p", mark(50, "ff", xml))).toByteArray()))
+        val focus = marked.parts.take(2)
+        fun level(others: OthersDynamics): String {
+            val changed = Dynamics.apply(marked, DynamicsSettings(others = others), focus) { Role.VOICE }
+            withClue("the voices together keep theirs") {
+                measures(changed, 0).first().getElementsByTagName("subtype").item(0).textContent shouldBe "f"
+            }
+            return measures(changed, 2).first().getElementsByTagName("subtype").item(0).textContent
+        }
+        level(OthersDynamics.CAP) shouldBe "p"
+        level(OthersDynamics.FOLLOW) shouldBe "f"
+    }
+
+    @Test
+    fun `voices together are checked`() {
+        fun fails(text: String, vararg overrides: FragmentOverride) {
+            withClue(text) { shouldThrow<RepetitorException> { files(choirConfig(*overrides)) }.message shouldContain text }
+        }
+        fails("notesFrom has Alto", together("S1", "S2", label = "S", notesFrom = listOf("A")))
+        fails("notesFrom is empty", together("S1", "S2", label = "S", notesFrom = emptyList()))
+        fails("no label", together("S1", "S2", label = " "))
+        fails("the tutti file", together("S1", "S2", label = "tutti"))
+        fails("either skip or togetherAs", together("S1", "S2", label = "S").copy(skip = true))
+        fails("several files would get the label a", together("S1", "S2", label = "a"))
+        fails("several overrides", together("S1", "S2", label = "X"), together("Bar", "B", label = "x"))
+        fails("more than one", together("S1", "S2", label = "S"), FragmentOverride(listOf("S2"), skip = true))
+        withClue("the label of a voice that is skipped, or of one of them, is free") {
+            files(choirConfig(together("S1", "S2", label = "A"), FragmentOverride(listOf("A"), skip = true))).first().label shouldBe "A"
+            files(choirConfig(together("S1", "S2", label = "S1"))).first().label shouldBe "S1"
+        }
+    }
+
+    @Test
+    fun `voices together are read from and kept in the settings`() {
+        val file = dir.resolve("x.yml")
+        Files.writeString(
+            file, """
+            fragments:
+              - name: F
+                startMeasure: 2
+                overrides:
+                  - voices: [Soprano, Mezzo-soprano]
+                    togetherAs:
+                      label: S
+                      notesFrom: [Soprano]
+        """.trimIndent()
+        )
+        val config = Config.DEFAULTS.overriddenBy(Config.load(file))
+        config.fragments!!.single().overrides!!.single() shouldBe together("Soprano", "Mezzo-soprano", label = "S", notesFrom = listOf("Soprano"))
+        val used = RenderRecord.settingsUsed(config.copy(sections = choirConfig().sections), choir)
+        val copy = dir.resolve("copy.yml")
+        val header = RenderRecord.Header(java.time.OffsetDateTime.now(), "x", "x", dir, dir, emptyList())
+        Files.writeString(copy, RenderRecord.text(choir.path, used, header))
+        Config.load(copy) shouldBe used
     }
 }

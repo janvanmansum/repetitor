@@ -12,12 +12,12 @@ tutti:
   soundProfile: MuseSounds
 ```
 
-- `score` (de standaard) houdt het klankprofiel dat in de partituur gekozen is.
-- `MuseSounds` werkt alleen als Muse Sounds (MuseSampler) geïnstalleerd is. Anders klinkt het bestand zonder
-  foutmelding hetzelfde als met `MuseScore Basic`.
-- Bij `render` geldt `--sound-profile` voor alle bestanden, `--part-sound-profile` alleen voor de partijbestanden en
-  `--tutti-sound-profile` alleen voor het tutti-bestand.
-- MuseScore neemt per run één klankprofiel. Zijn de profielen verschillend, dan start `repetitor` MuseScore twee keer.
+| Instelling of onderwerp | Uitleg |
+|---|---|
+| `score` | De standaard: houdt het klankprofiel dat in de partituur gekozen is. |
+| `MuseSounds` | Werkt alleen als Muse Sounds (MuseSampler) geïnstalleerd is. Anders klinkt het bestand zonder foutmelding hetzelfde als met `MuseScore Basic`. |
+| Opties bij `render` | `--sound-profile` geldt voor alle bestanden, `--part-sound-profile` alleen voor de partijbestanden en `--tutti-sound-profile` alleen voor het tutti-bestand. |
+| Verschillende profielen | MuseScore neemt per run één klankprofiel. Zijn de profielen verschillend, dan start `repetitor` MuseScore twee keer. |
 
 ## Klank per stem
 
@@ -61,15 +61,16 @@ sections:
       - "Alto"
 ```
 
-- Een stem krijgt 10·log10(grootte / aantal stemmen in de sectie) dB, ten opzichte van de gemiddelde grootte van de
-  secties in het stuk. Met gelijke groottes krijgen twee stemmen in één sectie elk −3 dB.
-- De geoefende stem zelf blijft op `focusDb`; de secties bepalen de balans van de andere stemmen en van het bestand met
-  alle stemmen. Ze komen bovenop het volume in de mixer van de partituur.
-- Elke stem moet in precies één sectie staan, en `size` is verplicht; anders stopt `render` met een melding.
-  Standaard zijn er vier secties van grootte 1 (sopranos, altos, tenors, basses) met de gebruikelijke namen.
-- `sections` in `Stuk.repetitor.yml` vervangt de globale lijst helemaal. `repetitor init` zet de secties van de
-  partituur in het bestand, en maakt voor een stem die nog nergens in staat een eigen sectie.
-- `repetitor info` toont per stem de sectie en het volume dat daaruit volgt.
+| Instelling of onderwerp | Uitleg |
+|---|---|
+| Volume van een stem | Een stem krijgt 10·log10(grootte / aantal stemmen in de sectie) dB, ten opzichte van de gemiddelde grootte van de secties in het stuk. Met gelijke groottes krijgen twee stemmen in één sectie elk −3 dB. |
+| De geoefende stem | Die blijft op `focusDb`; de secties bepalen de balans van de andere stemmen en van het bestand met alle stemmen. |
+| Mixer van de partituur | Het volume uit de secties komt bovenop het volume in de mixer. |
+| `voices`, `size` | Elke stem moet in precies één sectie staan, en `size` is verplicht; anders stopt `render` met een melding. |
+| Standaard | Vier secties van grootte 1 (sopranos, altos, tenors, basses) met de gebruikelijke namen. |
+| `sections` in `Stuk.repetitor.yml` | Vervangt de globale lijst helemaal. |
+| `repetitor init` | Zet de secties van de partituur in het bestand, en maakt voor een stem die nog nergens in staat een eigen sectie. |
+| `repetitor info` | Toont per stem de sectie en het volume dat daaruit volgt. |
 
 ## Dynamiek
 

@@ -16,12 +16,13 @@
 package repetitor.core
 
 import kotlin.math.log10
+import kotlin.math.pow
 
 /**
  * One practice file to make: [label] ends up in the file name, e.g. "Stuk-S1.mp3".
  *
  * @param score the score to use for this file when it differs from the others (e.g. changed dynamics); null for the common one
- * @param voice the voice the file is for; null for the tutti file
+ * @param voices the voices the file is for: one, or those heard as one in a fragment; empty for the tutti file
  * @param speed the speed of the file; [score] already has it, and the measures before and after it
  * @param soundProfile the MuseScore sound profile to export the file with; null for the one of the score
  */
@@ -30,7 +31,7 @@ data class Variant(
     val description: String,
     val mix: Mix,
     val score: Score? = null,
-    val voice: Part? = null,
+    val voices: List<Part> = emptyList(),
     val speed: Speed = Speed.NORMAL,
     val soundProfile: String? = null,
     /** The name of the fragment the file is of, as used in the file name; null for the whole score. */
@@ -115,8 +116,8 @@ class PracticePlanner(private val config: Config) {
 
     /** Where a voice may be drowned out by a louder voice in [score] (as given, so with the dynamics of one file of [fragment]). */
     fun conflicts(score: Score, voice: Part, fragment: FragmentConfig? = null): List<Conflict> {
-        val skipped = fragment?.let { skippedIn(score, it) }.orEmpty()
-        return Dynamics.conflicts(score, voice, voices(score).filter { it != voice && it !in skipped })
+        val others = partFiles(score, fragment).filter { voice !in it.voices }.flatMap { it.sounding }
+        return Dynamics.conflicts(score, voice, others)
     }
 
     /**
@@ -169,30 +170,76 @@ class PracticePlanner(private val config: Config) {
 
     fun label(part: Part): String = config.labels[part.name] ?: abbreviate(part.name)
 
+    /**
+     * A part file to make: for one voice, or for voices that sing together in a fragment.
+     *
+     * @param voices the voices it is for
+     * @param sounding those of [voices] whose notes sound in it
+     */
+    private class PartFile(val label: String, val voices: List<Part>, val sounding: List<Part>)
+
+    /** The part files of [score], or of a [fragment] of it, in the order of the score. */
+    private fun partFiles(score: Score, fragment: FragmentConfig?): List<PartFile> {
+        val overrides = fragment?.let { overrides(score, it) }.orEmpty()
+        fun sounds(voice: Part) = overrides[voice.id]?.skip != true
+        val files = voices(score).groupBy { overrides[it.id]?.togetherAs ?: it.id }.values.mapNotNull { voices ->
+            val together = overrides[voices.first().id]?.togetherAs
+            val sounding = voices.filter(::sounds)
+            if (sounding.isEmpty()) null else PartFile(together?.label ?: label(voices.first()), voices, sounding)
+        }
+        for (together in fragment?.overrides.orEmpty().mapNotNull { it.togetherAs }) {
+            if (files.count { it.label.equals(together.label, true) } > 1) {
+                throw RepetitorException("Fragment '${fragment?.name}': several files would get the label ${together.label}; change it in 'togetherAs'")
+            }
+        }
+        return files
+    }
+
+    private fun Part.isCalled(wanted: String) = name.equals(wanted, true) || label(this).equals(wanted, true)
+
+    /** Those of [files] with one of these [names]: the label of the file, or the label or name of a voice it is for. */
+    private fun find(files: List<PartFile>, names: Collection<String>): List<PartFile> =
+        files.filter { f -> names.any { wanted -> f.label.equals(wanted, true) || f.voices.any { it.isCalled(wanted) } } }
+
+    /** An error when one of [names] is not a voice of [score] and not a label for voices together in one of [fragments]. */
+    private fun checkNames(score: Score, names: Collection<String>, fragments: List<FragmentConfig>, where: String = "", alsoKnown: String = "") {
+        val voices = voices(score)
+        val together = fragments.flatMap { it.overrides.orEmpty() }.mapNotNull { it.togetherAs?.label }
+        val unknown = names.filter { wanted -> voices.none { it.isCalled(wanted) } && together.none { it.equals(wanted, true) } }
+        if (unknown.isNotEmpty()) {
+            val known = (voices.map(::label) + together).distinct()
+            throw RepetitorException("${where}Unknown voice(s): ${unknown.joinToString()}. Known: ${known.joinToString()}$alsoKnown")
+        }
+    }
+
     /** Which files to make: [only], [parts] and [tutti] as in [plan]. */
     data class Selection(val only: List<String>, val parts: Boolean, val tutti: Boolean)
 
     /**
-     * What is left of [asked] for [fragment]: the files that are also in its [FragmentConfig.onlyFor], without those of
-     * the voices that are skipped in it.
+     * What is left of [asked] for [fragment], or for the whole score when that is null: the files that are also in its
+     * [FragmentConfig.onlyFor], without those of the voices that are skipped in it. A label for voices together in one
+     * fragment can be asked for, but gives no files elsewhere.
      *
      * @return null when there are none
      */
-    fun select(score: Score, fragment: FragmentConfig, asked: Selection): Selection? {
-        val chosen = if (asked.only.isEmpty()) voices(score) else findVoices(score, asked.only)
-        val skipped = skippedIn(score, fragment)
-        if (fragment.onlyFor == null && skipped.isEmpty()) return asked
-        val onlyFor = fragment.onlyFor ?: (voices(score).map(::label) + TUTTI_LABEL)
-        val (tuttiNames, voiceNames) = onlyFor.partition { it.equals(TUTTI_LABEL, true) }
-        val allowed = findVoices(score, voiceNames, "Fragment '${fragment.name}': onlyFor: ", ", $TUTTI_LABEL")
-        val selected = if (asked.parts) chosen.filter { it in allowed && it !in skipped } else emptyList()
-        val tutti = asked.tutti && tuttiNames.isNotEmpty()
-        return Selection(selected.map(::label), selected.isNotEmpty(), tutti).takeIf { it.parts || it.tutti }
+    fun select(score: Score, fragment: FragmentConfig?, asked: Selection): Selection? {
+        checkNames(score, asked.only, config.fragments.orEmpty() + listOfNotNull(fragment))
+        val files = partFiles(score, fragment)
+        val onlyFor = fragment?.onlyFor
+        if (asked.only.isEmpty() && onlyFor == null && fragment?.overrides.isNullOrEmpty()) return asked
+        val (tuttiNames, voiceNames) = onlyFor.orEmpty().partition { it.equals(TUTTI_LABEL, true) }
+        checkNames(score, voiceNames, listOfNotNull(fragment), "Fragment '${fragment?.name}': onlyFor: ", ", $TUTTI_LABEL")
+        val allowed = if (onlyFor == null) files else find(files, voiceNames)
+        val chosen = if (asked.only.isEmpty()) allowed else find(allowed, asked.only)
+        val selected = if (asked.parts) chosen else emptyList()
+        val tutti = asked.tutti && (onlyFor == null || tuttiNames.isNotEmpty())
+        return Selection(selected.map { it.label }, selected.isNotEmpty(), tutti).takeIf { it.parts || it.tutti }
     }
 
     /**
      * The overrides of [fragment], by the id of the part they are for. A name in [FragmentOverride.voices] is the label
      * of a voice, the name of a part, or else the name of a section. A play-along piano has the override of its voice.
+     * Voices in a [FragmentOverride.togetherAs] whose notes are not used are skipped.
      */
     fun overrides(score: Score, fragment: FragmentConfig): Map<String, FragmentOverride> {
         val overrides = fragment.overrides.orEmpty()
@@ -211,8 +258,20 @@ class PracticePlanner(private val config: Config) {
                 }
 
         val result = mutableMapOf<String, FragmentOverride>()
-        for (override in overrides) for (part in override.voices.flatMap(::find).distinct()) {
-            if (result.put(part.id, override) != null) fail("${part.name} is in more than one of them")
+        for (override in overrides) {
+            val found = override.voices.flatMap(::find).distinct()
+            val together = override.togetherAs
+            val sounding = together?.notesFrom?.flatMap(::find) ?: found
+            if (together != null) {
+                found.firstOrNull { it !in voices }?.let { fail("togetherAs ${together.label}: ${it.name} is not a voice") }
+                (sounding - found.toSet()).firstOrNull()?.let {
+                    fail("togetherAs ${together.label}: notesFrom has ${it.name}, which is not in its voices (${override.voices.joinToString()})")
+                }
+            }
+            for (part in found) {
+                val own = if (part in sounding) override else override.copy(skip = true)
+                if (result.put(part.id, own) != null) fail("${part.name} is in more than one of them")
+            }
         }
         if (voices.isNotEmpty() && voices.all { result[it.id]?.skip == true }) fail("every voice is skipped")
         for (part in score.parts) when (role(part)) {
@@ -224,30 +283,13 @@ class PracticePlanner(private val config: Config) {
         return result
     }
 
-    /** The voices that are silent in the whole [fragment]. */
-    private fun skippedIn(score: Score, fragment: FragmentConfig): List<Part> {
-        val overrides = overrides(score, fragment)
-        return voices(score).filter { overrides[it.id]?.skip == true }
-    }
-
     /** [fragment] cut out of [score], with its overrides. */
     fun cut(score: Score, fragment: FragmentConfig): Cut = Fragment.cut(score, fragment, overrides(score, fragment))
-
-    /** The voices with these labels or part names (any case), in the order of the score; an error when one does not exist. */
-    private fun findVoices(score: Score, names: Collection<String>, where: String = "", alsoKnown: String = ""): List<Part> {
-        val voices = voices(score)
-        fun Part.isCalled(wanted: String) = name.equals(wanted, true) || label(this).equals(wanted, true)
-        val unknown = names.filter { wanted -> voices.none { it.isCalled(wanted) } }
-        if (unknown.isNotEmpty()) {
-            throw RepetitorException("${where}Unknown voice(s): ${unknown.joinToString()}. Known: ${voices.joinToString { label(it) }}$alsoKnown")
-        }
-        return voices.filter { v -> names.any { v.isCalled(it) } }
-    }
 
     /**
      * A file for each voice and the tutti file, each at all of its speeds.
      *
-     * @param only labels or part names (any case) to make files for; empty means all voices
+     * @param only labels or part names (any case) to make files for, also of voices together in [fragment]; empty means all voices
      * @param parts make the part files
      * @param tutti make the tutti file: all voices as balanced in the score. By default only when no voices are chosen.
      *   With one voice there is no tutti file; that is an error when it is all that is asked for.
@@ -276,24 +318,25 @@ class PracticePlanner(private val config: Config) {
             )
         }
 
-        val chosen = if (only.isEmpty()) voices else findVoices(score, only)
+        checkNames(score, only, listOfNotNull(fragment))
+        val files = partFiles(score, fragment)
+        val chosen = if (only.isEmpty()) files else find(files, only)
         if (tutti && !parts && voices.size < 2) {
             throw RepetitorException("${score.path.fileName} has one voice, so there is no file with all voices")
         }
-        val sectionDb = sections(score).flatMap { s -> s.voices.map { it to s.gainDb } }.toMap()
+        val sectionDb = voiceGains(score, files)
         val selected = if (parts) chosen else emptyList()
 
         return buildList {
-            for (voice in selected) {
-                val label = labels.getValue(voice)
+            for (file in selected) {
                 addAll(
                     files(
                         score, speeds, lead, fragment, Variant(
-                            label,
-                            "${voice.name} prominent",
-                            focusMix(score, voice, sectionDb),
-                            if (dynamics.changesScore) Dynamics.apply(score, dynamics, voice, ::role) else null,
-                            voice,
+                            file.label,
+                            "${file.sounding.joinToString(" + ") { it.name }} prominent",
+                            focusMix(score, file.sounding, sectionDb),
+                            if (dynamics.changesScore) Dynamics.apply(score, dynamics, file.sounding, ::role) else null,
+                            file.sounding,
                             soundProfile = config.partSoundProfile
                         )
                     )
@@ -306,7 +349,7 @@ class PracticePlanner(private val config: Config) {
                             TUTTI_LABEL,
                             "all voices",
                             tuttiMix(score, sectionDb),
-                            if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, null, ::role) else null,
+                            if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, emptyList(), ::role) else null,
                             soundProfile = config.tuttiSoundProfile
                         )
                     )
@@ -349,14 +392,31 @@ class PracticePlanner(private val config: Config) {
             }
         }
 
-    /** @param sectionDb the gain of each voice from its section; see [sections] */
-    private fun focusMix(score: Score, focus: Part, sectionDb: Map<Part, Double>): Mix {
+    /**
+     * The gain of each voice from its section (see [sections]). Voices together in one of [files] have their gains
+     * added up and shared out among those that sound, so that they are as loud as all of them.
+     */
+    private fun voiceGains(score: Score, files: List<PartFile>): Map<Part, Double> {
+        val gains = sections(score).flatMap { s -> s.voices.map { it to s.gainDb } }.toMap()
+        val together = files.filter { it.voices.size > 1 }.flatMap { file ->
+            val total = file.voices.sumOf { 10.0.pow(gains.getValue(it) / 10) }
+            file.sounding.map { it to 10 * log10(total / file.sounding.size) }
+        }
+        return gains + together
+    }
+
+    /**
+     * @param focus the voices the file is for; several are together as loud as one
+     * @param sectionDb the gain of each voice; see [voiceGains]
+     */
+    private fun focusMix(score: Score, focus: List<Part>, sectionDb: Map<Part, Double>): Mix {
+        val shareDb = 10 * log10(focus.size.toDouble())
         val pan = levels.pan.takeIf { it != 0.0 }
         return mix(score, { part ->
-            if (part == focus) TrackSetting(levels.focusDb, pan?.let { -it })
+            if (part in focus) TrackSetting(levels.focusDb - shareDb, pan?.let { -it })
             else TrackSetting(levels.otherVoicesDb + sectionDb.getValue(part), pan)
         }, TrackSetting(levels.accompanimentDb), beatSetting(config.beatInParts, levels.beatDb), { piano ->
-            if (PlayAlongPianoTrack.voiceOf(piano) == focus.name) TrackSetting(levels.pianoDb, pan?.let { -it })
+            if (focus.any { it.name == PlayAlongPianoTrack.voiceOf(piano) }) TrackSetting(levels.pianoDb - shareDb, pan?.let { -it })
             else TrackSetting(mute = true)
         })
     }

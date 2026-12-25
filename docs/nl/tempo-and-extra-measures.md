@@ -12,13 +12,12 @@ tutti:
   speeds: [100%]        # alleen Stuk-TUTTI.mp3; weglaten mag ook
 ```
 
-- Een snelheid is een percentage (`75%`) of een fractie (`0.75`, `1.5`), van 10% tot en met 400%.
-- Een lijst vervangt die uit de vorige laag helemaal. Zonder `speeds` geldt de vorige laag; standaard is dat 100%.
-- Bij `render` vervangt `--speed` beide lijsten, `--part-speed` alleen die van de partijbestanden en `--tutti-speed`
-  alleen die van het tutti-bestand. Alle drie mag je herhalen. `--speed 75% --tutti-speed 100%` geeft de partijen op
-  75% en het tutti-bestand op 100%.
-- `repetitor` past in de tijdelijke kopie de tempotekens aan, en de pauzes bij ademtekens en sectie-einden. Ritenuto's en
-  fermates gaan vanzelf mee, net als het beatspoor en de meespelende piano.
+| Instelling of onderwerp | Uitleg |
+|---|---|
+| Snelheid | Een percentage (`75%`) of een fractie (`0.75`, `1.5`), van 10% tot en met 400%. |
+| `speeds` | Een lijst vervangt die uit de vorige laag helemaal. Zonder `speeds` geldt de vorige laag; standaard is dat 100%. |
+| Opties bij `render` | `--speed` vervangt beide lijsten, `--part-speed` alleen die van de partijbestanden en `--tutti-speed` alleen die van het tutti-bestand. Alle drie mag je herhalen. `--speed 75% --tutti-speed 100%` geeft de partijen op 75% en het tutti-bestand op 100%. |
+| Wat er met het tempo meegaat | `repetitor` past in de tijdelijke kopie de tempotekens aan, en de pauzes bij ademtekens en sectie-einden. Ritenuto's en fermates gaan vanzelf mee, net als het beatspoor en de meespelende piano. |
 
 ## Extra maten voor en na het stuk
 
@@ -33,16 +32,13 @@ part:
   beat: yes
 ```
 
-- Met een beatspoor (zie [Beatspoor](piano-and-beat.md#beatspoor)) tikken de extra maten mee. Zonder beatspoor zijn ze stil, ook als de partituur
-  een eigen wood-blockpartij heeft.
-- Vooraan gelden de maatsoort en het tempo van het begin van het stuk, achteraan die van het einde.
-- Een opmaat wordt eerst aangevuld tot een volledige maat; die aanvulling telt niet mee. Met `leadInMeasures: 1` en een
-  opmaat van 1 tel in 4/4 hoor je dus 4 tellen, dan 3 tellen, en dan de opmaat. Een onvolledige laatste maat wordt bij
-  `leadOutMeasures` net zo aangevuld.
-- `fillIncompleteMeasures` bepaalt wanneer dat aanvullen gebeurt. `auto` (de standaard) doet het alleen aan de kant waar
-  extra maten komen. `always` doet het altijd, dus ook bij 0 extra maten: je hoort dan alleen 3 tellen en de opmaat.
-  Begin en einde worden dan allebei aangevuld, zodat de telling bij herhaald afspelen doorloopt.
-- Herhalingen en D.C. gaan terug naar het echte begin, niet naar de extra maten. Na een *al Fine* klinken de maten
-  achteraan ook.
-- Bij `render`: `--part-lead-in-measures`, `--part-lead-out-measures`, `--tutti-lead-in-measures`,
-  `--tutti-lead-out-measures`, `--part-fill-incomplete-measures` en `--tutti-fill-incomplete-measures`.
+| Instelling of onderwerp | Uitleg |
+|---|---|
+| Beatspoor | Met een [beatspoor](piano-and-beat.md#beatspoor) tikken de extra maten mee. Zonder beatspoor zijn ze stil, ook als de partituur een eigen wood-blockpartij heeft. |
+| Maatsoort en tempo | Vooraan gelden die van het begin van het stuk, achteraan die van het einde. |
+| Opmaat | Die wordt eerst aangevuld tot een volledige maat; die aanvulling telt niet mee. Met `leadInMeasures: 1` en een opmaat van 1 tel in 4/4 hoor je dus 4 tellen, dan 3 tellen, en dan de opmaat. |
+| Onvolledige laatste maat | Die wordt bij `leadOutMeasures` net zo aangevuld. |
+| `fillIncompleteMeasures: auto` | De standaard: een maat wordt alleen aangevuld aan de kant waar extra maten komen. |
+| `fillIncompleteMeasures: always` | Maten worden altijd aangevuld, dus ook bij 0 extra maten: je hoort dan alleen 3 tellen en de opmaat. Begin en einde worden allebei aangevuld, zodat de telling bij herhaald afspelen doorloopt. |
+| Herhalingen en sprongen | Herhalingen en D.C. gaan terug naar het echte begin, niet naar de extra maten. Na een *al Fine* klinken de maten achteraan ook. |
+| Opties bij `render` | `--part-lead-in-measures`, `--part-lead-out-measures`, `--tutti-lead-in-measures`, `--tutti-lead-out-measures`, `--part-fill-incomplete-measures` en `--tutti-fill-incomplete-measures`. |
