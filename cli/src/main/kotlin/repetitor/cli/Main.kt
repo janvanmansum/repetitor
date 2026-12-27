@@ -19,6 +19,7 @@ import repetitor.core.ExportListener
 import repetitor.core.namingFragmentsFile
 import repetitor.core.RepetitorException
 import repetitor.core.PartFileConfig
+import repetitor.core.AudioSettings
 import repetitor.core.BeatTrack
 import repetitor.core.Config
 import repetitor.core.DynamicsConfig
@@ -119,9 +120,9 @@ class InfoCommand : CliktCommand(name = "info") {
             ).joinToString(", ")
             val sound = when {
                 track == null -> ""
-                !track.isSoundFont -> "(not a SoundFont; not changed)"
+                !(config.partSoundProfile?.let(AudioSettings::isBasic) ?: track.isSoundFont) -> "(not a SoundFont; not changed)"
                 else -> {
-                    val inScore = track.sound?.name ?: "default"
+                    val inScore = track.sound?.name ?: if (track.isSoundFont) "default" else "not a SoundFont"
                     val wanted = planner.sound(part)?.takeIf { role == Role.VOICE || role == Role.ACCOMPANIMENT }
                     if (wanted == null || wanted == track.sound) inScore else "$wanted (score: $inScore)"
                 }

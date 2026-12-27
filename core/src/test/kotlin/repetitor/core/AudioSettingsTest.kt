@@ -17,10 +17,12 @@ package repetitor.core
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
+import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import kotlin.io.path.Path
 import kotlin.test.Test
 
@@ -69,6 +71,34 @@ class AudioSettingsTest {
         added.tracks.dropLast(1) shouldBe settings.tracks
         added.tracks.last() shouldBe
                 MixerTrack("3", "piano", volumeDb = 0.0, balance = 0.0, mute = false, solo = false, sound = null, isSoundFont = true)
+    }
+
+    @Test
+    fun `with the profile MuseScore Basic, sounds can be chosen for channels that had Muse Sounds`() {
+        val basic = settings.withSoundProfile("musescore basic")
+        basic.soundProfile shouldBe "MuseScore Basic"
+        basic.tracks.map { it.isSoundFont to it.sound } shouldBe listOf(true to null, true to null)
+
+        val oohs = Sound.parse("Voice Oohs")
+        val mixed = basic.withMix(mapOf("1" to TrackSetting(sound = oohs), "2" to TrackSetting(sound = oohs)))
+        mixed.tracks.map { it.sound } shouldBe listOf(oohs, oohs)
+        withClue("the profile does not replace a SoundFont sound") {
+            mixed.withSoundProfile("MuseScore Basic").tracks shouldBe mixed.tracks
+        }
+        withClue("the original is unchanged") { settings.tracks.first().isSoundFont.shouldBeFalse() }
+    }
+
+    @Test
+    fun `another profile removes SoundFont sounds, but keeps those of other sound libraries`() {
+        val oohs = mapOf("2" to TrackSetting(sound = Sound.parse("Voice Oohs")))
+        val withSoundFont = settings.withMix(emptyMap()).withTrack("3", "alto").withSoundProfile("MuseScore Basic").withMix(oohs)
+        withSoundFont.tracks[1].sound shouldBe Sound.parse("Voice Oohs")
+
+        val museSounds = withSoundFont.withSoundProfile("MuseSounds")
+        museSounds.soundProfile shouldBe "MuseSounds"
+        withClue("no sound can be chosen either") { museSounds.withMix(oohs).tracks.map { it.sound } shouldBe listOf(null, null, null) }
+        museSounds.toBytes().toString(Charsets.UTF_8) shouldNotContain "fluid_soundfont"
+        settings.withSoundProfile("MuseSounds").tracks.first().isSoundFont.shouldBeFalse()
     }
 
     @Test

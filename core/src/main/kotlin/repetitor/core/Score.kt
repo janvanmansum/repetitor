@@ -55,14 +55,15 @@ class Score private constructor(
         Score(path, entries + (rootFile to scoreXml.toBytes()) + entry(audioSettings), rootFile, scoreXml, audioSettings)
 
     /**
-     * Returns the bytes of a new .mscz that is this score with [mix] applied (see [AudioSettings.withMix]).
+     * Returns the bytes of a new .mscz that is this score with [mix] applied (see [AudioSettings.withMix]), and with
+     * [soundProfile] if given (see [AudioSettings.withSoundProfile]).
      * The parts made in MuseScore (File > Parts) are left out: they are not needed for an export, and MuseScore crashes
      * when they have other measures than the score, as after adding or removing some.
      */
-    fun withMix(mix: Mix): ByteArray {
+    fun withMix(mix: Mix, soundProfile: String? = null): ByteArray {
         val settings = audioSettings
             ?: throw RepetitorException("$path has no ${AudioSettings.FILE_NAME}. Open it in MuseScore 4 and save it once.")
-        return zip(entries.filterKeys { !it.startsWith(EXCERPTS) } + entry(settings.withMix(mix)))
+        return zip(entries.filterKeys { !it.startsWith(EXCERPTS) } + entry((soundProfile?.let(settings::withSoundProfile) ?: settings).withMix(mix)))
     }
 
     companion object {
