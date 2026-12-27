@@ -15,9 +15,9 @@ tutti:
 | Setting or subject | Explanation |
 |---|---|
 | `score` | The default: keeps the sound profile chosen in the score. |
+| `MuseScore Basic` | Voices that use Muse Sounds in the score get a sound of MuseScore Basic. The [sound per voice](#sound-per-voice) applies here, too. |
 | `MuseSounds` | Works only if Muse Sounds (MuseSampler) is installed. Otherwise the file sounds the same as with `MuseScore Basic`, without an error message. |
 | Options of `render` | `--sound-profile` applies to all files, `--part-sound-profile` only to the part files and `--tutti-sound-profile` only to the tutti file. |
-| Different profiles | MuseScore takes one sound profile per run. If the profiles differ, `repetitor` starts MuseScore twice. |
 
 ## Sound per voice
 
@@ -39,8 +39,9 @@ With `scoreSounds: yes` you use all the sounds from the score, and `sounds` is i
 [score settings file](settings.md#score-settings-file) for one piece, or in `score-defaults.yml` for all pieces. With
 `repetitor render --score-sounds` you do the same for one run.
 
-`repetitor info` shows for each part which sound is used and what the score has. Choosing sounds works only with the sound
-profile "MuseScore Basic"; tracks that use Muse Sounds stay as they are.
+`repetitor info` shows for each part which sound is used and what the score has. Choosing sounds works only with
+sounds of MuseScore Basic; tracks that use Muse Sounds stay as they are. To choose sounds for those tracks as well, set
+`soundProfile: MuseScore Basic`.
 
 ## Sections
 

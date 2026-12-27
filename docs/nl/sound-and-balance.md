@@ -15,9 +15,9 @@ tutti:
 | Instelling of onderwerp | Uitleg |
 |---|---|
 | `score` | De standaard: houdt het klankprofiel dat in de partituur gekozen is. |
+| `MuseScore Basic` | Stemmen die in de partituur Muse Sounds gebruiken, krijgen een klank van MuseScore Basic. De [klank per stem](#klank-per-stem) geldt ook hier. |
 | `MuseSounds` | Werkt alleen als Muse Sounds (MuseSampler) geïnstalleerd is. Anders klinkt het bestand zonder foutmelding hetzelfde als met `MuseScore Basic`. |
 | Opties bij `render` | `--sound-profile` geldt voor alle bestanden, `--part-sound-profile` alleen voor de partijbestanden en `--tutti-sound-profile` alleen voor het tutti-bestand. |
-| Verschillende profielen | MuseScore neemt per run één klankprofiel. Zijn de profielen verschillend, dan start `repetitor` MuseScore twee keer. |
 
 ## Klank per stem
 
@@ -40,7 +40,8 @@ Met `scoreSounds: yes` gebruik je alle klanken uit de partituur, en telt `sounds
 `score-defaults.yml` voor alle stukken. Met `repetitor render --score-sounds` doe je hetzelfde voor één run.
 
 `repetitor info` laat per partij zien welke klank wordt gebruikt en wat er in de partituur staat. Klanken kiezen werkt
-alleen met het klankprofiel "MuseScore Basic"; sporen die Muse Sounds gebruiken blijven zoals ze zijn.
+alleen met klanken van MuseScore Basic; sporen die Muse Sounds gebruiken blijven zoals ze zijn. Wil je ook voor die
+sporen een klank kiezen, zet dan `soundProfile: MuseScore Basic`.
 
 ## Secties
 
