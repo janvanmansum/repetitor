@@ -21,6 +21,7 @@ import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -113,29 +114,45 @@ class ConfigTest {
     }
 
     @Test
-    fun `part and tutti have their own sound profile`() {
-        Config.DEFAULTS.partSoundProfile.shouldBeNull()
+    fun `the SoundFont is MS Basic unless another one is set`() {
+        Config().soundFontName shouldBe "MS Basic"
+        Config.DEFAULTS.soundFontName shouldBe "MS Basic"
         val config = Config.DEFAULTS.overriddenBy(
             load(
                 """
-            tutti:
-              soundProfile: MuseSounds
-        """.trimIndent()
+                sound:
+                  font: FluidR3_GM
+                  instruments:
+                    Alto: Cello
+            """.trimIndent()
             )
         )
-        config.partSoundProfile.shouldBeNull()
-        config.tuttiSoundProfile shouldBe "MuseSounds"
-        withClue("back to the score's own") {
-            config.overriddenBy(
-                load(
-                    """
-                tutti:
-                  soundProfile: score
-            """.trimIndent()
-                )
-            ).tuttiSoundProfile.shouldBeNull()
-        }
-        withClue("only under part: and tutti:") { shouldThrow<RepetitorException> { load("soundProfile: MuseSounds") } }
+        config.soundFontName shouldBe "FluidR3_GM"
+        val instruments = config.sound!!.instruments!!
+        instruments.sound("Alto") shouldBe Sound.parse("Cello")
+        withClue("the other instruments stay as they were") { instruments.sound("Soprano") shouldBe Sound.parse("Voice Oohs") }
+    }
+
+    private fun instruments(value: String) = load("sound: {instruments: $value}")
+
+    @Test
+    fun `instruments can be the sounds in the score, for all parts or for one`() {
+        val allFromScore = Config.DEFAULTS.overriddenBy(instruments("fromScore"))
+        withClue("the sounds of the defaults no longer count") { allFromScore.sound!!.instruments!!.sound("Soprano").shouldBeNull() }
+
+        val withAlto = allFromScore.overriddenBy(instruments("{Alto: 42}")).sound!!.instruments!!
+        withAlto.sound("Alto") shouldBe Sound(42)
+        withClue("the others stay as in the score") { withAlto.sound("Soprano").shouldBeNull() }
+
+        val one = Config.DEFAULTS.overriddenBy(instruments("{Alto: fromScore}")).sound!!.instruments!!
+        one.sound("Alto").shouldBeNull()
+        one.sound("Soprano") shouldBe Sound.parse("Voice Oohs")
+    }
+
+    @Test
+    fun `instruments cannot be another text`() {
+        shouldThrow<RepetitorException> { instruments("Cello") }.message shouldContain "instruments must be fromScore, or a sound for each part"
+        shouldThrow<RepetitorException> { instruments("{Alto: [1]}") }.message shouldContain """The sound of "Alto" must be"""
     }
 
     @Test

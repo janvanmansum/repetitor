@@ -17,8 +17,10 @@ package repetitor.core
 
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldEndWith
+import kotlin.io.path.Path
 import kotlin.test.Test
 
 class MuseScoreSettingsTest {
@@ -38,6 +40,21 @@ class MuseScoreSettingsTest {
         val off = MuseScoreSettings.withMetronomeOff(ini)
         MuseScoreSettings.metronomeEnabled(off).shouldBeFalse()
         off shouldBe ini.replace("metronomeEnabled=true", "metronomeEnabled=false")
+    }
+
+    @Test
+    fun `the directories for SoundFonts come from the settings`() {
+        MuseScoreSettings.soundFontDirs(ini).shouldBeEmpty()
+        val one = """
+            [application]
+            paths\mySoundfonts=/home/me/fonts
+        """.trimIndent()
+        MuseScoreSettings.soundFontDirs(one) shouldBe listOf(Path("/home/me/fonts"))
+        val two = """
+            [application]
+            paths\mySoundfonts="C:/fonts;D:\\more fonts"
+        """.trimIndent()
+        MuseScoreSettings.soundFontDirs(two) shouldBe listOf(Path("C:/fonts"), Path("""D:\more fonts"""))
     }
 
     @Test

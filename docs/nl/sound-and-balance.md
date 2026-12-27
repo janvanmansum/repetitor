@@ -1,23 +1,25 @@
 # Klank en balans
 
-## Klankprofiel
+## Soundfont
 
-Met `soundProfile` kies je het klankprofiel van MuseScore, voor `part:` en `tutti:` apart. Zo kan het tutti-bestand
-rijker klinken dan de partijbestanden:
+`repetitor` maakt de bestanden met een **soundfont**: een bestand met klanken, genummerd zoals in General MIDI. Standaard
+is dat "MS Basic", dat bij MuseScore hoort. Met `font` kies je een andere, voor alle bestanden van een stuk:
 
 ```yaml
-part:
-  soundProfile: MuseScore Basic
-tutti:
-  soundProfile: MuseSounds
+sound:
+  font: FluidR3_GM
 ```
 
 | Instelling of onderwerp | Uitleg |
 |---|---|
-| `score` | De standaard: houdt het klankprofiel dat in de partituur gekozen is. |
-| `MuseScore Basic` | Stemmen die in de partituur Muse Sounds gebruiken, krijgen een klank van MuseScore Basic. De [klank per stem](#klank-per-stem) geldt ook hier. |
-| `MuseSounds` | Werkt alleen als Muse Sounds (MuseSampler) geïnstalleerd is. Anders klinkt het bestand zonder foutmelding hetzelfde als met `MuseScore Basic`. |
-| Opties bij `render` | `--sound-profile` geldt voor alle bestanden, `--part-sound-profile` alleen voor de partijbestanden en `--tutti-sound-profile` alleen voor het tutti-bestand. |
+| Naam | De bestandsnaam zonder `.sf2` of `.sf3`: `FluidR3_GM` voor `FluidR3_GM.sf2`. |
+| Waar je hem neerzet | In `MuseScore4/SoundFonts` in je documentenmap, of in een submap daarvan. Heb je in MuseScore andere mappen voor soundfonts gekozen, dan gebruikt `repetitor` die. |
+| Niet gevonden | `render` stopt met een melding waarin staat welke soundfonts er wel zijn. |
+| Optie bij `render` | `--sound-font FluidR3_GM` doet hetzelfde voor één run. |
+
+!!! note "Alleen soundfonts"
+    Muse Sounds, VST-instrumenten en andere manieren om geluid te maken worden niet ondersteund. Gebruikt de partituur
+    die, dan speelt `repetitor` die partijen met de soundfont. De partituur zelf verandert niet.
 
 ## Klank per stem
 
@@ -30,18 +32,17 @@ Standaard krijgen de vrouwenstemmen "Voice Oohs" en de mannenstemmen "Choir Aahs
 in de mixer van MuseScore gekozen is.
 
 ```yaml
-sounds:
-  Tenor: score      # de klank uit de partituur houden
-  Bass: Cello       # of 42: de nummers beginnen bij 0, dus trek 1 af als je lijst bij 1 begint
+sound:
+  instruments:
+    Tenor: fromScore  # de klank uit de partituur houden
+    Bass: Cello       # of 42: de nummers beginnen bij 0, dus trek 1 af als je lijst bij 1 begint
 ```
 
-Met `scoreSounds: yes` gebruik je alle klanken uit de partituur, en telt `sounds` niet mee. Zet het in het
+Met `instruments: fromScore` onder `sound:` gebruik je voor alle partijen de klank uit de partituur. Zet het in het
 [instellingenbestand van de partituur](settings.md#instellingenbestand-van-een-partituur) voor één stuk, of in
 `score-defaults.yml` voor alle stukken. Met `repetitor render --score-sounds` doe je hetzelfde voor één run.
 
-`repetitor info` laat per partij zien welke klank wordt gebruikt en wat er in de partituur staat. Klanken kiezen werkt
-alleen met klanken van MuseScore Basic; sporen die Muse Sounds gebruiken blijven zoals ze zijn. Wil je ook voor die
-sporen een klank kiezen, zet dan `soundProfile: MuseScore Basic`.
+`repetitor info` laat per partij zien welke klank wordt gebruikt en wat er in de partituur staat.
 
 ## Secties
 

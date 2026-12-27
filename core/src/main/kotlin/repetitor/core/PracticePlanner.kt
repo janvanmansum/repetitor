@@ -24,7 +24,6 @@ import kotlin.math.pow
  * @param score the score to use for this file when it differs from the others (e.g. changed dynamics); null for the common one
  * @param voices the voices the file is for: one, or those heard as one in a fragment; empty for the tutti file
  * @param speed the speed of the file; [score] already has it, and the measures before and after it
- * @param soundProfile the MuseScore sound profile to export the file with; null for the one of the score
  */
 data class Variant(
     val label: String,
@@ -33,7 +32,6 @@ data class Variant(
     val score: Score? = null,
     val voices: List<Part> = emptyList(),
     val speed: Speed = Speed.NORMAL,
-    val soundProfile: String? = null,
     /** The name of the fragment the file is of, as used in the file name; null for the whole score. */
     val fragment: String? = null,
     /** What does not sound in the fragment as it does in the whole score. */
@@ -108,11 +106,7 @@ class PracticePlanner(private val config: Config) {
     }
 
     /** The sound the settings choose for [part], or null to keep the one in the score. */
-    fun sound(part: Part): Sound? {
-        if (config.scoreSounds == true) return null
-        val setting = config.sounds[part.name] ?: return null
-        return if (setting.equals(Sound.SCORE, ignoreCase = true)) null else Sound.parse(setting)
-    }
+    fun sound(part: Part): Sound? = config.sound?.instruments?.sound(part.name)
 
     /** Where a voice may be drowned out by a louder voice in [score] (as given, so with the dynamics of one file of [fragment]). */
     fun conflicts(score: Score, voice: Part, fragment: FragmentConfig? = null): List<Conflict> {
@@ -337,8 +331,7 @@ class PracticePlanner(private val config: Config) {
                             "${file.sounding.joinToString(" + ") { it.name }} prominent",
                             focusMix(score, file.sounding, sectionDb),
                             if (dynamics.changesScore) Dynamics.apply(score, dynamics, file.sounding, ::role) else null,
-                            file.sounding,
-                            soundProfile = config.partSoundProfile
+                            file.sounding
                         )
                     )
                 )
@@ -350,8 +343,7 @@ class PracticePlanner(private val config: Config) {
                             TUTTI_LABEL,
                             "all voices",
                             tuttiMix(score, sectionDb),
-                            if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, emptyList(), ::role) else null,
-                            soundProfile = config.tuttiSoundProfile
+                            if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, emptyList(), ::role) else null
                         )
                     )
                 )

@@ -96,14 +96,12 @@ je oren. Is je stem echt te zacht, kijk dan bij de vorige vraag.
 
 ### Waarom klinken de stemmen anders dan in MuseScore?
 
-`repetitor` kiest voor de gebruikelijke koorstemmen zelf een klank. Met `scoreSounds: yes` krijg je de klanken uit de
+`repetitor` kiest voor de gebruikelijke koorstemmen zelf een klank. Met `instruments: fromScore` onder `sound:` krijg je die uit de
 partituur; zie [Klank per stem](sound-and-balance.md#klank-per-stem).
 
 ### Waarom hoor ik geen Muse Sounds?
 
-Muse Sounds moet geïnstalleerd zijn, en gekozen in de partituur of met
-[`soundProfile`](sound-and-balance.md#klankprofiel). Is het niet geïnstalleerd, dan hoor je MuseScore Basic, zonder
-foutmelding.
+`repetitor` werkt alleen met [soundfonts](sound-and-balance.md#soundfont). Muse Sounds wordt niet ondersteund.
 
 ### Waarom hoor ik een metronoom waar ik niet om heb gevraagd?
 

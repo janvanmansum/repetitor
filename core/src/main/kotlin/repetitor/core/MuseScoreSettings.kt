@@ -28,7 +28,9 @@ import kotlin.io.path.isRegularFile
  */
 object MuseScoreSettings {
     private const val INI = "MuseScore4.ini"
+    private const val USER_DIRS = "user-dirs.dirs"
     private const val METRONOME = "playback\\metronomeEnabled"
+    private const val SOUND_FONTS = "paths\\mySoundfonts"
     private val home = System.getProperty("user.home")
 
     /** The directory MuseScore keeps its settings in on Linux. */
@@ -47,9 +49,22 @@ object MuseScoreSettings {
     /** The directory MuseScore 4 saves scores in by default: MuseScore4/Scores in the user's documents directory. */
     fun defaultScoresDir(): Path = documentsDir().resolve("MuseScore4").resolve("Scores")
 
+    /**
+     * The directories MuseScore looks for SoundFonts in, with their subdirectories: those in its settings or, when there
+     * are none, MuseScore4/SoundFonts in the user's documents directory.
+     */
+    fun soundFontDirs(): List<Path> = iniFile()?.let { soundFontDirs(Files.readString(it)) }.orEmpty()
+        .ifEmpty { listOf(documentsDir().resolve("MuseScore4").resolve("SoundFonts")) }
+
+    /** The directories for SoundFonts in the text of MuseScore4.ini; Qt doubles a backslash and quotes a value with a semicolon. */
+    internal fun soundFontDirs(ini: String): List<Path> = ini.lineSequence().map { it.trim() }
+        .firstOrNull { it.startsWith("$SOUND_FONTS=") }?.substringAfter('=').orEmpty()
+        .removeSurrounding("\"").replace("""\\""", """\""")
+        .split(';').filter { it.isNotBlank() }.map { Path(it) }
+
     /** On Linux the name of the documents directory depends on the language; it is in user-dirs.dirs. */
     private fun documentsDir(): Path {
-        val userDirs = linuxConfigHome().resolve("user-dirs.dirs")
+        val userDirs = linuxConfigHome().resolve(USER_DIRS)
         val fromFile =
             if (MuseScore.os == MuseScore.Companion.Os.LINUX && userDirs.isRegularFile()) documentsDir(Files.readString(userDirs)) else null
         return fromFile ?: Path(home, "Documents")
@@ -92,6 +107,8 @@ object MuseScoreSettings {
     /**
      * Copies MuseScore's settings directory (Linux) into [configHome]/MuseScore, with the metronome off, and returns
      * [configHome], to be used as XDG_CONFIG_HOME for a MuseScore that exports. The original is not changed.
+     * user-dirs.dirs goes with it: without it, MuseScore does not find the documents directory with the SoundFonts
+     * when that has another name than Documents.
      */
     fun copyWithMetronomeOff(configHome: Path): Path {
         val target = configHome.resolve("MuseScore")
@@ -109,6 +126,8 @@ object MuseScoreSettings {
                 }
             }
         }
+        val userDirs = linuxConfigHome().resolve(USER_DIRS)
+        if (userDirs.isRegularFile()) Files.copy(userDirs, configHome.resolve(USER_DIRS), StandardCopyOption.REPLACE_EXISTING)
         val ini = target.resolve(INI)
         Files.writeString(ini, withMetronomeOff(if (ini.isRegularFile()) Files.readString(ini) else ""))
         return configHome

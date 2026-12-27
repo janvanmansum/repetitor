@@ -92,7 +92,6 @@ class ScoreTest {
         val score = Score.open(testScore(dir))
         score.parts.map { it.name } shouldBe listOf("Soprano", "Alto", "Piano")
         score.parts.map { it.isVoice } shouldBe listOf(true, true, false)
-        score.soundProfile shouldBe "MuseScore Basic"
         score.mixerTracks.first { it.partId == "1" }.volumeDb shouldBe -2.0
         score.mixerTracks.first { it.partId == "2" }.solo.shouldBeTrue()
     }
@@ -151,7 +150,7 @@ class ScoreTest {
     }
 
     @Test
-    fun `withMix chooses SoundFont sounds, but leaves other sound libraries alone`() {
+    fun `withMix chooses SoundFont sounds, also for channels with another sound library`() {
         val score = Score.open(testScore(dir))
         val copy = dir.resolve("copy.mscz")
         Files.write(
@@ -164,9 +163,7 @@ class ScoreTest {
         )
         val tracks = Score.open(copy).mixerTracks.associateBy { it.partId }
         tracks.getValue("1").sound shouldBe Sound(52)
-        tracks.getValue("1").isSoundFont.shouldBeTrue()
-        tracks.getValue("2").sound.shouldBeNull()
-        tracks.getValue("2").isSoundFont.shouldBeFalse()
+        tracks.getValue("2").sound shouldBe Sound(52)
         val json = jacksonObjectMapper().readTree(java.util.zip.ZipFile(copy.toFile()).use { z ->
             z.getInputStream(z.getEntry("audiosettings.json")).readBytes()
         })

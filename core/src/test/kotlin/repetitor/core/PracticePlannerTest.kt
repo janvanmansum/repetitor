@@ -31,7 +31,7 @@ class PracticePlannerTest {
     private val score = Score.open(testScore(dir))
 
     /** The defaults without sounds, so the tests of levels and files can compare whole mixes. */
-    private val noSounds = Config.DEFAULTS.copy(sounds = emptyMap())
+    private val noSounds = Config.DEFAULTS.copy(sound = null)
 
     @AfterTest
     fun cleanUp() {
@@ -209,29 +209,33 @@ class PracticePlannerTest {
         val score = Score.open(testScore(dir))
         val soprano = score.parts.first { it.name == "Soprano" }
         val alto = score.parts.first { it.name == "Alto" }
-        val config = Config.DEFAULTS.overriddenBy(Config(sounds = mapOf("Alto" to "score", "Piano" to "Church Organ")))
+        val config = Config.DEFAULTS.overriddenBy(
+            Config(
+                sound = SoundConfig(
+                    instruments = Instruments(
+                        mapOf(
+                            "Alto" to "fromScore",
+                            "Piano" to "Church Organ"
+                        )
+                    )
+                )
+            )
+        )
         val planner = PracticePlanner(config)
         withClue("built-in default for Soprano") { planner.sound(soprano) shouldBe Sound(53) }
-        withClue(""""score" keeps the sound in the score""") { planner.sound(alto).shouldBeNull() }
+        withClue("fromScore keeps the sound in the score") { planner.sound(alto).shouldBeNull() }
 
         val mix = planner.plan(score, tutti = false).first().mix
         mix.getValue("1").sound shouldBe Sound(53)
         withClue("accompaniment too") { mix.getValue("3").sound shouldBe Sound(19) }
 
-        val keep = PracticePlanner(config.overriddenBy(Config(scoreSounds = true)))
+        val keep = PracticePlanner(config.overriddenBy(Config(sound = SoundConfig(instruments = Instruments.FROM_SCORE))))
         keep.plan(score, tutti = false).first().mix.values.forAll { it.sound.shouldBeNull() }
     }
 
     @Test
-    fun `the files have the sound profile of their kind`() {
-        val config = Config.DEFAULTS.overriddenBy(Config(tutti = TuttiFileConfig(soundProfile = "MuseSounds")))
-        val variants = PracticePlanner(config).plan(Score.open(testScore(dir)))
-        variants.map { it.soundProfile } shouldBe listOf(null, null, "MuseSounds")
-    }
-
-    @Test
     fun `an unknown sound is reported before rendering`() {
-        val config = Config.DEFAULTS.overriddenBy(Config(sounds = mapOf("Piano" to "Grand Pianola")))
+        val config = Config.DEFAULTS.overriddenBy(Config(sound = SoundConfig(instruments = Instruments(mapOf("Piano" to "Grand Pianola")))))
         shouldThrow<RepetitorException> { PracticePlanner(config).plan(Score.open(testScore(dir))) }
     }
 }

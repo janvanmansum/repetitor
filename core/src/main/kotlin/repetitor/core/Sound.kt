@@ -16,7 +16,7 @@
 package repetitor.core
 
 /**
- * A sound of a SoundFont, as chosen per track in MuseScore's mixer with the "MuseScore Basic" sound profile.
+ * A sound of a SoundFont, as chosen per track in MuseScore's mixer.
  * Bank 0 holds the 128 General MIDI sounds.
  */
 data class Sound(val program: Int, val bank: Int = 0) {
@@ -26,7 +26,7 @@ data class Sound(val program: Int, val bank: Int = 0) {
 
     companion object {
         /** Use the sound chosen in the score instead of the one in the settings. */
-        const val SCORE = "score"
+        const val FROM_SCORE = "fromScore"
 
         /** The General MIDI sound names, by program number. */
         val GENERAL_MIDI: List<String> = listOf(

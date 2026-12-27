@@ -1,23 +1,25 @@
 # Sound and balance
 
-## Sound profile
+## SoundFont
 
-With `soundProfile` you choose MuseScore's sound profile, separately for `part:` and `tutti:`. This way the tutti file
-can sound richer than the part files:
+`repetitor` makes the files with a **SoundFont**: a file with sounds, numbered as in General MIDI. By default that is
+"MS Basic", which comes with MuseScore. With `font` you choose another one, for all files of a piece:
 
 ```yaml
-part:
-  soundProfile: MuseScore Basic
-tutti:
-  soundProfile: MuseSounds
+sound:
+  font: FluidR3_GM
 ```
 
 | Setting or subject | Explanation |
 |---|---|
-| `score` | The default: keeps the sound profile chosen in the score. |
-| `MuseScore Basic` | Voices that use Muse Sounds in the score get a sound of MuseScore Basic. The [sound per voice](#sound-per-voice) applies here, too. |
-| `MuseSounds` | Works only if Muse Sounds (MuseSampler) is installed. Otherwise the file sounds the same as with `MuseScore Basic`, without an error message. |
-| Options of `render` | `--sound-profile` applies to all files, `--part-sound-profile` only to the part files and `--tutti-sound-profile` only to the tutti file. |
+| Name | The file name without `.sf2` or `.sf3`: `FluidR3_GM` for `FluidR3_GM.sf2`. |
+| Where to put it | In `MuseScore4/SoundFonts` in your documents directory, or a subdirectory of it. If you have chosen other directories for SoundFonts in MuseScore, `repetitor` uses those. |
+| Not found | `render` stops with a message that names the SoundFonts it did find. |
+| Option of `render` | `--sound-font FluidR3_GM` does the same for one run. |
+
+!!! note "Only SoundFonts"
+    Muse Sounds, VST instruments and other ways to make sound are not supported. If the score uses them, `repetitor`
+    plays those parts with the SoundFont. The score itself does not change.
 
 ## Sound per voice
 
@@ -30,18 +32,17 @@ By default the women's voices get "Voice Oohs" and the men's voices "Choir Aahs"
 MuseScore's mixer.
 
 ```yaml
-sounds:
-  Tenor: score      # keep the sound from the score
-  Bass: Cello       # or 42: the numbers start at 0, so subtract 1 if your list starts at 1
+sound:
+  instruments:
+    Tenor: fromScore  # keep the sound from the score
+    Bass: Cello       # or 42: the numbers start at 0, so subtract 1 if your list starts at 1
 ```
 
-With `scoreSounds: yes` you use all the sounds from the score, and `sounds` is ignored. Put it in the
+With `instruments: fromScore` under `sound:` you use the sounds from the score for all parts. Put it in the
 [score settings file](settings.md#score-settings-file) for one piece, or in `score-defaults.yml` for all pieces. With
 `repetitor render --score-sounds` you do the same for one run.
 
-`repetitor info` shows for each part which sound is used and what the score has. Choosing sounds works only with
-sounds of MuseScore Basic; tracks that use Muse Sounds stay as they are. To choose sounds for those tracks as well, set
-`soundProfile: MuseScore Basic`.
+`repetitor info` shows for each part which sound is used and what the score has.
 
 ## Sections
 

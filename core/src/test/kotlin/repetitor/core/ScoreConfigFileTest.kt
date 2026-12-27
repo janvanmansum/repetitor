@@ -55,7 +55,7 @@ class ScoreConfigFileTest {
                     dynamics = DynamicsConfig(range = "p-f", capLevels = 1, highNotes = HighNotesConfig(from = "Bb4", lowerBy = 1, notBelow = "p")),
                     piano = true
                 ),
-                tutti = TuttiFileConfig(leadOutMeasures = 1, soundProfile = "MuseSounds", beat = true),
+                tutti = TuttiFileConfig(leadOutMeasures = 1, beat = true),
                 beat = BeatConfig(mapOf("7/8" to "3+2+2")),
             )
         )

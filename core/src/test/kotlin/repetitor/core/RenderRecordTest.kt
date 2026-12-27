@@ -16,7 +16,6 @@
 package repetitor.core
 
 import io.kotest.assertions.withClue
-import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.paths.shouldExist
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -66,8 +65,9 @@ class RenderRecordTest {
                     dynamics = DynamicsConfig(others = "cap", highNotes = HighNotesConfig(from = "B4")),
                     beat = true
                 ),
-                tutti = TuttiFileConfig(soundProfile = "MuseSounds", dynamics = TuttiDynamicsConfig(range = "p-f")),
+                tutti = TuttiFileConfig(dynamics = TuttiDynamicsConfig(range = "p-f")),
                 bitrate = 192,
+                sound = SoundConfig(font = "FluidR3_GM"),
             )
         )
         val used = RenderRecord.settingsUsed(config, score)
@@ -84,7 +84,7 @@ class RenderRecordTest {
         used.voices shouldBe listOf("Soprano", "Alto")
         used.labels.keys shouldBe setOf("Soprano", "Alto")
         used.sections!!.keys shouldBe setOf("sopranos", "altos")
-        score.parts.map { it.name } shouldContainAll used.sounds.keys
+        used.sound!!.instruments shouldBe Instruments(mapOf("Soprano" to "Voice Oohs", "Alto" to "Voice Oohs", "Piano" to "fromScore"))
     }
 
     private fun write(config: Config, at: String, scorePath: Path = this.scorePath) =

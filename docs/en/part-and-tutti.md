@@ -11,7 +11,6 @@ part:
   leadInMeasures: 0             # see "Tempo and extra measures"
   leadOutMeasures: 0            # see "Tempo and extra measures"
   fillIncompleteMeasures: auto  # auto | always; see "Tempo and extra measures"
-  soundProfile: score           # see "Sound and balance"
   mix:
     focusDb: 0.0                # your own voice
     otherVoicesDb: -16.0        # the other voices
@@ -35,7 +34,6 @@ tutti:
   leadInMeasures: 0             # see part above
   leadOutMeasures: 0            # see part above
   fillIncompleteMeasures: auto  # see part above
-  soundProfile: score           # see part above
   mix:
     accompanimentDb: 0.0        # the accompaniment; by default as in the score
     beatDb: -3.0                # see part above
@@ -47,4 +45,4 @@ tutti:
 In the tutti file the voices are as in the mixer of the score, corrected only for the sections; there is no doubling
 piano. The `render` options for levels, dynamics, piano and beat (`--focus-db`, `--accompaniment-db`,
 `--dynamics-range`, `--piano`, `--beat`, ...) apply to the part files; the tutti file is set up under `tutti:`. Only
-`--speed` and `--sound-profile` apply to both.
+`--speed` and `--sound-font` apply to both.

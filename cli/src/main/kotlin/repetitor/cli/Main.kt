@@ -19,13 +19,13 @@ import repetitor.core.ExportListener
 import repetitor.core.namingFragmentsFile
 import repetitor.core.RepetitorException
 import repetitor.core.PartFileConfig
-import repetitor.core.AudioSettings
 import repetitor.core.BeatTrack
 import repetitor.core.Config
 import repetitor.core.DynamicsConfig
 import repetitor.core.FillMeasures
 import repetitor.core.FragmentConfig
 import repetitor.core.HighNotesConfig
+import repetitor.core.Instruments
 import repetitor.core.Lead
 import repetitor.core.MixConfig
 import repetitor.core.MuseScore
@@ -37,6 +37,8 @@ import repetitor.core.Score
 import repetitor.core.ScoreConfigFile
 import repetitor.core.Section
 import repetitor.core.Settings
+import repetitor.core.SoundConfig
+import repetitor.core.SoundFonts
 import repetitor.core.Speed
 import repetitor.core.TuttiFileConfig
 import repetitor.core.Variant
@@ -94,7 +96,8 @@ class InfoCommand : CliktCommand(name = "info") {
         val sectionOf = sections.getOrNull().orEmpty().flatMap { s -> s.voices.map { it to s } }.toMap()
 
         echo("Score:          ${scorePath.name}")
-        echo("Sound profile:  ${score.soundProfile ?: "(none; no audiosettings.json)"}")
+        val soundFontProblem = runCatching { SoundFonts.check(config.soundFontName) }.exceptionOrNull()
+        echo("SoundFont:      ${config.soundFontName}${soundFontProblem?.let { "; ERROR: ${it.message}" }.orEmpty()}")
         echo("Score settings: $configFile${if (configFile.exists()) "" else " (not present)"}")
         echo()
         echo(
@@ -120,9 +123,8 @@ class InfoCommand : CliktCommand(name = "info") {
             ).joinToString(", ")
             val sound = when {
                 track == null -> ""
-                !(config.partSoundProfile?.let(AudioSettings::isBasic) ?: track.isSoundFont) -> "(not a SoundFont; not changed)"
                 else -> {
-                    val inScore = track.sound?.name ?: if (track.isSoundFont) "default" else "not a SoundFont"
+                    val inScore = track.sound?.name ?: "default"
                     val wanted = planner.sound(part)?.takeIf { role == Role.VOICE || role == Role.ACCOMPANIMENT }
                     if (wanted == null || wanted == track.sound) inScore else "$wanted (score: $inScore)"
                 }
@@ -179,7 +181,7 @@ class RenderCommand : CliktCommand(name = "render") {
 
         Levels are relative to the mix saved in the score, so balance the voices in MuseScore's mixer first.
         The options for levels, dynamics, piano and beat are for the part files; the tutti file has its own
-        settings under 'tutti:'. Only --speed and --sound-profile are for both.
+        settings under 'tutti:'. Only --speed and --sound-font are for both.
 
         With several speeds, every file is made at each of them: Name-S1.mp3 at 100%, Name-S1_75pc.mp3 at 75%.
 
@@ -248,13 +250,11 @@ class RenderCommand : CliktCommand(name = "render") {
     private val highNotesNotBelow by option("--high-notes-not-below", help = "With --high-notes-from: not softer than this level, e.g. mp")
     private val pianoDynamics by option(help = "Play-along piano always mf, or with the dynamics of the voice")
         .switch("--piano-steady" to "steady", "--piano-written" to "written")
-    private val scoreSounds by option("--score-sounds", help = "Use the sounds chosen in the score; ignore 'sounds' in the settings").flag()
-    private val soundProfile by option(
-        "--sound-profile", help = """Sound profile of all files: "MuseScore Basic", "MuseSounds", """ +
-                """or "score" for the one of the score"""
+    private val scoreSounds by option("--score-sounds", help = "Use the sounds chosen in the score; ignore 'instruments' in the settings").flag()
+    private val soundFont by option(
+        "--sound-font", help = """SoundFont of all files: "${SoundFonts.BASIC}", or the file name without .sf2 or .sf3 """ +
+                "of one in MuseScore's SoundFonts directory"
     )
-    private val partSoundProfile by option("--part-sound-profile", help = "Sound profile of the part files, instead of --sound-profile")
-    private val tuttiSoundProfile by option("--tutti-sound-profile", help = "Sound profile of the tutti file, instead of --sound-profile")
     private val bitrate by option("-b", "--bitrate", help = "MP3 bitrate in kbps").int()
     private val museScorePath by option("--musescore", help = "MuseScore executable")
     private val workDir by option("--keep-temp", help = "Keep the temporary scores and MuseScore's log in this directory").path()
@@ -318,13 +318,12 @@ class RenderCommand : CliktCommand(name = "render") {
     private fun renderScore(scorePath: Path, settings: Settings, out: Path): Boolean {
         val fromCommandLine = Config(
             bitrate = bitrate,
-            scoreSounds = scoreSounds.takeIf { it },
+            sound = SoundConfig(font = soundFont, instruments = if (scoreSounds) Instruments.FROM_SCORE else null),
             part = PartFileConfig(
                 speeds = partSpeeds.ifEmpty { speeds }.ifEmpty { null },
                 leadInMeasures = partLeadIn,
                 leadOutMeasures = partLeadOut,
                 fillIncompleteMeasures = partFill,
-                soundProfile = partSoundProfile ?: soundProfile,
                 mix = MixConfig(
                     focusDb = focusDb,
                     otherVoicesDb = othersDb,
@@ -348,7 +347,6 @@ class RenderCommand : CliktCommand(name = "render") {
                 leadInMeasures = tuttiLeadIn,
                 leadOutMeasures = tuttiLeadOut,
                 fillIncompleteMeasures = tuttiFill,
-                soundProfile = tuttiSoundProfile ?: soundProfile,
             ),
         )
         val ownConfig = Config.forScore(scorePath)
@@ -362,6 +360,7 @@ class RenderCommand : CliktCommand(name = "render") {
             echo("Skipped: no fragments")
             return false
         }
+        SoundFonts.check(config.soundFontName)
         val original = Score.open(scorePath)
         if (all && tuttiOnly && PracticePlanner(config).voices(original).size == 1) {
             echo("Skipped: one voice, so there is no tutti file")
@@ -398,7 +397,7 @@ class RenderCommand : CliktCommand(name = "render") {
         val used = RenderRecord.settingsUsed(config, original)
         echo("Exporting ${variants.size} files with ${museScore.executable} ...")
         val start = System.nanoTime()
-        val files = Renderer(museScore).render(score, variants, out, config.bitrate, workDir, progressLines)
+        val files = Renderer(museScore).render(score, variants, out, config.soundFontName, config.bitrate, workDir, progressLines)
         echo("Done in %.1f s.".format((System.nanoTime() - start) / 1e9))
 
         val now = OffsetDateTime.now()
@@ -450,7 +449,6 @@ class RenderCommand : CliktCommand(name = "render") {
         val planner = PracticePlanner(config)
         val levels = config.levels
         val tuttiLevels = config.tuttiLevels
-        val ofScore = "${original.soundProfile ?: "MuseScore's default"} (from the score)"
         val pianoSkipReason = planner.pianoSkipReason(original)
         val beatSkipReason = planner.beatSkipReason(original)
         return listOf(
@@ -460,7 +458,7 @@ class RenderCommand : CliktCommand(name = "render") {
             "Tutti file:  accompaniment %+.1f dB; dynamics %s".format(tuttiLevels.accompanimentDb, planner.tuttiDynamics.describe()),
             "Speeds:      part files ${planner.speeds.joinToString()}; tutti file ${planner.tuttiSpeeds.joinToString()}",
             "Measures:    part files ${describeLead(planner.lead)}; tutti file ${describeLead(planner.tuttiLead)}",
-            "Sounds:      part files ${config.partSoundProfile ?: ofScore}; tutti file ${config.tuttiSoundProfile ?: ofScore}",
+            "SoundFont:   ${config.soundFontName}",
             "Sections:    ${describeSections(planner.sections(original))}",
             if (pianoSkipReason == null) "Piano:       plays along, %+.1f dB".format(levels.pianoDb) else "Piano:       not added ($pianoSkipReason)",
             if (beatSkipReason == null) "Beat track:  ${describeBeat(config)}" else "Beat track:  not added ($beatSkipReason)",

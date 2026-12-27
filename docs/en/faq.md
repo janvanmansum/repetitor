@@ -93,14 +93,12 @@ Listen to the file and trust your ears. If your voice really is too soft, see th
 
 ### Why do the voices sound different from what I hear in MuseScore?
 
-`repetitor` chooses a sound for the usual choir voices itself. With `scoreSounds: yes` you get the sounds from the score;
+`repetitor` chooses a sound for the usual choir voices itself. With `instruments: fromScore` under `sound:` you get those from the score;
 see [Sound per voice](sound-and-balance.md#sound-per-voice).
 
 ### Why do I not hear Muse Sounds?
 
-Muse Sounds has to be installed, and chosen in the score or with
-[`soundProfile`](sound-and-balance.md#sound-profile). If it is not installed, you hear MuseScore Basic, without an error
-message.
+`repetitor` works only with [SoundFonts](sound-and-balance.md#soundfont). Muse Sounds is not supported.
 
 ### Why do I hear a metronome I did not ask for?
 

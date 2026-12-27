@@ -12,7 +12,6 @@ part:
   leadInMeasures: 0             # zie "Tempo en extra maten"
   leadOutMeasures: 0            # zie "Tempo en extra maten"
   fillIncompleteMeasures: auto  # auto | always; zie "Tempo en extra maten"
-  soundProfile: score           # zie "Klank en balans"
   mix:
     focusDb: 0.0                # de eigen stem
     otherVoicesDb: -16.0        # de andere stemmen
@@ -36,7 +35,6 @@ tutti:
   leadInMeasures: 0             # zie part hierboven
   leadOutMeasures: 0            # zie part hierboven
   fillIncompleteMeasures: auto  # zie part hierboven
-  soundProfile: score           # zie part hierboven
   mix:
     accompanimentDb: 0.0        # de begeleiding; standaard zoals in de partituur
     beatDb: -3.0                # zie part hierboven
@@ -48,4 +46,4 @@ tutti:
 In het tutti-bestand staan de stemmen zoals in de mixer van de partituur, alleen gecorrigeerd voor de secties; er
 speelt geen meespelende piano. De opties van `render` voor niveaus, dynamiek, piano en beat (`--focus-db`,
 `--accompaniment-db`, `--dynamics-range`, `--piano`, `--beat`, ...) gelden voor de partijbestanden; het tutti-bestand
-stel je in onder `tutti:`. Alleen `--speed` en `--sound-profile` gelden voor allebei.
+stel je in onder `tutti:`. Alleen `--speed` en `--sound-font` gelden voor allebei.
