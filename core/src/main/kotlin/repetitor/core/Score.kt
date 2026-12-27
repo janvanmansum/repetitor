@@ -43,7 +43,6 @@ class Score private constructor(
 ) {
     val parts: List<Part> get() = scoreXml.parts
     val baseName: String get() = path.name.removeSuffix(".mscz")
-    val soundProfile: String? get() = audioSettings?.soundProfile
     val mixerTracks: List<MixerTrack> get() = audioSettings?.tracks ?: emptyList()
 
     /** A value from the style of the score, or null when it is not there. */
@@ -55,15 +54,15 @@ class Score private constructor(
         Score(path, entries + (rootFile to scoreXml.toBytes()) + entry(audioSettings), rootFile, scoreXml, audioSettings)
 
     /**
-     * Returns the bytes of a new .mscz that is this score with [mix] applied (see [AudioSettings.withMix]), and with
-     * [soundProfile] if given (see [AudioSettings.withSoundProfile]).
+     * Returns the bytes of a new .mscz that is this score with [mix] applied (see [AudioSettings.withMix]), played with
+     * [soundFont] (see [AudioSettings.withSoundFont]).
      * The parts made in MuseScore (File > Parts) are left out: they are not needed for an export, and MuseScore crashes
      * when they have other measures than the score, as after adding or removing some.
      */
-    fun withMix(mix: Mix, soundProfile: String? = null): ByteArray {
+    fun withMix(mix: Mix, soundFont: String = SoundFonts.BASIC): ByteArray {
         val settings = audioSettings
             ?: throw RepetitorException("$path has no ${AudioSettings.FILE_NAME}. Open it in MuseScore 4 and save it once.")
-        return zip(entries.filterKeys { !it.startsWith(EXCERPTS) } + entry((soundProfile?.let(settings::withSoundProfile) ?: settings).withMix(mix)))
+        return zip(entries.filterKeys { !it.startsWith(EXCERPTS) } + entry(settings.withSoundFont(soundFont).withMix(mix)))
     }
 
     companion object {

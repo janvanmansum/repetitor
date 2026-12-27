@@ -37,8 +37,7 @@ Het bestand kan deze instellingen hebben. Ze mogen allemaal weggelaten worden:
 | `part` | de partijbestanden: tempo, niveaus, dynamiek, piano, beat, ... | [Partijbestanden en tutti-bestand](part-and-tutti.md) |
 | `tutti` | hetzelfde voor het tutti-bestand | [Partijbestanden en tutti-bestand](part-and-tutti.md) |
 | `beat` | hoe de tellen per maatsoort gegroepeerd zijn | [Piano en beatspoor](piano-and-beat.md#beatspoor) |
-| `sounds` | de klank van elke partij | [Klank en balans](sound-and-balance.md#klank-per-stem) |
-| `scoreSounds` | of de klanken uit de partituur worden gebruikt in plaats van `sounds` | [Klank en balans](sound-and-balance.md#klank-per-stem) |
+| `sound` | de soundfont, en de klank van elke partij | [Klank en balans](sound-and-balance.md#soundfont) |
 | `sections` | de secties van het koor en hun grootte | [Klank en balans](sound-and-balance.md#secties) |
 | `fragments` | aparte bestanden voor delen van de partituur | [Fragmenten](fragments.md) |
 | `wholeScore` | of ook het hele stuk wordt geëxporteerd | [Fragmenten](fragments.md) |

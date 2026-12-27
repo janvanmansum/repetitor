@@ -59,10 +59,18 @@ object ScoreConfigFile {
                 ${if (complete) CURRENT else "Some voices were in no section; each got a section of its own below. Check the sizes."}
             """.trimIndent(), commentedOut = complete
             )
+            val instruments = quoted(withSound.associate { it.name to (planner.sound(it)?.name ?: Sound.FROM_SCORE) })
             entry(
-                "sounds", quoted(withSound.associate { it.name to (planner.sound(it)?.name ?: Sound.SCORE) }), """
-                Sound per part: a General MIDI name ("Voice Oohs", "Choir Aahs", ...), a number from 0 to 127,
-                or "score" for the sound chosen in the score. Only for the "MuseScore Basic" sound profile.
+                "sound", mapping(
+                    listOf(
+                        NodeTuple(plain("font"), plain(config.soundFontName)),
+                        NodeTuple(plain("instruments"), instruments),
+                    )
+                ), """
+                The sound. font: the SoundFont for every file: "MS Basic", which comes with MuseScore, or the file name
+                without .sf2 or .sf3 of one in MuseScore's SoundFonts directory.
+                instruments: the sound of each part: a General MIDI name ("Voice Oohs", "Choir Aahs", ...), a number from
+                0 to 127, or fromScore for the sound chosen in the score. "instruments: fromScore" does that for all parts.
                 Note: the numbers start at 0. If you look one up in a list that starts at 1, subtract 1 (Cello: 43 -> 42).
                 $CURRENT
             """.trimIndent(), commentedOut = true

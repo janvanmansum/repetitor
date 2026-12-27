@@ -15,6 +15,7 @@
  */
 package repetitor.core
 
+import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.node.ArrayNode
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
@@ -28,10 +29,8 @@ data class MixerTrack(
     val balance: Double,
     val mute: Boolean,
     val solo: Boolean,
-    /** The SoundFont sound chosen in the mixer; null if none is chosen (the instrument's default) or the track is not a SoundFont. */
+    /** The SoundFont sound chosen in the mixer; null if none is chosen: the instrument's default. */
     val sound: Sound?,
-    /** False for Muse Sounds and other sound libraries, for which repetitor cannot choose a sound. */
-    val isSoundFont: Boolean,
 )
 
 /**
@@ -46,14 +45,12 @@ data class TrackSetting(val gainDb: Double = 0.0, val balance: Double? = null, v
 typealias Mix = Map<String, TrackSetting>
 
 /**
- * The mixer settings of a score (audiosettings.json). They are never changed: [withMix], [withSoundProfile] and [withTrack] return
+ * The mixer settings of a score (audiosettings.json). They are never changed: [withMix], [withSoundFont] and [withTrack] return
  * new ones.
  *
  * @param scorePath the score they belong to, for messages
  */
 class AudioSettings private constructor(private val json: ObjectNode, private val scorePath: Path) {
-    val soundProfile: String? get() = json.get("activeSoundProfile")?.asText()
-
     val tracks: List<MixerTrack>
         get() = json.get("tracks")?.map { t ->
             MixerTrack(
@@ -63,10 +60,7 @@ class AudioSettings private constructor(private val json: ObjectNode, private va
                 balance = t.path("out").path("balance").asDouble(0.0),
                 mute = t.path("soloMuteState").path("mute").asBoolean(false),
                 solo = t.path("soloMuteState").path("solo").asBoolean(false),
-                sound = t.path("in").path("resourceMeta").path("attributes").let { a ->
-                    a.path("presetProgram").asText().toIntOrNull()?.let { Sound(it, a.path("presetBank").asText().toIntOrNull() ?: 0) }
-                },
-                isSoundFont = t.path("in").path("resourceMeta").path("type").asText("fluid_soundfont") == SOUND_FONT_TYPE,
+                sound = sound(t),
             )
         } ?: emptyList()
 
@@ -84,31 +78,17 @@ class AudioSettings private constructor(private val json: ObjectNode, private va
             out.put("volumeDb", volume.coerceIn(MIN_VOLUME_DB, MAX_VOLUME_DB))
             setting.balance?.let { out.put("balance", it.coerceIn(-1.0, 1.0)) }
             soloMute.put("mute", setting.mute)
-            setting.sound?.let { setSound(track, it) }
+            setting.sound?.let { setSound(track, soundFont(track), it) }
         }
     }
 
     /**
-     * These settings with another sound profile. MuseScore uses the profile only for channels without a sound of their
-     * own, so the sounds that do not belong to it are removed. (MuseScore's option --sound-profile is no alternative: it
-     * replaces every sound, also those chosen with [withMix].)
+     * These settings with every channel on [soundFont] (see [SoundFonts]), with the sound chosen for it, if any. What used
+     * another kind of sound, such as Muse Sounds, gets the default sound of the instrument.
      */
-    fun withSoundProfile(profile: String): AudioSettings = changed { settings ->
-        val basic = isBasic(profile)
-        settings.put("activeSoundProfile", if (basic) BASIC_SOUND_PROFILE else profile)
-        for (node in settings.get("tracks") as? ArrayNode ?: return@changed) {
-            val track = node as ObjectNode
-            val isSoundFont = track.path("in").path("resourceMeta").path("type").asText() == SOUND_FONT_TYPE
-            if (basic && !isSoundFont) {
-                // The instrument's default sound, which withMix can replace by another one.
-                track.putObject("in").putObject("resourceMeta").apply {
-                    put("id", BASIC_SOUND_FONT).put("type", SOUND_FONT_TYPE).put("vendor", "Fluid").put("hasNativeEditorSupport", false)
-                    putObject("attributes").put("soundFontName", BASIC_SOUND_FONT)
-                }
-            } else if (!basic && isSoundFont) {
-                track.remove("in")
-            }
-        }
+    fun withSoundFont(soundFont: String): AudioSettings = changed { settings ->
+        settings.put("activeSoundProfile", SOUND_FONT_PROFILE)
+        settings.get("tracks")?.forEach { setSound(it as ObjectNode, soundFont, sound(it)) }
     }
 
     /**
@@ -130,17 +110,40 @@ class AudioSettings private constructor(private val json: ObjectNode, private va
 
     private fun changed(change: (ObjectNode) -> Unit) = AudioSettings(json.deepCopy().also(change), scorePath)
 
-    /** Chooses a SoundFont sound for a track, as MuseScore's mixer does. Tracks that use Muse Sounds are left alone. */
-    private fun setSound(track: ObjectNode, sound: Sound) {
-        val meta = track.path("in").path("resourceMeta") as? ObjectNode ?: return
-        if (meta.path("type").asText() != SOUND_FONT_TYPE) return
-        val attributes = meta.objectProperty("attributes")
-        val soundFont = attributes.path("soundFontName").asText().ifEmpty { meta.path("id").asText().substringBefore('\\') }
-        attributes.put("presetBank", "${sound.bank}")
-        attributes.put("presetProgram", "${sound.program}")
-        attributes.put("presetName", sound.name)
-        meta.put("id", "$soundFont\\${sound.bank}\\${sound.program}")
+    /** The SoundFont sound chosen for a track, or null if there is none. */
+    private fun sound(track: JsonNode): Sound? {
+        val meta = track.path("in").path("resourceMeta")
+        if (meta.path("type").asText() != SOUND_FONT_TYPE) return null
+        val attributes = meta.path("attributes")
+        return attributes.path("presetProgram").asText().toIntOrNull()
+            ?.let { Sound(it, attributes.path("presetBank").asText().toIntOrNull() ?: 0) }
     }
+
+    /**
+     * Chooses a SoundFont sound for a track, as MuseScore's mixer does.
+     *
+     * @param sound null for the default sound of the instrument
+     */
+    private fun setSound(track: ObjectNode, soundFont: String, sound: Sound?) {
+        track.putObject("in").putObject("resourceMeta").apply {
+            put("id", if (sound == null) soundFont else "$soundFont\\${sound.bank}\\${sound.program}")
+            put("type", SOUND_FONT_TYPE)
+            put("vendor", "Fluid")
+            put("hasNativeEditorSupport", false)
+            putObject("attributes").apply {
+                put("soundFontName", soundFont)
+                if (sound != null) {
+                    put("presetBank", "${sound.bank}")
+                    put("presetProgram", "${sound.program}")
+                    put("presetName", sound.name)
+                }
+            }
+        }
+    }
+
+    /** The SoundFont a track uses. */
+    private fun soundFont(track: JsonNode): String =
+        track.path("in").path("resourceMeta").path("attributes").path("soundFontName").asText().ifEmpty { SoundFonts.BASIC }
 
     private fun ObjectNode.objectProperty(name: String): ObjectNode = get(name) as? ObjectNode ?: putObject(name)
 
@@ -148,11 +151,9 @@ class AudioSettings private constructor(private val json: ObjectNode, private va
         /** The name of the file in the .mscz. */
         const val FILE_NAME = "audiosettings.json"
         private const val SOUND_FONT_TYPE = "fluid_soundfont"
-        private const val BASIC_SOUND_PROFILE = "MuseScore Basic"
-        private const val BASIC_SOUND_FONT = "MS Basic"
 
-        /** Whether [profile] is the sound profile for which sounds can be chosen. */
-        fun isBasic(profile: String): Boolean = profile.equals(BASIC_SOUND_PROFILE, ignoreCase = true)
+        /** MuseScore's sound profile for SoundFonts. */
+        private const val SOUND_FONT_PROFILE = "MuseScore Basic"
 
         /** The range of MuseScore's mixer faders. */
         const val MIN_VOLUME_DB = -60.0

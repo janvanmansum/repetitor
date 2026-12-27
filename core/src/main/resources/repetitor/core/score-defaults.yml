@@ -9,7 +9,6 @@ part:                       # the part files: one for each voice, that voice lou
   leadInMeasures: 0         # measures before the score, to get ready; with the beat, if added
   leadOutMeasures: 0        # measures after the score, e.g. for playing on repeat
   fillIncompleteMeasures: auto # auto | always: complete a pickup and a short last measure; auto: where measures are added
-  soundProfile: score       # score | MuseScore Basic | MuseSounds; score: as chosen in the score
   mix:                      # levels in dB, relative to the mixer settings saved in the score
     focusDb: 0.0            # the voice the file is for
     otherVoicesDb: -16.0    # the other voices
@@ -34,7 +33,6 @@ tutti:                      # the tutti file: all voices, as balanced in the sco
   leadInMeasures: 0
   leadOutMeasures: 0
   fillIncompleteMeasures: auto
-  soundProfile: score       # e.g. MuseSounds for a richer sound than in the part files
   mix:
     accompanimentDb: 0.0    # piano, wood blocks, ... of the score
     beatDb: -3.0            # the beat track, if added
@@ -45,20 +43,22 @@ tutti:                      # the tutti file: all voices, as balanced in the sco
 beat:                       # the beat track: accents from the time signature; not added to a score with its own wood blocks
   groups: {}                # e.g. {"7/8": "3+2+2"}; defaults: 4/4 = 2+2, 6/8 = 3+3, 5/8 = 3+2, 7/8 = 2+2+3
 
-# Sound per part: a General MIDI name, a number from 0 to 127, or "score" for the sound chosen in the
-# score. Only for the "MuseScore Basic" sound profile. Use --score-sounds to ignore these for one run.
-# Note: the numbers start at 0. If you look one up in a list that starts at 1, subtract 1 (Cello: 43 -> 42).
-sounds:
-  "Soprano": "Voice Oohs"
-  "Mezzo-soprano": "Voice Oohs"
-  "Alto": "Voice Oohs"
-  "Alto 1": "Voice Oohs"
-  "Alto 2": "Voice Oohs"
-  "Tenor": "Choir Aahs"
-  "Tenor 1": "Choir Aahs"
-  "Tenor 2": "Choir Aahs"
-  "Baritone": "Choir Aahs"
-  "Bass": "Choir Aahs"
+# The sound. The numbers of the sounds start at 0. If you look one up in a list that starts at 1, subtract 1 (Cello: 43 -> 42).
+sound:
+  font: MS Basic            # the SoundFont: MS Basic, or the file name without .sf2 or .sf3 of one in MuseScore's SoundFonts directory
+  # For each part a General MIDI name, a number from 0 to 127, or fromScore: the sound chosen in the score.
+  # "instruments: fromScore" uses the sounds in the score for all parts; for one run: --score-sounds.
+  instruments:
+    "Soprano": "Voice Oohs"
+    "Mezzo-soprano": "Voice Oohs"
+    "Alto": "Voice Oohs"
+    "Alto 1": "Voice Oohs"
+    "Alto 2": "Voice Oohs"
+    "Tenor": "Choir Aahs"
+    "Tenor 1": "Choir Aahs"
+    "Tenor 2": "Choir Aahs"
+    "Baritone": "Choir Aahs"
+    "Bass": "Choir Aahs"
 
 # Sections of the choir: the voices that sing in each, and its size (number of singers or a percentage;
 # only the ratio counts). A section with several voices is shared out among them, so a split section is

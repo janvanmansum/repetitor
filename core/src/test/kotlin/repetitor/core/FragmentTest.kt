@@ -521,7 +521,7 @@ class FragmentTest {
     }
 
     private fun choirConfig(vararg overrides: FragmentOverride, onlyFor: List<String>? = null) = Config.DEFAULTS.copy(
-        sounds = emptyMap(),
+        sound = null,
         labels = mapOf("Soprano" to "S1", "Mezzo-soprano" to "S2", "Baritone" to "Bar"),
         sections = mapOf(
             "sopranos" to SectionConfig(1.0, listOf("Soprano", "Mezzo-soprano")),

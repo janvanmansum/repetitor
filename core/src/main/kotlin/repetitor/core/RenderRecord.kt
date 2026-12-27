@@ -84,7 +84,6 @@ object RenderRecord {
                 leadInMeasures = config.partLead.leadIn,
                 leadOutMeasures = config.partLead.leadOut,
                 fillIncompleteMeasures = config.partLead.fill.name.lowercase(),
-                soundProfile = config.partSoundProfile ?: Config.SCORE_SOUND_PROFILE,
                 mix = Config.DEFAULT_MIX.overriddenBy(config.part?.mix),
                 dynamics = DynamicsConfig(
                     range = "written",
@@ -101,7 +100,6 @@ object RenderRecord {
                 leadInMeasures = config.tuttiLead.leadIn,
                 leadOutMeasures = config.tuttiLead.leadOut,
                 fillIncompleteMeasures = config.tuttiLead.fill.name.lowercase(),
-                soundProfile = config.tuttiSoundProfile ?: Config.SCORE_SOUND_PROFILE,
                 mix = Config.DEFAULT_TUTTI_MIX.overriddenBy(config.tutti?.mix),
                 dynamics = TuttiDynamicsConfig(range = "written").overriddenBy(config.tutti?.dynamics),
                 beat = config.beatInTutti,
@@ -109,7 +107,10 @@ object RenderRecord {
             beat = BeatConfig(
                 groups = BeatTrack.meters(score).associate { it.toString() to BeatTrack.groups(it, groups).joinToString("+") },
             ),
-            sounds = withSound.associate { it.name to (planner.sound(it)?.name ?: Sound.SCORE) },
+            sound = SoundConfig(
+                font = config.soundFontName,
+                instruments = Instruments(withSound.associate { it.name to (planner.sound(it)?.name ?: Sound.FROM_SCORE) }),
+            ),
             wholeScore = config.wholeScore,
             fragments = config.fragments,
             sections = planner.sections(score).associate { s -> s.name to SectionConfig(s.size, s.voices.map { it.name }) },

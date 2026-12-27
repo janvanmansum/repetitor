@@ -17,7 +17,6 @@ package repetitor.core
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
-import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -61,7 +60,6 @@ class AudioSettingsTest {
     @Test
     fun `settings that repetitor does not know are kept`() {
         val reread = AudioSettings.parse(settings.withMix(emptyMap()).toBytes(), Path("Song.mscz"))!!
-        reread.soundProfile shouldBe "MuseSounds"
         reread.toBytes().toString(Charsets.UTF_8).filterNot { it.isWhitespace() } shouldContain """"auxSends":[1,2]"""
     }
 
@@ -70,41 +68,34 @@ class AudioSettingsTest {
         val added = settings.withTrack("3", "piano")
         added.tracks.dropLast(1) shouldBe settings.tracks
         added.tracks.last() shouldBe
-                MixerTrack("3", "piano", volumeDb = 0.0, balance = 0.0, mute = false, solo = false, sound = null, isSoundFont = true)
+                MixerTrack("3", "piano", volumeDb = 0.0, balance = 0.0, mute = false, solo = false, sound = null)
     }
 
     @Test
-    fun `with the profile MuseScore Basic, sounds can be chosen for channels that had Muse Sounds`() {
-        val basic = settings.withSoundProfile("musescore basic")
-        basic.soundProfile shouldBe "MuseScore Basic"
-        basic.tracks.map { it.isSoundFont to it.sound } shouldBe listOf(true to null, true to null)
-
+    fun `every channel gets the SoundFont, and keeps the sound chosen for it`() {
         val oohs = Sound.parse("Voice Oohs")
-        val mixed = basic.withMix(mapOf("1" to TrackSetting(sound = oohs), "2" to TrackSetting(sound = oohs)))
-        mixed.tracks.map { it.sound } shouldBe listOf(oohs, oohs)
-        withClue("the profile does not replace a SoundFont sound") {
-            mixed.withSoundProfile("MuseScore Basic").tracks shouldBe mixed.tracks
-        }
-        withClue("the original is unchanged") { settings.tracks.first().isSoundFont.shouldBeFalse() }
+        val chosen = settings.withTrack("3", "alto").withMix(mapOf("2" to TrackSetting(sound = oohs)))
+        val text = chosen.withSoundFont("FluidR3_GM").also { it.tracks.map { t -> t.sound } shouldBe listOf(null, oohs, null) }.text()
+        text shouldContain """"activeSoundProfile":"MuseScoreBasic""""
+        text shouldContain """"id":"FluidR3_GM\\0\\53""""
+        Regex(""""soundFontName":"FluidR3_GM"""").findAll(text).count() shouldBe 3
+        withClue("nothing left of the other sound library") { text shouldNotContain "muse_sampler" }
+        withClue("the original is unchanged") { settings.text() shouldContain "muse_sampler" }
     }
 
     @Test
-    fun `another profile removes SoundFont sounds, but keeps those of other sound libraries`() {
-        val oohs = mapOf("2" to TrackSetting(sound = Sound.parse("Voice Oohs")))
-        val withSoundFont = settings.withMix(emptyMap()).withTrack("3", "alto").withSoundProfile("MuseScore Basic").withMix(oohs)
-        withSoundFont.tracks[1].sound shouldBe Sound.parse("Voice Oohs")
-
-        val museSounds = withSoundFont.withSoundProfile("MuseSounds")
-        museSounds.soundProfile shouldBe "MuseSounds"
-        withClue("no sound can be chosen either") { museSounds.withMix(oohs).tracks.map { it.sound } shouldBe listOf(null, null, null) }
-        museSounds.toBytes().toString(Charsets.UTF_8) shouldNotContain "fluid_soundfont"
-        settings.withSoundProfile("MuseSounds").tracks.first().isSoundFont.shouldBeFalse()
+    fun `a sound can be chosen for a channel that had another sound library`() {
+        val oohs = Sound.parse("Voice Oohs")
+        val mixed = settings.withSoundFont("FluidR3_GM").withMix(mapOf("1" to TrackSetting(sound = oohs)))
+        mixed.tracks.first().sound shouldBe oohs
+        mixed.text() shouldContain """"id":"FluidR3_GM\\0\\53""""
     }
+
+    private fun AudioSettings.text() = toBytes().toString(Charsets.UTF_8).filterNot { it.isWhitespace() }
 
     @Test
     fun `without tracks there is nothing to mix`() {
         val empty = parse("{}")!!
-        empty.soundProfile.shouldBeNull()
         empty.tracks.shouldBeEmpty()
         shouldThrow<RepetitorException> { empty.withMix(emptyMap()) }.message shouldBe "audiosettings.json in Song.mscz has no tracks"
         parse("[]").shouldBeNull()

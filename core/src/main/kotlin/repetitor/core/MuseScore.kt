@@ -119,6 +119,7 @@ class Renderer(private val museScore: MuseScore) {
     }
 
     /**
+     * @param soundFont the SoundFont for all files; it must be installed (see [SoundFonts.check])
      * @param workDir where to put the temporary scores and MuseScore's log; if given it is kept,
      *   otherwise a temporary directory is used and removed afterward
      * @param listener is told when each file is started and finished
@@ -127,6 +128,7 @@ class Renderer(private val museScore: MuseScore) {
         score: Score,
         variants: List<Variant>,
         outputDir: Path,
+        soundFont: String = SoundFonts.BASIC,
         bitrate: Int? = null,
         workDir: Path? = null,
         listener: ExportListener = ExportListener.NONE,
@@ -136,7 +138,7 @@ class Renderer(private val museScore: MuseScore) {
         try {
             val jobs = variants.map { variant ->
                 val input = work.resolve("${score.baseName}-${variant.fileLabel}.mscz")
-                Files.write(input, (variant.score ?: score).withMix(variant.mix, variant.soundProfile))
+                Files.write(input, (variant.score ?: score).withMix(variant.mix, soundFont))
                 ExportJob(input, outputFile(score, variant, outputDir))
             }
             museScore.export(jobs, work, bitrate, listener)
