@@ -24,7 +24,7 @@ import com.github.ajalt.clikt.parameters.types.path
 import java.nio.file.Files
 import kotlin.io.path.exists
 import repetitor.core.RepetitorException
-import repetitor.core.config.Config
+import repetitor.core.config.ConfigFiles
 import repetitor.core.planning.ScoreConfigFile
 import repetitor.core.score.Score
 
@@ -34,9 +34,9 @@ class InitCommand : CliktCommand(name = "init") {
     private val force by option("-f", "--force", help = "Overwrite an existing settings file; what is in it is lost").flag()
 
     override fun run() {
-        val target = Config.scoreConfigPath(scorePath)
+        val target = ConfigFiles.scoreConfigPath(scorePath)
         if (target.exists() && !force) throw RepetitorException("$target already exists; use --force to overwrite it")
-        val text = ScoreConfigFile.text(Score.open(scorePath), Config.forAnyScore()) // not from an existing file: --force starts afresh
+        val text = ScoreConfigFile.text(Score.open(scorePath), ConfigFiles.forAnyScore()) // not from an existing file: --force starts afresh
         Files.writeString(target, text)
         echo("Wrote $target")
     }

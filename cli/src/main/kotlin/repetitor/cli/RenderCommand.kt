@@ -33,8 +33,10 @@ import java.time.OffsetDateTime
 import kotlin.io.path.name
 import repetitor.core.RepetitorException
 import repetitor.core.config.Config
+import repetitor.core.config.ConfigFiles
 import repetitor.core.config.FragmentConfig
 import repetitor.core.config.Settings
+import repetitor.core.config.TuttiFileConfig
 import repetitor.core.config.namingFragmentsFile
 import repetitor.core.musescore.ExportListener
 import repetitor.core.musescore.MuseScore
@@ -93,7 +95,7 @@ class RenderCommand : CliktCommand(name = "render") {
     /** Stops when options are combined that exclude each other. */
     private fun checkOptions() {
         if (tuttiOnly && partsOnly) throw UsageError("Use either --parts-only or --tutti-only, not both")
-        if (parts.any { it.equals(PracticePlanner.TUTTI_LABEL, true) }) {
+        if (parts.any { it.equals(TuttiFileConfig.LABEL, true) }) {
             throw UsageError("The tutti file is not a part; use --tutti-only instead of -p")
         }
         if (tuttiOnly && parts.isNotEmpty()) throw UsageError("Use either --parts or --tutti-only, not both")
@@ -153,7 +155,7 @@ class RenderCommand : CliktCommand(name = "render") {
         val fragments = chooseFragments(config.checkedFragments())
         val whole = wholeOnly || !fragmentsOnly && fragmentNames.isEmpty() && config.wholeScore != false
         if (!whole && fragments.isEmpty()) {
-            return skip("no fragments", "No fragments in ${Config.scoreConfigPath(scorePath)}, so there is nothing to make")
+            return skip("no fragments", "No fragments in ${ConfigFiles.scoreConfigPath(scorePath)}, so there is nothing to make")
         }
         SoundFonts.check(config.soundFontName)
         val original = Score.open(scorePath)
@@ -180,7 +182,7 @@ class RenderCommand : CliktCommand(name = "render") {
     /** The settings for [scorePath], with those of the command line over them, also in the fragments. */
     private fun configFor(scorePath: Path): Config {
         val fromCommandLine = settingOptions.toConfig()
-        val ownConfig = Config.forScore(scorePath)
+        val ownConfig = ConfigFiles.forScore(scorePath)
         return ownConfig.overriddenBy(fromCommandLine).copy(
             fragments = ownConfig.fragments?.map { it.overriddenBy(fromCommandLine) }, // as used, also for the settings kept
         )

@@ -16,14 +16,12 @@
 package repetitor.core.edit
 
 import org.w3c.dom.Element
+import repetitor.core.config.FillMeasures
 import repetitor.core.score.Score
 import repetitor.core.score.ScoreEdit
 import repetitor.core.score.childText
 import repetitor.core.score.children
 import repetitor.core.score.element
-
-/** When a pickup and a short last measure are filled up: where measures are added, or always. */
-enum class FillMeasures { AUTO, ALWAYS }
 
 /**
  * Adds measures before and after a score: to get ready for the start, also when the file is played on repeat. They are

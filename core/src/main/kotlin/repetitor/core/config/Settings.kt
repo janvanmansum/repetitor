@@ -28,7 +28,7 @@ import repetitor.core.render.RenderRecord
 /**
  * Settings of repetitor itself, not of a score: read from settings.yml in the config directory, which must exist and
  * have every setting. There are no defaults in the code: `config --init` writes the file with the values in the
- * resource settings.yml. The defaults for scores are in a file of their own ([Config.defaultsPath]).
+ * resource settings.yml. The defaults for scores are in a file of their own ([ConfigFiles.defaultsPath]).
  */
 data class Settings(
     /** Path to the MuseScore executable, or [AUTO] to find it automatically. */
@@ -61,7 +61,7 @@ data class Settings(
         fun initialText(): String =
             resourceText("settings.yml").replace("<museScoreScoresDir>", MuseScoreSettings.defaultScoresDir().toString())
 
-        fun path(): Path = Config.configDir().resolve("settings.yml")
+        fun path(): Path = ConfigFiles.configDir().resolve("settings.yml")
 
         fun load(path: Path = path()): Settings {
             if (!Files.isRegularFile(path)) throw RepetitorException("$path does not exist. Run 'repetitor config --init' to make it.")

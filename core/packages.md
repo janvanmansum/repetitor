@@ -12,10 +12,15 @@ system this is.
 
 The settings, and reading them from YAML files.
 
-[Config][repetitor.core.config.Config] has the settings for a score. They come in layers that override each other: the
-built-in defaults, the user's defaults for every score, the file next to the score, and the options on the command line. In
-a layer, null means "not set here". [Settings][repetitor.core.config.Settings] has the settings of the program itself, such
-as the directories. Errors in the files are reported with the place where they are.
+[Config][repetitor.core.config.Config] has the settings for a score, and [ConfigFiles][repetitor.core.config.ConfigFiles] reads
+them. They come in layers that override each other: the built-in defaults, the user's defaults for every score, the file next
+to the score, and the options on the command line. In a layer, null means "not set here".
+[PartFileConfig][repetitor.core.config.PartFileConfig] is for the files of one voice,
+[TuttiFileConfig][repetitor.core.config.TuttiFileConfig] for the file with all voices, and
+[FragmentConfig][repetitor.core.config.FragmentConfig] for a part of the score that gets files of its own.
+
+[Settings][repetitor.core.config.Settings] has the settings of the program itself, such as the directories. Errors in the files
+are reported with the place where they are.
 
 # Package repetitor.core.score
 

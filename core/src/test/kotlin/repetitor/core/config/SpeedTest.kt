@@ -45,7 +45,7 @@ class SpeedTest {
     }
 
     private fun speeds(vararg s: String) = s.map(Speed::parse)
-    private fun load(text: String): Config = Config.load(dir.resolve("Stuk.repetitor.yml").also { Files.writeString(it, text) })!!
+    private fun load(text: String): Config = ConfigFiles.load(dir.resolve("Stuk.repetitor.yml").also { Files.writeString(it, text) })!!
 
     @Test
     fun `percentages and fractions`() {
@@ -67,8 +67,8 @@ class SpeedTest {
 
     @Test
     fun `a list replaces the one of the layer before, and is inherited when left out`() {
-        Config.DEFAULTS.partSpeeds shouldBe speeds("100%")
-        val mine = Config.DEFAULTS.overriddenBy(
+        ConfigFiles.DEFAULTS.partSpeeds shouldBe speeds("100%")
+        val mine = ConfigFiles.DEFAULTS.overriddenBy(
             load(
                 """
             part:
@@ -107,7 +107,7 @@ class SpeedTest {
         e.message!!.lines()[1] shouldEndWith "did you mean 70%?"
         shouldThrow<RepetitorException> {
             PracticePlanner(
-                Config.DEFAULTS.overriddenBy(
+                ConfigFiles.DEFAULTS.overriddenBy(
                     load(
                         """
                 tutti:
@@ -209,11 +209,11 @@ class SpeedTest {
     @Test
     fun `a file for every speed, with its own speeds for the tutti file`() {
         val score = Score.open(scoreWithMeasures(dir))
-        val config = Config.DEFAULTS.overriddenBy(
+        val config = ConfigFiles.DEFAULTS.overriddenBy(
             Config(
                 voices = listOf("Soprano", "Piano"),
                 labels = mapOf("Soprano" to "S1", "Piano" to "P"),
-                sections = Config.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
+                sections = ConfigFiles.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
                 part = PartFileConfig(speeds = speeds("100%", "75%"), dynamics = DynamicsConfig(range = "p-f")),
                 tutti = TuttiFileConfig(speeds = speeds("50%")),
             )

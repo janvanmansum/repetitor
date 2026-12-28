@@ -61,7 +61,7 @@ formatting in the IDE, import the file there. Both are in the settings, under *E
 ## Structure
 
 - `core`: everything but the commands, so that a GUI can be built on it later. Its packages, under `repetitor.core`:
-  - `config`: the settings for a score (`Config`) and for the program (`Settings`), and reading them.
+  - `config`: the settings for a score (`Config`, read by `ConfigFiles`) and for the program (`Settings`).
   - `score`: reading the score (`Score`), with the music (`ScoreXml`) and the mixer settings (`AudioSettings`) in it.
   - `edit`: changing a copy of the score: the beat track and the doubling piano (`BeatTrack`, `PlayAlongPianoTrack`), extra
     measures (`LeadMeasures`), `Tempo`, `Dynamics` and `Fragment`.

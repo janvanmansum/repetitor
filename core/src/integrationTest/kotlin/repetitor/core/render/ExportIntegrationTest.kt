@@ -36,6 +36,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.io.TempDir
 import repetitor.core.RepetitorException
 import repetitor.core.config.Config
+import repetitor.core.config.ConfigFiles
 import repetitor.core.config.FragmentConfig
 import repetitor.core.musescore.ExportJob
 import repetitor.core.musescore.MuseScore
@@ -85,8 +86,8 @@ class ExportIntegrationTest {
     /** Exports all files of the score [name] in the resources, and returns the names of the files that were made. */
     private fun export(name: String): List<String> {
         val path = zippedScore(name)
-        // Not Config.forScore: that also reads the user's own defaults.
-        val config = Config.DEFAULTS.overriddenBy(Config.load(Config.scoreConfigPath(path)))
+        // Not ConfigFiles.forScore: that also reads the user's own defaults.
+        val config = ConfigFiles.DEFAULTS.overriddenBy(ConfigFiles.load(ConfigFiles.scoreConfigPath(path)))
         val original = Score.open(path)
         val score = PracticePlanner(config).prepare(original)
         val variants = PracticePlanner(config).plan(score) + config.checkedFragments().flatMap { planFragment(config, original, it) }
@@ -117,7 +118,7 @@ class ExportIntegrationTest {
                 zip.closeEntry()
             }
         }
-        resource("$name.repetitor.yml")?.let { Files.write(Config.scoreConfigPath(path), it) }
+        resource("$name.repetitor.yml")?.let { Files.write(ConfigFiles.scoreConfigPath(path), it) }
         return path
     }
 

@@ -25,6 +25,7 @@ import org.yaml.snakeyaml.nodes.ScalarNode
 import org.yaml.snakeyaml.nodes.SequenceNode
 import org.yaml.snakeyaml.nodes.Tag
 import repetitor.core.config.Config
+import repetitor.core.config.ConfigFiles
 import repetitor.core.config.SectionConfig
 import repetitor.core.config.YamlDocument
 import repetitor.core.config.YamlDocument.Companion.mapping
@@ -35,7 +36,7 @@ import repetitor.core.config.sizeText
 import repetitor.core.score.Score
 import repetitor.core.score.Sound
 
-/** The settings file that `repetitor init` writes next to a score (see [Config.scoreConfigPath]). */
+/** The settings file that `repetitor init` writes next to a score (see [ConfigFiles.scoreConfigPath]). */
 object ScoreConfigFile {
     private const val CURRENT = "These are the current values; uncomment to change them for this score only."
     private val json = ObjectMapper().registerModule(KotlinModule.Builder().build())
@@ -52,7 +53,7 @@ object ScoreConfigFile {
         val (sections, complete) = planner.sectionsForInit(score)
 
         return YamlDocument().apply {
-            comment("repetitor settings for ${score.path.fileName}. These override ${Config.defaultsPath()}.")
+            comment("repetitor settings for ${score.path.fileName}. These override ${ConfigFiles.defaultsPath()}.")
             entry("voices", sequence(voices.map { quoted(it.name) }), "Parts that get their own practice file.")
             entry(
                 "labels", quoted(voices.associate { it.name to planner.label(it) }),
@@ -139,7 +140,7 @@ object ScoreConfigFile {
     /** part:, tutti: and beat: with their comments from the resource score-defaults.yml, and the values of [config]. */
     private fun fileSettings(config: Config): List<NodeTuple> {
         val values = json.valueToTree<JsonNode>(config)
-        return YamlDocument.read(Config.DEFAULTS_TEXT).value
+        return YamlDocument.read(ConfigFiles.DEFAULTS_TEXT).value
             .filter { (it.keyNode as ScalarNode).value in listOf("part", "tutti", "beat") }
             .map { entry ->
                 entry.keyNode.blockComments = null // what is above it in the resource

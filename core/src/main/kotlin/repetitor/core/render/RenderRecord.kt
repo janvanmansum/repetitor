@@ -35,6 +35,7 @@ import kotlin.io.path.name
 import kotlin.io.path.readText
 import repetitor.core.config.BeatConfig
 import repetitor.core.config.Config
+import repetitor.core.config.ConfigFiles
 import repetitor.core.config.DynamicsConfig
 import repetitor.core.config.HighNotesConfig
 import repetitor.core.config.Instruments
@@ -100,7 +101,7 @@ object RenderRecord {
                 leadInMeasures = config.partLead.leadIn,
                 leadOutMeasures = config.partLead.leadOut,
                 fillIncompleteMeasures = config.partLead.fill.name.lowercase(),
-                mix = Config.DEFAULT_MIX.overriddenBy(config.part?.mix),
+                mix = ConfigFiles.DEFAULT_MIX.overriddenBy(config.part?.mix),
                 dynamics = DynamicsConfig(
                     range = "written",
                     others = "written",
@@ -116,7 +117,7 @@ object RenderRecord {
                 leadInMeasures = config.tuttiLead.leadIn,
                 leadOutMeasures = config.tuttiLead.leadOut,
                 fillIncompleteMeasures = config.tuttiLead.fill.name.lowercase(),
-                mix = Config.DEFAULT_TUTTI_MIX.overriddenBy(config.tutti?.mix),
+                mix = ConfigFiles.DEFAULT_TUTTI_MIX.overriddenBy(config.tutti?.mix),
                 dynamics = TuttiDynamicsConfig(range = "written").overriddenBy(config.tutti?.dynamics),
                 beat = config.beatInTutti,
             ),
@@ -136,7 +137,7 @@ object RenderRecord {
     fun text(scorePath: Path, settings: Config, header: Header): String = buildString {
         val modified = scorePath.getLastModifiedTime().toInstant().atZone(ZoneId.systemDefault()).toOffsetDateTime()
         appendLine("# Settings ${scorePath.name} was rendered with. To start from them, copy this file to")
-        appendLine("# ${Config.scoreConfigPath(scorePath).name} next to the score; this file itself is not read. Options that are not")
+        appendLine("# ${ConfigFiles.scoreConfigPath(scorePath).name} next to the score; this file itself is not read. Options that are not")
         appendLine("# settings (-p, --parts-only, --tutti-only, --fragment, the output directory) are only in the command line below.")
         appendLine("# rendered: ${header.rendered.truncatedTo(ChronoUnit.SECONDS)}")
         appendLine("# command: ${header.commandLine}")

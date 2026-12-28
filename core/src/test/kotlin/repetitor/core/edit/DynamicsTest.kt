@@ -34,6 +34,7 @@ import kotlin.test.Test
 import org.w3c.dom.Element
 import repetitor.core.RepetitorException
 import repetitor.core.config.Config
+import repetitor.core.config.ConfigFiles
 import repetitor.core.config.DynamicsConfig
 import repetitor.core.config.HighNotesConfig
 import repetitor.core.config.PartFileConfig
@@ -129,7 +130,7 @@ class DynamicsTest {
         return Score.open(path)
     }
 
-    private val planner = PracticePlanner(Config.DEFAULTS)
+    private val planner = PracticePlanner(ConfigFiles.DEFAULTS)
     private fun soprano(score: Score) = score.parts.first { it.name == "Soprano" }
 
     /** (measure from 1, offset, subtype or "<" / ">|" for hairpin start / end) per staff, as the code reads it. */
@@ -181,10 +182,10 @@ class DynamicsTest {
     @Test
     fun `the tutti file has its own range, and nothing of the part files`() {
         val score = score()
-        val partOnly = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(range = "mp-mf", others = "follow"))))
+        val partOnly = ConfigFiles.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(range = "mp-mf", others = "follow"))))
         withClue("the tutti file is as written") { PracticePlanner(partOnly).plan(score).single { it.voices.isEmpty() }.score.shouldBeNull() }
 
-        val tutti = Config.DEFAULTS.overriddenBy(Config(tutti = TuttiFileConfig(dynamics = TuttiDynamicsConfig(range = "mp-mf"))))
+        val tutti = ConfigFiles.DEFAULTS.overriddenBy(Config(tutti = TuttiFileConfig(dynamics = TuttiDynamicsConfig(range = "mp-mf"))))
         val p = PracticePlanner(tutti)
         val variants = p.plan(score)
         withClue("the part files are as written") { variants.filter { it.voices.isNotEmpty() }.forAll { it.score.shouldBeNull() } }
@@ -306,8 +307,9 @@ class DynamicsTest {
         shouldThrow<RepetitorException> { HighNotesConfig(from = "B4", lowerBy = 0).settings() }
         shouldThrow<RepetitorException> { HighNotesConfig(from = "B4", notBelow = "soft").settings() }
 
-        Config.DEFAULTS.part?.dynamics?.settings()?.highNotes.shouldBeNull()
-        val piece = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(highNotes = HighNotesConfig(from = "B4")))))
+        ConfigFiles.DEFAULTS.part?.dynamics?.settings()?.highNotes.shouldBeNull()
+        val piece =
+            ConfigFiles.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(highNotes = HighNotesConfig(from = "B4")))))
         piece.part?.dynamics?.settings()?.highNotes shouldBe HighNotes(71, 2, "B4", Level.MP)
         val off = piece.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(highNotes = HighNotesConfig(from = "none")))))
         off.part?.dynamics?.settings()?.highNotes.shouldBeNull()
@@ -315,7 +317,7 @@ class DynamicsTest {
 
     @Test
     fun `steady piano plays mf`() {
-        val config = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(piano = true)))
+        val config = ConfigFiles.DEFAULTS.overriddenBy(Config(part = PartFileConfig(piano = true)))
         val p = PracticePlanner(config)
         val score = p.prepare(score())
         val changed = Dynamics.apply(score, DynamicsSettings(piano = PianoDynamics.STEADY), listOf(soprano(score)), p::role)
@@ -336,7 +338,7 @@ class DynamicsTest {
     fun `planner gives voice files their own score only when dynamics are changed`() {
         val score = score()
         planner.plan(score).forAll { it.score.shouldBeNull() }
-        val config = Config.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(others = "cap"))))
+        val config = ConfigFiles.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(others = "cap"))))
         val variants = PracticePlanner(config).plan(score)
         variants.filter { it.voices.isNotEmpty() }.forAll { it.score.shouldNotBeNull() }
         variants.filter { it.voices.isEmpty() }.forAll { it.score.shouldBeNull() }

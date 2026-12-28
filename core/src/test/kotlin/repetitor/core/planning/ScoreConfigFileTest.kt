@@ -22,6 +22,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import repetitor.core.config.BeatConfig
 import repetitor.core.config.Config
+import repetitor.core.config.ConfigFiles
 import repetitor.core.config.DynamicsConfig
 import repetitor.core.config.HighNotesConfig
 import repetitor.core.config.MixConfig
@@ -42,7 +43,7 @@ class ScoreConfigFileTest {
         dir.toFile().deleteRecursively()
     }
 
-    private fun load(text: String): Config = Config.load(dir.resolve("copy.yml").also { Files.writeString(it, text) })!!
+    private fun load(text: String): Config = ConfigFiles.load(dir.resolve("copy.yml").also { Files.writeString(it, text) })!!
 
     /** [text] with the commented-out settings from the line "# [key]:" to the end as real settings. */
     private fun uncommentFrom(key: String, text: String): String {
@@ -52,14 +53,14 @@ class ScoreConfigFileTest {
 
     @Test
     fun `as written, it changes nothing`() {
-        val config = Config.DEFAULTS
+        val config = ConfigFiles.DEFAULTS
         val reread = config.overriddenBy(load(ScoreConfigFile.text(score, config)))
         RenderRecord.settingsUsed(reread, score) shouldBe RenderRecord.settingsUsed(config, score)
     }
 
     @Test
     fun `the commented-out settings have the current values`() {
-        val config = Config.DEFAULTS.overriddenBy(
+        val config = ConfigFiles.DEFAULTS.overriddenBy(
             Config(
                 part = PartFileConfig(
                     speeds = listOf("100%", "72.5%").map(Speed::parse),
@@ -79,8 +80,8 @@ class ScoreConfigFileTest {
 
     @Test
     fun `the comments come from the defaults and are lined up`() {
-        val lines = ScoreConfigFile.text(score, Config.DEFAULTS).lines()
-        val defaults = Config.DEFAULTS_TEXT.lines()
+        val lines = ScoreConfigFile.text(score, ConfigFiles.DEFAULTS).lines()
+        val defaults = ConfigFiles.DEFAULTS_TEXT.lines()
         for (key in listOf("part:", "tutti:", "beat:")) {
             val block = defaults.dropWhile { !it.startsWith(key) }.takeWhile { it.isNotBlank() }.map { "# $it" }
             block.size shouldBeGreaterThan 1

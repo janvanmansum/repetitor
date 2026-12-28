@@ -19,15 +19,13 @@ import org.w3c.dom.Element
 import repetitor.core.FragmentException
 import repetitor.core.config.FragmentConfig
 import repetitor.core.config.FragmentOverride
+import repetitor.core.config.HeldNotes
 import repetitor.core.planning.PracticePlanner
 import repetitor.core.score.Score
 import repetitor.core.score.ScoreEdit
 import repetitor.core.score.childText
 import repetitor.core.score.children
 import repetitor.core.score.element
-
-/** What happens to notes that began before the start of a fragment and still sound there. */
-enum class HeldNotes { OMIT, PLAY }
 
 /**
  * A fragment cut out of a score.

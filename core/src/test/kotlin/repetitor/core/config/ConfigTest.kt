@@ -37,11 +37,11 @@ class ConfigTest {
         dir.toFile().deleteRecursively()
     }
 
-    private fun load(text: String): Config? = dir.resolve("Stuk.repetitor.yml").also { Files.writeString(it, text) }.let(Config::load)
+    private fun load(text: String): Config? = dir.resolve("Stuk.repetitor.yml").also { Files.writeString(it, text) }.let(ConfigFiles::load)
 
     @Test
     fun `part and tutti sections, with yes and no`() {
-        val config = Config.DEFAULTS.overriddenBy(
+        val config = ConfigFiles.DEFAULTS.overriddenBy(
             load(
                 """
             part:
@@ -73,9 +73,9 @@ class ConfigTest {
 
     @Test
     fun `defaults of the tutti file`() {
-        Config.DEFAULTS.tuttiLevels shouldBe TuttiLevels(accompanimentDb = 0.0, beatDb = -3.0)
-        Config.DEFAULTS.beatEnabled.shouldBeFalse()
-        Config.DEFAULTS.playAlongPianoEnabled.shouldBeFalse()
+        ConfigFiles.DEFAULTS.tuttiLevels shouldBe TuttiLevels(accompanimentDb = 0.0, beatDb = -3.0)
+        ConfigFiles.DEFAULTS.beatEnabled.shouldBeFalse()
+        ConfigFiles.DEFAULTS.playAlongPianoEnabled.shouldBeFalse()
     }
 
     @Test
@@ -118,8 +118,8 @@ class ConfigTest {
     @Test
     fun `the SoundFont is MS Basic unless another one is set`() {
         Config().soundFontName shouldBe "MS Basic"
-        Config.DEFAULTS.soundFontName shouldBe "MS Basic"
-        val config = Config.DEFAULTS.overriddenBy(
+        ConfigFiles.DEFAULTS.soundFontName shouldBe "MS Basic"
+        val config = ConfigFiles.DEFAULTS.overriddenBy(
             load(
                 """
                 sound:
@@ -139,14 +139,14 @@ class ConfigTest {
 
     @Test
     fun `instruments can be the sounds in the score, for all parts or for one`() {
-        val allFromScore = Config.DEFAULTS.overriddenBy(instruments("fromScore"))
+        val allFromScore = ConfigFiles.DEFAULTS.overriddenBy(instruments("fromScore"))
         withClue("the sounds of the defaults no longer count") { allFromScore.sound!!.instruments!!.sound("Soprano").shouldBeNull() }
 
         val withAlto = allFromScore.overriddenBy(instruments("{Alto: 42}")).sound!!.instruments!!
         withAlto.sound("Alto") shouldBe Sound(42)
         withClue("the others stay as in the score") { withAlto.sound("Soprano").shouldBeNull() }
 
-        val one = Config.DEFAULTS.overriddenBy(instruments("{Alto: fromScore}")).sound!!.instruments!!
+        val one = ConfigFiles.DEFAULTS.overriddenBy(instruments("{Alto: fromScore}")).sound!!.instruments!!
         one.sound("Alto").shouldBeNull()
         one.sound("Soprano") shouldBe Sound.parse("Voice Oohs")
     }

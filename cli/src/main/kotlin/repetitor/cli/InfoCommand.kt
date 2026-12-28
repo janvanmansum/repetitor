@@ -22,6 +22,7 @@ import com.github.ajalt.clikt.parameters.types.path
 import kotlin.io.path.exists
 import kotlin.io.path.name
 import repetitor.core.config.Config
+import repetitor.core.config.ConfigFiles
 import repetitor.core.config.namingFragmentsFile
 import repetitor.core.edit.BeatTrack
 import repetitor.core.musescore.SoundFonts
@@ -38,7 +39,7 @@ class InfoCommand : CliktCommand(name = "info") {
 
     override fun run() {
         val score = Score.open(scorePath)
-        val config = Config.forScore(scorePath)
+        val config = ConfigFiles.forScore(scorePath)
         val planner = PracticePlanner(config)
         val sections = runCatching { planner.sections(score) }
 
@@ -54,7 +55,7 @@ class InfoCommand : CliktCommand(name = "info") {
     }
 
     private fun showFiles(config: Config) {
-        val configFile = Config.scoreConfigPath(scorePath)
+        val configFile = ConfigFiles.scoreConfigPath(scorePath)
         val soundFontProblem = runCatching { SoundFonts.check(config.soundFontName) }.exceptionOrNull()
         echo("Score:          ${scorePath.name}")
         echo("SoundFont:      ${config.soundFontName}${soundFontProblem?.let { "; ERROR: ${it.message}" }.orEmpty()}")

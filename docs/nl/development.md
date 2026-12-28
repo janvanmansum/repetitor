@@ -61,7 +61,7 @@ Voor dezelfde opmaak in de IDE importeer je het bestand daar. Beide staan in de 
 ## Structuur
 
 - `core`: alles behalve de commando's, zodat er later een GUI op gebouwd kan worden. De packages, onder `repetitor.core`:
-  - `config`: de instellingen voor een partituur (`Config`) en voor het programma (`Settings`), en het lezen ervan.
+  - `config`: de instellingen voor een partituur (`Config`, gelezen door `ConfigFiles`) en voor het programma (`Settings`).
   - `score`: de partituur lezen (`Score`), met daarin de muziek (`ScoreXml`) en de mixerinstellingen (`AudioSettings`).
   - `edit`: een kopie van de partituur wijzigen: het beatspoor en de meespelende piano (`BeatTrack`, `PlayAlongPianoTrack`),
     extra maten (`LeadMeasures`), `Tempo`, `Dynamics` en `Fragment`.

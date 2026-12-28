@@ -20,6 +20,7 @@ import kotlin.math.pow
 import repetitor.core.FragmentException
 import repetitor.core.RepetitorException
 import repetitor.core.config.Config
+import repetitor.core.config.ConfigFiles
 import repetitor.core.config.DynamicsConfig
 import repetitor.core.config.FragmentConfig
 import repetitor.core.config.FragmentOverride
@@ -27,6 +28,7 @@ import repetitor.core.config.Lead
 import repetitor.core.config.SectionConfig
 import repetitor.core.config.Speed
 import repetitor.core.config.TuttiDynamicsConfig
+import repetitor.core.config.TuttiFileConfig
 import repetitor.core.edit.BeatTrack
 import repetitor.core.edit.Conflict
 import repetitor.core.edit.Cut
@@ -147,7 +149,7 @@ class PracticePlanner(private val config: Config) {
      */
     fun sections(score: Score): List<Section> {
         val configured = config.sections.orEmpty()
-        val where = "'sections' in ${Config.scoreConfigPath(score.path).fileName} or ${Config.defaultsPath()}"
+        val where = "'sections' in ${ConfigFiles.scoreConfigPath(score.path).fileName} or ${ConfigFiles.defaultsPath()}"
         configured.forEach { (name, section) ->
             val size = section.size ?: throw RepetitorException("Section '$name' has no size; set it in $where")
             if (!(size > 0)) throw RepetitorException("Section '$name' has size $size; it must be more than 0")
@@ -246,8 +248,8 @@ class PracticePlanner(private val config: Config) {
         val files = partFiles(score, fragment)
         val onlyFor = fragment?.onlyFor
         if (asked.only.isEmpty() && onlyFor == null && fragment?.overrides.isNullOrEmpty()) return asked
-        val (tuttiNames, voiceNames) = onlyFor.orEmpty().partition { it.equals(TUTTI_LABEL, true) }
-        checkNames(score, voiceNames, listOfNotNull(fragment), "Fragment '${fragment?.name}': onlyFor: ", ", $TUTTI_LABEL")
+        val (tuttiNames, voiceNames) = onlyFor.orEmpty().partition { it.equals(TuttiFileConfig.LABEL, true) }
+        checkNames(score, voiceNames, listOfNotNull(fragment), "Fragment '${fragment?.name}': onlyFor: ", ", ${TuttiFileConfig.LABEL}")
         val allowed = if (onlyFor == null) files else find(files, voiceNames)
         val chosen = if (asked.only.isEmpty()) allowed else find(allowed, asked.only)
         val selected = if (asked.parts) chosen else emptyList()
@@ -329,11 +331,11 @@ class PracticePlanner(private val config: Config) {
         }
         val labels = voices.associateWith(::label)
         val duplicates = labels.values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys +
-                labels.values.filter { it.equals(TUTTI_LABEL, true) } // the tutti file has that label
+                labels.values.filter { it.equals(TuttiFileConfig.LABEL, true) } // the tutti file has that label
         if (duplicates.isNotEmpty()) {
             throw RepetitorException(
                 "Several voices get the label ${duplicates.joinToString()}. " +
-                        "Set 'labels:' in ${Config.scoreConfigPath(score.path)} (see 'repetitor init')."
+                        "Set 'labels:' in ${ConfigFiles.scoreConfigPath(score.path)} (see 'repetitor init')."
             )
         }
 
@@ -364,7 +366,7 @@ class PracticePlanner(private val config: Config) {
                 addAll(
                     files(
                         score, tuttiSpeeds, tuttiLead, fragment, Variant(
-                            TUTTI_LABEL,
+                            TuttiFileConfig.LABEL,
                             "all voices",
                             tuttiMix(score, sectionDb),
                             if (tuttiDynamics.changesScore) Dynamics.apply(score, tuttiDynamics, emptyList(), ::role) else null
@@ -448,9 +450,6 @@ class PracticePlanner(private val config: Config) {
     private fun beatSetting(on: Boolean, gainDb: Double) = if (on) TrackSetting(gainDb) else TrackSetting(mute = true)
 
     companion object {
-        /** The label of the tutti file, as in Stuk-TUTTI.mp3. */
-        const val TUTTI_LABEL = "TUTTI"
-
         /** "Soprano 2" -> "S2", "Mezzo Soprano" -> "MS". */
         fun abbreviate(name: String): String =
             name.split(' ', '-', '_').filter { it.isNotEmpty() }.joinToString("") { word ->

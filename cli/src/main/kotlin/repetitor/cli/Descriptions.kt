@@ -18,7 +18,7 @@ package repetitor.cli
 import repetitor.core.config.Config
 import repetitor.core.config.Lead
 import repetitor.core.config.sizeText
-import repetitor.core.edit.FillMeasures
+import repetitor.core.config.FillMeasures
 import repetitor.core.planning.PracticePlanner
 import repetitor.core.planning.Section
 import repetitor.core.score.Part

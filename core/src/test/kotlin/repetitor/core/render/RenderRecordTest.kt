@@ -29,6 +29,7 @@ import kotlin.io.path.readText
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import repetitor.core.config.Config
+import repetitor.core.config.ConfigFiles
 import repetitor.core.config.DynamicsConfig
 import repetitor.core.config.HighNotesConfig
 import repetitor.core.config.Instruments
@@ -67,7 +68,7 @@ class RenderRecordTest {
 
     @Test
     fun `render yml read as the score's settings gives the same settings`() {
-        val config = Config.DEFAULTS.overriddenBy(
+        val config = ConfigFiles.DEFAULTS.overriddenBy(
             Config(
                 part = PartFileConfig(
                     speeds = listOf("100%", "0.75").map(Speed::parse),
@@ -85,14 +86,14 @@ class RenderRecordTest {
         val used = RenderRecord.settingsUsed(config, score)
         val file = dir.resolve("copy.yml")
         Files.writeString(file, RenderRecord.text(scorePath, used, header()))
-        val reread = Config.load(file)!!
+        val reread = ConfigFiles.load(file)!!
         reread shouldBe used
-        withClue("copied, it renders the same") { RenderRecord.settingsUsed(Config.DEFAULTS.overriddenBy(reread), score) shouldBe used }
+        withClue("copied, it renders the same") { RenderRecord.settingsUsed(ConfigFiles.DEFAULTS.overriddenBy(reread), score) shouldBe used }
     }
 
     @Test
     fun `only the parts of the score are in it`() {
-        val used = RenderRecord.settingsUsed(Config.DEFAULTS, score)
+        val used = RenderRecord.settingsUsed(ConfigFiles.DEFAULTS, score)
         used.voices shouldBe listOf("Soprano", "Alto")
         used.labels.keys shouldBe setOf("Soprano", "Alto")
         used.sections!!.keys shouldBe setOf("sopranos", "altos")
@@ -104,14 +105,14 @@ class RenderRecordTest {
 
     private fun names() = rendered.listDirectoryEntries().map { it.name }.sorted()
 
-    private val other = Config.DEFAULTS.overriddenBy(Config(bitrate = 192))
+    private val other = ConfigFiles.DEFAULTS.overriddenBy(Config(bitrate = 192))
 
     @Test
     fun `every render with other settings gets a file, named after its time`() {
-        val first = write(Config.DEFAULTS, "2026-12-16T21:30:05+01:00")
+        val first = write(ConfigFiles.DEFAULTS, "2026-12-16T21:30:05+01:00")
         first shouldBe rendered.resolve("${score.baseName}-2026-12-16_213005.render.yml")
         val second = write(other, "2026-12-17T10:00:00+01:00")
-        val third = write(Config.DEFAULTS, "2026-12-18T10:00:00+01:00")
+        val third = write(ConfigFiles.DEFAULTS, "2026-12-18T10:00:00+01:00")
         names() shouldBe listOf(first, second, third).map { it.name }
         withClue("nothing next to the score") { dir.listDirectoryEntries("*.{mscz,yml}").map { it.name } shouldBe listOf(scorePath.name) }
     }
@@ -119,16 +120,16 @@ class RenderRecordTest {
     @Test
     fun `the same settings again replace the previous file`() {
         write(other, "2026-12-15T10:00:00+01:00")
-        write(Config.DEFAULTS, "2026-12-16T21:30:05+01:00")
-        val last = write(Config.DEFAULTS, "2026-12-17T10:00:00+01:00")
+        write(ConfigFiles.DEFAULTS, "2026-12-16T21:30:05+01:00")
+        val last = write(ConfigFiles.DEFAULTS, "2026-12-17T10:00:00+01:00")
         names() shouldBe listOf("${score.baseName}-2026-12-15_100000.render.yml", last.name)
         last.readText() shouldContain "2026-12-17T10:00"
     }
 
     @Test
     fun `the file of a score with a longer name is left alone`() {
-        val longer = write(Config.DEFAULTS, "2026-12-16T21:30:05+01:00", Files.copy(scorePath, dir.resolve("${score.baseName}-2.mscz")))
-        write(Config.DEFAULTS, "2026-12-17T10:00:00+01:00")
+        val longer = write(ConfigFiles.DEFAULTS, "2026-12-16T21:30:05+01:00", Files.copy(scorePath, dir.resolve("${score.baseName}-2.mscz")))
+        write(ConfigFiles.DEFAULTS, "2026-12-17T10:00:00+01:00")
         longer.shouldExist()
         names().size shouldBe 2
     }
@@ -136,9 +137,9 @@ class RenderRecordTest {
     @Test
     fun `two renders at the same time get a number, and the highest is the last`() {
         val at = "2026-12-16T21:30:05+01:00"
-        write(Config.DEFAULTS, at)
+        write(ConfigFiles.DEFAULTS, at)
         write(other, at)
-        write(Config.DEFAULTS, at)
+        write(ConfigFiles.DEFAULTS, at)
         names() shouldBe listOf("", "-2", "-3").map { "${score.baseName}-2026-12-16_213005$it.render.yml" }.sorted()
     }
 }

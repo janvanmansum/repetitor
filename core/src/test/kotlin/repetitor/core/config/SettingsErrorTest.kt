@@ -35,7 +35,7 @@ class SettingsErrorTest {
     /** The message for a file with this [text], without the path. */
     private fun message(text: String): String {
         Files.writeString(file, text)
-        return shouldThrow<RepetitorException> { Config.load(file) }.message!!.replace(file.toString(), "FILE")
+        return shouldThrow<RepetitorException> { ConfigFiles.load(file) }.message!!.replace(file.toString(), "FILE")
     }
 
     /** Only the explanation. */
@@ -130,7 +130,7 @@ class SettingsErrorTest {
     fun `an error in a fragment names the file`() {
         val score = dir.resolve("Piece.mscz")
         Files.writeString(file, "fragments: [{name: A, startBeat: 2}]")
-        val e = shouldThrow<RepetitorException> { namingFragmentsFile(score) { Config.load(file)!!.checkedFragments() } }
+        val e = shouldThrow<RepetitorException> { namingFragmentsFile(score) { ConfigFiles.load(file)!!.checkedFragments() } }
         e.message shouldBe "Error in $file:\n  Fragment 'A': startBeat needs startMeasure"
     }
 }

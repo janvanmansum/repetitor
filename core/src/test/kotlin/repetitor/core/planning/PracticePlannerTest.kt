@@ -27,6 +27,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import repetitor.core.RepetitorException
 import repetitor.core.config.Config
+import repetitor.core.config.ConfigFiles
 import repetitor.core.config.Instruments
 import repetitor.core.config.MixConfig
 import repetitor.core.config.PartFileConfig
@@ -44,7 +45,7 @@ class PracticePlannerTest {
     private val score = Score.open(testScore(dir))
 
     /** The defaults without sounds, so the tests of levels and files can compare whole mixes. */
-    private val noSounds = Config.DEFAULTS.copy(sound = null)
+    private val noSounds = ConfigFiles.DEFAULTS.copy(sound = null)
 
     @AfterTest
     fun cleanUp() {
@@ -201,7 +202,7 @@ class PracticePlannerTest {
                   - "Alto"
         """.trimIndent()
         )
-        val config = Config.DEFAULTS.overriddenBy(Config.load(file))
+        val config = ConfigFiles.DEFAULTS.overriddenBy(ConfigFiles.load(file))
         config.sections shouldBe mapOf("women" to SectionConfig(60.0, listOf("Soprano", "Alto")))
     }
 
@@ -222,7 +223,7 @@ class PracticePlannerTest {
         val score = Score.open(testScore(dir))
         val soprano = score.parts.first { it.name == "Soprano" }
         val alto = score.parts.first { it.name == "Alto" }
-        val config = Config.DEFAULTS.overriddenBy(
+        val config = ConfigFiles.DEFAULTS.overriddenBy(
             Config(
                 sound = SoundConfig(
                     instruments = Instruments(
@@ -248,7 +249,7 @@ class PracticePlannerTest {
 
     @Test
     fun `an unknown sound is reported before rendering`() {
-        val config = Config.DEFAULTS.overriddenBy(Config(sound = SoundConfig(instruments = Instruments(mapOf("Piano" to "Grand Pianola")))))
+        val config = ConfigFiles.DEFAULTS.overriddenBy(Config(sound = SoundConfig(instruments = Instruments(mapOf("Piano" to "Grand Pianola")))))
         shouldThrow<RepetitorException> { PracticePlanner(config).plan(Score.open(testScore(dir))) }
     }
 }

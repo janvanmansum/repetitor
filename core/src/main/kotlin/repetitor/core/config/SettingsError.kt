@@ -62,7 +62,7 @@ internal fun settingsError(path: Path, cause: Exception): RepetitorException {
 fun <T> namingFragmentsFile(score: Path, block: () -> T): T = try {
     block()
 } catch (e: FragmentException) {
-    throw RepetitorException("Error in ${Config.fragmentsPath(score)}:\n  ${e.message}", e)
+    throw RepetitorException("Error in ${ConfigFiles.fragmentsPath(score)}:\n  ${e.message}", e)
 }
 
 private fun describe(path: Path, text: String, mark: Mark?, message: String): String {

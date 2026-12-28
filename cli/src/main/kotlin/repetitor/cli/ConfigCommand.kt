@@ -22,7 +22,7 @@ import com.github.ajalt.clikt.parameters.options.option
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.exists
-import repetitor.core.config.Config
+import repetitor.core.config.ConfigFiles
 import repetitor.core.config.Settings
 import repetitor.core.musescore.MuseScore
 
@@ -35,10 +35,10 @@ class ConfigCommand : CliktCommand(name = "config") {
 
     override fun run() {
         val settingsPath = Settings.path()
-        val defaultsPath = Config.defaultsPath()
+        val defaultsPath = ConfigFiles.defaultsPath()
         if (init) {
             write(settingsPath, Settings.initialText())
-            write(defaultsPath, Config.DEFAULTS_TEXT)
+            write(defaultsPath, ConfigFiles.DEFAULTS_TEXT)
         }
         val settings = Settings.load(settingsPath)
         echo("Settings:        $settingsPath")
@@ -52,7 +52,7 @@ class ConfigCommand : CliktCommand(name = "config") {
     }
 
     private fun describeDefaultsFile(): String {
-        val path = Config.defaultsPath()
+        val path = ConfigFiles.defaultsPath()
         return if (path.exists()) path.toString() else "$path (not present; using defaults)"
     }
 
