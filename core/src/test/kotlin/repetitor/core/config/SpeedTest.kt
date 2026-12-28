@@ -32,8 +32,8 @@ import repetitor.core.RepetitorException
 import repetitor.core.edit.Tempo
 import repetitor.core.edit.length
 import repetitor.core.edit.scoreWithMeasures
-import repetitor.core.musescore.Renderer
 import repetitor.core.planning.PracticePlanner
+import repetitor.core.render.Renderer
 import repetitor.core.score.Score
 
 class SpeedTest {

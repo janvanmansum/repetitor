@@ -21,6 +21,7 @@ import java.nio.file.StandardCopyOption
 import kotlin.io.path.Path
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
+import repetitor.core.Os
 
 /**
  * MuseScore's own settings (MuseScore4.ini). The metronome is one of them: it is a setting of the program, not of a
@@ -40,10 +41,10 @@ object MuseScoreSettings {
      * MuseScore4.ini, if it exists. The places for Windows and macOS are where Qt keeps settings in an ini file;
      * they have not been checked on those systems.
      */
-    fun iniFile(): Path? = when (MuseScore.os) {
-        MuseScore.Companion.Os.LINUX -> linuxConfigHome().resolve("MuseScore").resolve(INI)
-        MuseScore.Companion.Os.MAC -> Path(home, "Library", "Preferences", "MuseScore", INI)
-        MuseScore.Companion.Os.WINDOWS -> Path(System.getenv("APPDATA") ?: home, "MuseScore", INI)
+    fun iniFile(): Path? = when (Os.current) {
+        Os.LINUX -> linuxConfigHome().resolve("MuseScore").resolve(INI)
+        Os.MAC -> Path(home, "Library", "Preferences", "MuseScore", INI)
+        Os.WINDOWS -> Path(System.getenv("APPDATA") ?: home, "MuseScore", INI)
     }.takeIf { it.isRegularFile() }
 
     /** The directory MuseScore 4 saves scores in by default: MuseScore4/Scores in the user's documents directory. */
@@ -66,7 +67,7 @@ object MuseScoreSettings {
     private fun documentsDir(): Path {
         val userDirs = linuxConfigHome().resolve(USER_DIRS)
         val fromFile =
-            if (MuseScore.os == MuseScore.Companion.Os.LINUX && userDirs.isRegularFile()) documentsDir(Files.readString(userDirs)) else null
+            if (Os.current == Os.LINUX && userDirs.isRegularFile()) documentsDir(Files.readString(userDirs)) else null
         return fromFile ?: Path(home, "Documents")
     }
 
@@ -90,14 +91,9 @@ object MuseScoreSettings {
         val section = lines.indexOfFirst { it.trim() == "[application]" }
         return if (section >= 0) {
             buildList {
-                addAll(lines.subList(0, section + 1))
-                add("${this@MuseScoreSettings.METRONOME}=false")
-                addAll(
-                    lines.subList(
-                        section + 1,
-                        lines.size
-                    )
-                )
+                addAll(lines.take(section + 1))
+                add("$METRONOME=false")
+                addAll(lines.drop(section + 1))
             }.joinToString("\n")
         } else {
             // The empty line gives the text a line break at the end.

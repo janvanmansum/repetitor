@@ -39,7 +39,6 @@ import repetitor.core.config.Config
 import repetitor.core.config.FragmentConfig
 import repetitor.core.musescore.ExportJob
 import repetitor.core.musescore.MuseScore
-import repetitor.core.musescore.Renderer
 import repetitor.core.planning.PracticePlanner
 import repetitor.core.planning.Variant
 import repetitor.core.score.Score

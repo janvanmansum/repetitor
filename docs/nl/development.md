@@ -65,11 +65,11 @@ Voor dezelfde opmaak in de IDE importeer je het bestand daar. Beide staan in de 
   - `score`: de partituur lezen (`Score`), met daarin de muziek (`ScoreXml`) en de mixerinstellingen (`AudioSettings`).
   - `edit`: een kopie van de partituur wijzigen: het beatspoor en de meespelende piano (`BeatTrack`, `PlayAlongPianoTrack`),
     extra maten (`LeadMeasures`), `Tempo`, `Dynamics` en `Fragment`.
-  - `musescore`: MuseScore vinden en aanroepen (`MuseScoreFinder`, `MuseScore`, `Renderer`), de instellingen en de SoundFonts
+  - `musescore`: MuseScore vinden en aanroepen (`MuseScoreFinder`, `MuseScore`), de instellingen en de SoundFonts
     ervan.
   - `planning`: bepalen welke bestanden welke mix krijgen (`PracticePlanner`), en het instellingenbestand dat `init` schrijft
     (`ScoreConfigFile`).
-  - `render`: de gebruikte instellingen bewaren (`RenderRecord`).
+  - `render`: de bestanden maken (`Renderer`) en de gebruikte instellingen bewaren (`RenderRecord`).
 - `cli`: de commando's (Clikt).
 
 ### Documentatie van de code

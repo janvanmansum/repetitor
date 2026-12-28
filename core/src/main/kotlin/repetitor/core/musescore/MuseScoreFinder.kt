@@ -23,13 +23,13 @@ import kotlin.io.path.isExecutable
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
+import repetitor.core.Os
 import repetitor.core.RepetitorException
 import repetitor.core.config.Settings
-import repetitor.core.musescore.MuseScore.Companion.Os
 
 /** Searches the MuseScore executable. The parameters are there for the tests: by default it searches this computer. */
 internal class MuseScoreFinder(
-    private val os: Os = MuseScore.os,
+    private val os: Os = Os.current,
     private val home: String = System.getProperty("user.home"),
     private val root: String = "/",
     private val env: (String) -> String? = { System.getenv(it) },

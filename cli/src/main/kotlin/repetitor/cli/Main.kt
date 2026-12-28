@@ -60,7 +60,6 @@ import repetitor.core.edit.BeatTrack
 import repetitor.core.edit.FillMeasures
 import repetitor.core.musescore.ExportListener
 import repetitor.core.musescore.MuseScore
-import repetitor.core.musescore.Renderer
 import repetitor.core.musescore.SoundFonts
 import repetitor.core.planning.PracticePlanner
 import repetitor.core.planning.Role
@@ -68,6 +67,7 @@ import repetitor.core.planning.ScoreConfigFile
 import repetitor.core.planning.Section
 import repetitor.core.planning.Variant
 import repetitor.core.render.RenderRecord
+import repetitor.core.render.Renderer
 import repetitor.core.score.Part
 import repetitor.core.score.Score
 

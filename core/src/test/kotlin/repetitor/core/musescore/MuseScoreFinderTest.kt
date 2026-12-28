@@ -27,8 +27,8 @@ import kotlin.io.path.createFile
 import kotlin.io.path.createParentDirectories
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import repetitor.core.Os
 import repetitor.core.RepetitorException
-import repetitor.core.musescore.MuseScore.Companion.Os
 
 /** Searches a temporary directory with empty files as executables, for each operating system on any of them. */
 class MuseScoreFinderTest {

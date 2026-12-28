@@ -65,10 +65,10 @@ formatting in the IDE, import the file there. Both are in the settings, under *E
   - `score`: reading the score (`Score`), with the music (`ScoreXml`) and the mixer settings (`AudioSettings`) in it.
   - `edit`: changing a copy of the score: the beat track and the doubling piano (`BeatTrack`, `PlayAlongPianoTrack`), extra
     measures (`LeadMeasures`), `Tempo`, `Dynamics` and `Fragment`.
-  - `musescore`: finding and calling MuseScore (`MuseScoreFinder`, `MuseScore`, `Renderer`), its settings and its SoundFonts.
+  - `musescore`: finding and calling MuseScore (`MuseScoreFinder`, `MuseScore`), its settings and its SoundFonts.
   - `planning`: deciding which files get which mix (`PracticePlanner`), and the settings file that `init` writes
     (`ScoreConfigFile`).
-  - `render`: keeping the settings that were used (`RenderRecord`).
+  - `render`: making the files (`Renderer`) and keeping the settings that were used (`RenderRecord`).
 - `cli`: the commands (Clikt).
 
 ### Documentation of the code

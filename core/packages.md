@@ -5,7 +5,8 @@ score for them, and having MuseScore export those. The score of the user is neve
 
 # Package repetitor.core
 
-What all the other packages use: the exceptions for errors that are shown to the user without a stack trace.
+What the other packages share: the exceptions for errors that are shown to the user without a stack trace, and which operating
+system this is.
 
 # Package repetitor.core.config
 
@@ -53,7 +54,9 @@ Deciding which files to make for a score, and what goes into each of them.
 
 # Package repetitor.core.render
 
-Keeping a record of a render.
+Making the files, and keeping a record of it.
 
-[RenderRecord][repetitor.core.render.RenderRecord] writes a file with all the settings that were used, and in its comments the
-command and the files that were made, so that the same files can be made again.
+[Renderer][repetitor.core.render.Renderer] writes a temporary score for every [Variant][repetitor.core.planning.Variant], and
+lets [MuseScore][repetitor.core.musescore.MuseScore] export them. [RenderRecord][repetitor.core.render.RenderRecord] writes a
+file with all the settings that were used, and in its comments the command and the files that were made, so that the same files
+can be made again.

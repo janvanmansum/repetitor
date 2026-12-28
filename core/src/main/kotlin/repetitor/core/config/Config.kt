@@ -27,6 +27,7 @@ import java.nio.file.Path
 import kotlin.io.path.Path
 import kotlin.io.path.name
 import repetitor.core.FragmentException
+import repetitor.core.Os
 import repetitor.core.RepetitorException
 import repetitor.core.edit.BeatTrack
 import repetitor.core.edit.DynamicsSettings
@@ -585,11 +586,10 @@ data class Config(
         /** The directory with settings.yml and score-defaults.yml. */
         fun configDir(): Path {
             val home = System.getProperty("user.home")
-            val os = System.getProperty("os.name").lowercase()
-            return when {
-                os.contains("win") -> Path(System.getenv("APPDATA") ?: home, "repetitor")
-                os.contains("mac") -> Path(home, "Library", "Application Support", "repetitor")
-                else -> Path(System.getenv("XDG_CONFIG_HOME") ?: "$home/.config", "repetitor")
+            return when (Os.current) {
+                Os.WINDOWS -> Path(System.getenv("APPDATA") ?: home, "repetitor")
+                Os.MAC -> Path(home, "Library", "Application Support", "repetitor")
+                Os.LINUX -> Path(System.getenv("XDG_CONFIG_HOME") ?: "$home/.config", "repetitor")
             }
         }
 
