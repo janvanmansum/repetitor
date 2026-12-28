@@ -27,6 +27,9 @@ import repetitor.core.edit.BeatTrack
 import repetitor.core.musescore.SoundFonts
 import repetitor.core.planning.PracticePlanner
 import repetitor.core.planning.Role
+import repetitor.core.planning.Section
+import repetitor.core.score.MixerTrack
+import repetitor.core.score.Part
 import repetitor.core.score.Score
 
 class InfoCommand : CliktCommand(name = "info") {
@@ -35,89 +38,97 @@ class InfoCommand : CliktCommand(name = "info") {
 
     override fun run() {
         val score = Score.open(scorePath)
-        val configFile = Config.scoreConfigPath(scorePath)
         val config = Config.forScore(scorePath)
         val planner = PracticePlanner(config)
-        val tracks = score.mixerTracks.groupBy { it.partId }
         val sections = runCatching { planner.sections(score) }
-        val sectionOf = sections.getOrNull().orEmpty().flatMap { s -> s.voices.map { it to s } }.toMap()
 
-        echo("Score:          ${scorePath.name}")
+        showFiles(config)
+        echo()
+        showParts(score, planner, sections.getOrNull().orEmpty())
+        echo()
+        echo("Sections:       ${sections.fold({ describeSections(it) }, { "ERROR: ${it.message}" })}")
+        showPiano(score, planner)
+        showConflicts(score, planner)
+        showFragments(score, config, planner)
+        showBeatTrack(score, config, planner)
+    }
+
+    private fun showFiles(config: Config) {
+        val configFile = Config.scoreConfigPath(scorePath)
         val soundFontProblem = runCatching { SoundFonts.check(config.soundFontName) }.exceptionOrNull()
+        echo("Score:          ${scorePath.name}")
         echo("SoundFont:      ${config.soundFontName}${soundFontProblem?.let { "; ERROR: ${it.message}" }.orEmpty()}")
         echo("Score settings: $configFile${if (configFile.exists()) "" else " (not present)"}")
-        echo()
+    }
+
+    /** A table with a line for each part. */
+    private fun showParts(score: Score, planner: PracticePlanner, sections: List<Section>) {
+        val tracks = score.mixerTracks.groupBy { it.partId }
+        val sectionOf = sections.flatMap { s -> s.voices.map { it to s } }.toMap()
         echo(
-            "%-4s  %-20s  %-13s  %-6s  %-18s  %8s  %7s  %-36s  %s".format(
-                "Id",
-                "Name",
-                "Role",
-                "Label",
-                "Section",
-                "Volume",
-                "Balance",
-                "Sound",
-                "Mixer"
-            )
+            "%-4s  %-20s  %-13s  %-6s  %-18s  %8s  %7s  %-36s  %s"
+                .format("Id", "Name", "Role", "Label", "Section", "Volume", "Balance", "Sound", "Mixer")
         )
         for (part in score.parts) {
             val role = planner.role(part)
             val track = tracks[part.id]?.firstOrNull()
-            val flags = listOfNotNull(
-                "mute".takeIf { track?.mute == true },
-                "solo (ignored)".takeIf { track?.solo == true },
-                "NO MIXER CHANNEL".takeIf { track == null },
-            ).joinToString(", ")
-            val sound = when {
-                track == null -> ""
-                else -> {
-                    val inScore = track.sound?.name ?: "default"
-                    val wanted = planner.sound(part)?.takeIf { role == Role.VOICE || role == Role.ACCOMPANIMENT }
-                    if (wanted == null || wanted == track.sound) inScore else "$wanted (score: $inScore)"
-                }
-            }
             echo(
                 "%-4s  %-20s  %-13s  %-6s  %-18s  %5.1f dB  %7.2f  %-36s  %s".format(
                     part.id, part.name, role.name.lowercase(),
                     if (role == Role.VOICE) planner.label(part) else "",
                     sectionOf[part]?.let { "%s %+.1f dB".format(it.name, it.gainDb) } ?: "",
-                    track?.volumeDb ?: 0.0, track?.balance ?: 0.0, sound, flags,
+                    track?.volumeDb ?: 0.0, track?.balance ?: 0.0, describeSound(part, track, planner), describeMixer(track),
                 )
             )
         }
-        echo()
-        echo("Sections:       ${sections.fold({ describeSections(it) }, { "ERROR: ${it.message}" })}")
-        val pianoSkipReason = planner.pianoSkipReason(score)
-        echo(
-            "Piano:          ${
-                if (pianoSkipReason == null) "added for ${
-                    planner.voices(score).joinToString { it.name }
-                }" else "not added: $pianoSkipReason"
-            }"
-        )
-        echo(
-            "Dynamics:       ${
-                describeConflicts(
-                    planner,
-                    score,
-                    planner.voices(score)
-                ).ifEmpty { "no voice is 2 or more levels softer than another" }
-            }"
-        )
+    }
+
+    /** The sound a part gets, and the one in the score when that is another. */
+    private fun describeSound(part: Part, track: MixerTrack?, planner: PracticePlanner): String {
+        if (track == null) return ""
+        val inScore = track.sound?.name ?: "default"
+        val wanted = planner.sound(part)?.takeIf { planner.role(part) in setOf(Role.VOICE, Role.ACCOMPANIMENT) }
+        return if (wanted == null || wanted == track.sound) inScore else "$wanted (score: $inScore)"
+    }
+
+    private fun describeMixer(track: MixerTrack?): String = listOfNotNull(
+        "mute".takeIf { track?.mute == true },
+        "solo (ignored)".takeIf { track?.solo == true },
+        "NO MIXER CHANNEL".takeIf { track == null },
+    ).joinToString(", ")
+
+    private fun showPiano(score: Score, planner: PracticePlanner) {
+        val skipReason = planner.pianoSkipReason(score)
+        val voices = planner.voices(score).joinToString { it.name }
+        echo("Piano:          ${if (skipReason == null) "added for $voices" else "not added: $skipReason"}")
+    }
+
+    private fun showConflicts(score: Score, planner: PracticePlanner) {
+        val conflicts = describeConflicts(planner, score, planner.voices(score))
+        echo("Dynamics:       ${conflicts.ifEmpty { "no voice is 2 or more levels softer than another" }}")
+    }
+
+    /** The fragments, each with what is wrong with it, if anything. */
+    private fun showFragments(score: Score, config: Config, planner: PracticePlanner) {
+        val everything = PracticePlanner.Selection(emptyList(), parts = true, tutti = true)
         for (fragment in namingFragmentsFile(scorePath) { config.checkedFragments() }) {
             val problem = runCatching {
-                planner.select(score, fragment, PracticePlanner.Selection(emptyList(), parts = true, tutti = true))
+                planner.select(score, fragment, everything)
                 planner.cut(score, fragment)
             }.exceptionOrNull()?.let { "; ERROR: ${it.message}" }.orEmpty()
             echo("Fragment:       ${fragment.name}: ${fragment.describe()}$problem")
         }
+    }
+
+    private fun showBeatTrack(score: Score, config: Config, planner: PracticePlanner) {
         val skipReason = planner.beatSkipReason(score)
-        echo("Beat track:     ${if (skipReason == null) "added to ${beatFiles(config)} (H = high, L = low, > = accent)" else "not added: $skipReason"}")
-        if (skipReason == null) {
-            val groups = config.beatGroups
-            for (meter in BeatTrack.meters(score)) {
-                echo("  %-6s %s".format(meter, BeatTrack.describe(BeatTrack.pattern(meter, groups))))
-            }
+        if (skipReason != null) {
+            echo("Beat track:     not added: $skipReason")
+            return
+        }
+        echo("Beat track:     added to ${beatFiles(config)} (H = high, L = low, > = accent)")
+        for (meter in BeatTrack.meters(score)) {
+            echo("  %-6s %s".format(meter, BeatTrack.describe(BeatTrack.pattern(meter, config.beatGroups))))
         }
     }
 }

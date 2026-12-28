@@ -20,16 +20,12 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.optional
-import com.github.ajalt.clikt.parameters.options.convert
+import com.github.ajalt.clikt.parameters.groups.provideDelegate
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.split
-import com.github.ajalt.clikt.parameters.options.switch
-import com.github.ajalt.clikt.parameters.types.choice
-import com.github.ajalt.clikt.parameters.types.double
-import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.path
 import java.nio.file.Files
 import java.nio.file.Path
@@ -37,16 +33,8 @@ import java.time.OffsetDateTime
 import kotlin.io.path.name
 import repetitor.core.RepetitorException
 import repetitor.core.config.Config
-import repetitor.core.config.DynamicsConfig
 import repetitor.core.config.FragmentConfig
-import repetitor.core.config.HighNotesConfig
-import repetitor.core.config.Instruments
-import repetitor.core.config.MixConfig
-import repetitor.core.config.PartFileConfig
 import repetitor.core.config.Settings
-import repetitor.core.config.SoundConfig
-import repetitor.core.config.Speed
-import repetitor.core.config.TuttiFileConfig
 import repetitor.core.config.namingFragmentsFile
 import repetitor.core.musescore.ExportListener
 import repetitor.core.musescore.MuseScore
@@ -89,88 +77,41 @@ class RenderCommand : CliktCommand(name = "render") {
     ).multiple()
     private val fragmentsOnly by option("--fragments-only", help = "Make only the fragments, not the whole score").flag()
     private val wholeOnly by option("--whole-only", help = "Make only the whole score, not the fragments").flag()
-    private val speeds by speedOption("--speed", "Speed of all files, e.g. 75% or 0.75; repeat for several speeds")
-    private val partSpeeds by speedOption("--part-speed", "Speed of the part files, instead of --speed; can be repeated")
-    private val tuttiSpeeds by speedOption("--tutti-speed", "Speed of the tutti file, instead of --speed; can be repeated")
-    private val partLeadIn by option("--part-lead-in-measures", help = "Measures added before the score in the part files").int()
-    private val partLeadOut by option("--part-lead-out-measures", help = "Measures added after the score in the part files").int()
-    private val tuttiLeadIn by option("--tutti-lead-in-measures", help = "Measures added before the score in the tutti file").int()
-    private val tuttiLeadOut by option("--tutti-lead-out-measures", help = "Measures added after the score in the tutti file").int()
-    private val partFill by option(
-        "--part-fill-incomplete-measures", help = "Fill up a pickup and a short last measure in the part files: " +
-                "only where measures are added (auto), or always"
-    ).choice("auto", "always")
-    private val tuttiFill by option(
-        "--tutti-fill-incomplete-measures", help = "Fill up a pickup and a short last measure in the tutti file: " +
-                "only where measures are added (auto), or always"
-    ).choice("auto", "always")
-    private val pan by option("--pan", help = "0..1: put the voice left and the other voices right").double()
-    private val focusDb by option("--focus-db", help = "Gain of the practiced voice in dB").double()
-    private val othersDb by option("--others-db", help = "Gain of the other voices in dB").double()
-    private val accompanimentDb by option("--accompaniment-db", help = "Gain of piano, wood blocks etc. in dB").double()
-    private val beat by option(help = "Add a beat track (wood blocks on every beat) to the part files, or not").switch(
-        "--beat" to true,
-        "--no-beat" to false
-    )
-    private val beatDb by option("--beat-db", help = "Gain of the beat track in dB").double()
-    private val piano by option(help = "Add a piano that plays along with the practiced voice, or not").switch(
-        "--piano" to true,
-        "--no-piano" to false
-    )
-    private val pianoDb by option("--piano-db", help = "Gain of the play-along piano in dB").double()
-    private val dynamicsRange by option("--dynamics-range", help = "Part files: move softer and louder dynamics to these levels, e.g. p-f")
-    private val others by option(
-        "--others", help = "Dynamics of the other voices in the file of a voice: as written, " +
-                "following that voice, or capped at its level"
-    ).choice("written", "follow", "cap")
-    private val capLevels by option("--cap-levels", help = "With --others cap: how many levels the others may be louder").int()
-    private val highNotesFrom by option(
-        "--high-notes-from", help = "Part files: the other voices softer in measures where they sing this note or higher, " +
-                "e.g. B4, and at least as loud as the voice; none: off"
-    )
-    private val highNotesLowerBy by option("--high-notes-lower-by", help = "With --high-notes-from: how many levels softer").int()
-    private val highNotesNotBelow by option("--high-notes-not-below", help = "With --high-notes-from: not softer than this level, e.g. mp")
-    private val pianoDynamics by option(help = "Play-along piano always mf, or with the dynamics of the voice")
-        .switch("--piano-steady" to "steady", "--piano-written" to "written")
-    private val scoreSounds by option("--score-sounds", help = "Use the sounds chosen in the score; ignore 'instruments' in the settings").flag()
-    private val soundFont by option(
-        "--sound-font", help = """SoundFont of all files: "${SoundFonts.BASIC}", or the file name without .sf2 or .sf3 """ +
-                "of one in MuseScore's SoundFonts directory"
-    )
-    private val bitrate by option("-b", "--bitrate", help = "MP3 bitrate in kbps").int()
+    private val settingOptions by SettingOptions()
     private val museScorePath by option("--musescore", help = "MuseScore executable")
     private val workDir by option("--keep-temp", help = "Keep the temporary scores and MuseScore's log in this directory").path()
     private val dryRun by option("-n", "--dry-run", help = "Only show what would be made").flag()
 
     override fun run() {
-        if (tuttiOnly && partsOnly) throw UsageError("Use either --parts-only or --tutti-only, not both")
-        if (parts.any {
-                it.equals(
-                    PracticePlanner.TUTTI_LABEL,
-                    true
-                )
-            }) throw UsageError("The tutti file is not a part; use --tutti-only instead of -p")
-        if (tuttiOnly && parts.isNotEmpty()) throw UsageError("Use either --parts or --tutti-only, not both")
-        if (wholeOnly && (fragmentsOnly || fragmentNames.isNotEmpty())) throw UsageError("Use either --whole-only or --fragment/--fragments-only, not both")
-        if (all && fragmentNames.isNotEmpty()) throw UsageError("Use --fragment with one score; with --all, use --fragments-only")
+        checkOptions()
         val settings = Settings.load().let { it.copy(musescore = museScorePath ?: it.musescore) }
         val out = outputDir ?: settings.outputPath
         echo("Output: ${out.toAbsolutePath().normalize()}")
-        val single = scorePath
-        if (!all) {
-            if (single == null) throw UsageError("Give a SCORE, or use --all for every score in the scores directory")
-            namingFragmentsFile(single) { renderScore(single, settings, out) }
-            return
-        }
-        if (single != null) throw UsageError("Give no SCORE with --all; the scores come from 'scoresDir' in ${Settings.path()}")
-        val scoresDir = settings.scoresPath
-        if (!Files.isDirectory(scoresDir)) throw RepetitorException("Scores directory $scoresDir does not exist; set 'scoresDir' in ${Settings.path()}")
-        val scores = Files.list(scoresDir).use { files ->
-            files.filter { Files.isRegularFile(it) && it.name.endsWith(".mscz") && !it.name.startsWith(".") }.sorted().toList()
-        }
-        if (scores.isEmpty()) throw RepetitorException("No scores (*.mscz) in $scoresDir")
-        echo("${scores.size} score(s) in $scoresDir")
+        if (all) renderAll(settings, out) else renderOne(settings, out)
+    }
 
+    /** Stops when options are combined that exclude each other. */
+    private fun checkOptions() {
+        if (tuttiOnly && partsOnly) throw UsageError("Use either --parts-only or --tutti-only, not both")
+        if (parts.any { it.equals(PracticePlanner.TUTTI_LABEL, true) }) {
+            throw UsageError("The tutti file is not a part; use --tutti-only instead of -p")
+        }
+        if (tuttiOnly && parts.isNotEmpty()) throw UsageError("Use either --parts or --tutti-only, not both")
+        if (wholeOnly && (fragmentsOnly || fragmentNames.isNotEmpty())) {
+            throw UsageError("Use either --whole-only or --fragment/--fragments-only, not both")
+        }
+        if (all && fragmentNames.isNotEmpty()) throw UsageError("Use --fragment with one score; with --all, use --fragments-only")
+    }
+
+    private fun renderOne(settings: Settings, out: Path) {
+        val score = scorePath ?: throw UsageError("Give a SCORE, or use --all for every score in the scores directory")
+        namingFragmentsFile(score) { renderScore(score, settings, out) }
+    }
+
+    /** Renders every score in the scores directory. When one fails, it goes on with the others, and fails at the end. */
+    private fun renderAll(settings: Settings, out: Path) {
+        if (scorePath != null) throw UsageError("Give no SCORE with --all; the scores come from 'scoresDir' in ${Settings.path()}")
+        val scores = findScores(settings.scoresPath)
         val failed = linkedMapOf<Path, String>()
         var skipped = 0
         for (score in scores) {
@@ -192,108 +133,64 @@ class RenderCommand : CliktCommand(name = "render") {
         }
     }
 
+    private fun findScores(scoresDir: Path): List<Path> {
+        if (!Files.isDirectory(scoresDir)) throw RepetitorException("Scores directory $scoresDir does not exist; set 'scoresDir' in ${Settings.path()}")
+        val scores = Files.list(scoresDir).use { files ->
+            files.filter { Files.isRegularFile(it) && it.name.endsWith(".mscz") && !it.name.startsWith(".") }.sorted().toList()
+        }
+        if (scores.isEmpty()) throw RepetitorException("No scores (*.mscz) in $scoresDir")
+        echo("${scores.size} score(s) in $scoresDir")
+        return scores
+    }
+
     /**
      * Shows what will be made for [scorePath] and, unless --dry-run, makes it and keeps the settings used.
      *
      * @return false if the score was skipped: with --all, a score with one voice (--tutti-only) or without fragments to make (--fragments-only)
      */
     private fun renderScore(scorePath: Path, settings: Settings, out: Path): Boolean {
-        val fromCommandLine = Config(
-            bitrate = bitrate,
-            sound = SoundConfig(font = soundFont, instruments = if (scoreSounds) Instruments.FROM_SCORE else null),
-            part = PartFileConfig(
-                speeds = partSpeeds.ifEmpty { speeds }.ifEmpty { null },
-                leadInMeasures = partLeadIn,
-                leadOutMeasures = partLeadOut,
-                fillIncompleteMeasures = partFill,
-                mix = MixConfig(
-                    focusDb = focusDb,
-                    otherVoicesDb = othersDb,
-                    accompanimentDb = accompanimentDb,
-                    pan = pan,
-                    beatDb = beatDb,
-                    pianoDb = pianoDb
-                ),
-                dynamics = DynamicsConfig(
-                    range = dynamicsRange,
-                    others = others,
-                    capLevels = capLevels,
-                    highNotes = HighNotesConfig(highNotesFrom, highNotesLowerBy, highNotesNotBelow).takeIf { it != HighNotesConfig() },
-                    piano = pianoDynamics
-                ),
-                piano = piano,
-                beat = beat,
-            ),
-            tutti = TuttiFileConfig(
-                speeds = tuttiSpeeds.ifEmpty { speeds }.ifEmpty { null },
-                leadInMeasures = tuttiLeadIn,
-                leadOutMeasures = tuttiLeadOut,
-                fillIncompleteMeasures = tuttiFill,
-            ),
-        )
-        val ownConfig = Config.forScore(scorePath)
-        val config = ownConfig.overriddenBy(fromCommandLine).copy(
-            fragments = ownConfig.fragments?.map { it.overriddenBy(fromCommandLine) }, // as used, also for the settings kept
-        )
+        val config = configFor(scorePath)
         val fragments = chooseFragments(config.checkedFragments())
         val whole = wholeOnly || !fragmentsOnly && fragmentNames.isEmpty() && config.wholeScore != false
         if (!whole && fragments.isEmpty()) {
-            if (!all) throw RepetitorException("No fragments in ${Config.scoreConfigPath(scorePath)}, so there is nothing to make")
-            echo("Skipped: no fragments")
-            return false
+            return skip("no fragments", "No fragments in ${Config.scoreConfigPath(scorePath)}, so there is nothing to make")
         }
         SoundFonts.check(config.soundFontName)
         val original = Score.open(scorePath)
         if (all && tuttiOnly && PracticePlanner(config).voices(original).size == 1) {
-            echo("Skipped: one voice, so there is no tutti file")
-            return false
+            return skip("one voice, so there is no tutti file")
         }
-        val asked = PracticePlanner.Selection(parts, parts = !tuttiOnly, tutti = !partsOnly && parts.isEmpty())
-        val selections = fragments.map { it to PracticePlanner(config).select(original, it, asked) }
-        val selectionOfWhole = if (whole) PracticePlanner(config).select(original, null, asked) else null
-        if (selectionOfWhole == null && selections.all { (_, selection) -> selection == null }) {
+        val chosen = chooseFiles(config, original, whole, fragments)
+        if (chosen.isEmpty) {
             val where = if (whole) "neither the whole score nor a chosen fragment" else "no fragment"
             val why = "$where has the files asked for (see 'onlyFor' and 'overrides')"
-            if (!all) throw RepetitorException("Nothing to make: $why")
-            echo("Skipped: $why")
-            return false
+            return skip(why, "Nothing to make: $why")
         }
         val score = PracticePlanner(config).prepare(original)
-        val settingsOfWhole = describeSettings(config, original)
-        settingsOfWhole.forEach(::echo)
-        val variants = mutableListOf<Variant>()
-        if (selectionOfWhole != null) variants += plan(config, score, null, selectionOfWhole, out)
-        for ((fragment, selection) in selections) {
-            echo("Fragment:    ${fragment.name}: ${fragment.describe()}${if (selection == null) "; skipped" else ""}")
-            if (selection == null) continue
-            val own = config.forFragment(fragment)
-            (describeSettings(own, original) - settingsOfWhole.toSet()).forEach(::echo)
-            variants += plan(own, PracticePlanner(own).prepare(original), fragment, selection, out)
+        val variants = planAll(config, original, score, chosen, out)
+        if (!dryRun) {
+            val museScore = findMuseScore(settings)
+            val used = RenderRecord.settingsUsed(config, original)
+            val files = export(museScore, config, score, variants, out)
+            keepSettings(scorePath, settings, used, museScore, out, files)
         }
-        if (dryRun) return true
-
-        val museScore = this.museScore ?: MuseScore.locate(settings.museScorePath).also {
-            this.museScore = it
-            it.metronomeWarning()?.let { warning -> echo("Warning: $warning", err = true) }
-        }
-        val used = RenderRecord.settingsUsed(config, original)
-        echo("Exporting ${variants.size} files with ${museScore.executable} ...")
-        val start = System.nanoTime()
-        val files = Renderer(museScore).render(score, variants, out, config.soundFontName, config.bitrate, workDir, progressLines)
-        echo("Done in %.1f s.".format((System.nanoTime() - start) / 1e9))
-
-        val now = OffsetDateTime.now()
-        val header = RenderRecord.Header(now, commandLine, VERSION, museScore.executable, out.toAbsolutePath().normalize(), files)
-        val record = RenderRecord.write(scorePath, RenderRecord.text(scorePath, used, header), now, settings.renderSettingsPath)
-        echo("Settings used: $record")
         return true
     }
 
-    /** A line for each file: the name when MuseScore starts on it, and the result when it is finished. */
-    private val progressLines = object : ExportListener {
-        override fun started(output: Path) = echo("Rendering ${output.name} ... ", trailingNewline = false)
+    /** The settings for [scorePath], with those of the command line over them, also in the fragments. */
+    private fun configFor(scorePath: Path): Config {
+        val fromCommandLine = settingOptions.toConfig()
+        val ownConfig = Config.forScore(scorePath)
+        return ownConfig.overriddenBy(fromCommandLine).copy(
+            fragments = ownConfig.fragments?.map { it.overriddenBy(fromCommandLine) }, // as used, also for the settings kept
+        )
+    }
 
-        override fun finished(output: Path, success: Boolean) = echo(if (success) "DONE" else "FAILED")
+    /** With --all, says [why] a score is skipped, and returns false; with one score, that is the [error]. */
+    private fun skip(why: String, error: String = why): Boolean {
+        if (!all) throw RepetitorException(error)
+        echo("Skipped: $why")
+        return false
     }
 
     private fun chooseFragments(fragments: List<FragmentConfig>): List<FragmentConfig> {
@@ -310,6 +207,38 @@ class RenderCommand : CliktCommand(name = "render") {
         val chosen = fragments.filter { f -> fragmentNames.any { it.trim().equals(f.name!!.trim(), true) } }
         // both the fragment and its files are named on the command line: that goes before its onlyFor
         return if (parts.isNotEmpty() || tuttiOnly) chosen.map { it.copy(onlyFor = null) } else chosen
+    }
+
+    /** The files to make of the whole score and of each fragment; null where there are none. */
+    private class ChosenFiles(val ofWhole: PracticePlanner.Selection?, val ofFragments: List<Pair<FragmentConfig, PracticePlanner.Selection?>>) {
+        val isEmpty: Boolean get() = ofWhole == null && ofFragments.all { (_, selection) -> selection == null }
+    }
+
+    private fun chooseFiles(config: Config, original: Score, whole: Boolean, fragments: List<FragmentConfig>): ChosenFiles {
+        val planner = PracticePlanner(config)
+        val asked = PracticePlanner.Selection(parts, parts = !tuttiOnly, tutti = !partsOnly && parts.isEmpty())
+        val ofFragments = fragments.map { it to planner.select(original, it, asked) }
+        return ChosenFiles(if (whole) planner.select(original, null, asked) else null, ofFragments)
+    }
+
+    /**
+     * Plans the [chosen] files, and shows them with their settings.
+     *
+     * @param score [original] with the parts that are added to it
+     */
+    private fun planAll(config: Config, original: Score, score: Score, chosen: ChosenFiles, out: Path): List<Variant> {
+        val settingsOfWhole = describeSettings(config, original)
+        settingsOfWhole.forEach(::echo)
+        val variants = mutableListOf<Variant>()
+        if (chosen.ofWhole != null) variants += plan(config, score, null, chosen.ofWhole, out)
+        for ((fragment, selection) in chosen.ofFragments) {
+            echo("Fragment:    ${fragment.name}: ${fragment.describe()}${if (selection == null) "; skipped" else ""}")
+            if (selection == null) continue
+            val own = config.forFragment(fragment)
+            (describeSettings(own, original) - settingsOfWhole.toSet()).forEach(::echo)
+            variants += plan(own, PracticePlanner(own).prepare(original), fragment, selection, out)
+        }
+        return variants
     }
 
     /** Plans the files in [selection] of [score], or of a [fragment] of it, and shows them. */
@@ -347,15 +276,35 @@ class RenderCommand : CliktCommand(name = "render") {
         )
     }
 
+    /** Searches MuseScore for the first score, and warns about its metronome then. */
+    private fun findMuseScore(settings: Settings): MuseScore = museScore ?: MuseScore.locate(settings.museScorePath).also {
+        museScore = it
+        it.metronomeWarning()?.let { warning -> echo("Warning: $warning", err = true) }
+    }
+
+    private fun export(museScore: MuseScore, config: Config, score: Score, variants: List<Variant>, out: Path): List<Path> {
+        echo("Exporting ${variants.size} files with ${museScore.executable} ...")
+        val start = System.nanoTime()
+        val files = Renderer(museScore).render(score, variants, out, config.soundFontName, config.bitrate, workDir, progressLines)
+        echo("Done in %.1f s.".format((System.nanoTime() - start) / 1e9))
+        return files
+    }
+
+    /** Keeps the settings [used] for the [files] of a score; see [RenderRecord]. */
+    private fun keepSettings(scorePath: Path, settings: Settings, used: Config, museScore: MuseScore, out: Path, files: List<Path>) {
+        val now = OffsetDateTime.now()
+        val header = RenderRecord.Header(now, commandLine, VERSION, museScore.executable, out.toAbsolutePath().normalize(), files)
+        val record = RenderRecord.write(scorePath, RenderRecord.text(scorePath, used, header), now, settings.renderSettingsPath)
+        echo("Settings used: $record")
+    }
+
+    /** A line for each file: the name when MuseScore starts on it, and the result when it is finished. */
+    private val progressLines = object : ExportListener {
+        override fun started(output: Path) = echo("Rendering ${output.name} ... ", trailingNewline = false)
+
+        override fun finished(output: Path, success: Boolean) = echo(if (success) "DONE" else "FAILED")
+    }
+
     /** Found at the first score that is exported, then used for the others. */
     private var museScore: MuseScore? = null
 }
-
-/** An option for a speed that can be given more than once. */
-private fun CliktCommand.speedOption(name: String, help: String) = option(name, help = help, metavar = "SPEED").convert {
-    try {
-        Speed.parse(it)
-    } catch (e: RepetitorException) {
-        fail(e.message!!)
-    }
-}.multiple()
