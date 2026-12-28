@@ -15,34 +15,6 @@
  */
 package repetitor.cli
 
-import repetitor.core.ExportListener
-import repetitor.core.namingFragmentsFile
-import repetitor.core.RepetitorException
-import repetitor.core.PartFileConfig
-import repetitor.core.BeatTrack
-import repetitor.core.Config
-import repetitor.core.DynamicsConfig
-import repetitor.core.FillMeasures
-import repetitor.core.FragmentConfig
-import repetitor.core.HighNotesConfig
-import repetitor.core.Instruments
-import repetitor.core.Lead
-import repetitor.core.MixConfig
-import repetitor.core.MuseScore
-import repetitor.core.PracticePlanner
-import repetitor.core.RenderRecord
-import repetitor.core.Renderer
-import repetitor.core.Role
-import repetitor.core.Score
-import repetitor.core.ScoreConfigFile
-import repetitor.core.Section
-import repetitor.core.Settings
-import repetitor.core.SoundConfig
-import repetitor.core.SoundFonts
-import repetitor.core.Speed
-import repetitor.core.TuttiFileConfig
-import repetitor.core.Variant
-import repetitor.core.sizeText
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
@@ -69,6 +41,35 @@ import kotlin.io.path.Path
 import kotlin.io.path.exists
 import kotlin.io.path.name
 import kotlin.system.exitProcess
+import repetitor.core.RepetitorException
+import repetitor.core.config.Config
+import repetitor.core.config.DynamicsConfig
+import repetitor.core.config.FragmentConfig
+import repetitor.core.config.HighNotesConfig
+import repetitor.core.config.Instruments
+import repetitor.core.config.Lead
+import repetitor.core.config.MixConfig
+import repetitor.core.config.PartFileConfig
+import repetitor.core.config.Settings
+import repetitor.core.config.SoundConfig
+import repetitor.core.config.Speed
+import repetitor.core.config.TuttiFileConfig
+import repetitor.core.config.namingFragmentsFile
+import repetitor.core.config.sizeText
+import repetitor.core.edit.BeatTrack
+import repetitor.core.edit.FillMeasures
+import repetitor.core.musescore.ExportListener
+import repetitor.core.musescore.MuseScore
+import repetitor.core.musescore.Renderer
+import repetitor.core.musescore.SoundFonts
+import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.Role
+import repetitor.core.planning.ScoreConfigFile
+import repetitor.core.planning.Section
+import repetitor.core.planning.Variant
+import repetitor.core.render.RenderRecord
+import repetitor.core.score.Part
+import repetitor.core.score.Score
 
 /** An error in a settings file already starts with "Error in". */
 private fun errorText(message: String) = if (message.startsWith("Error in ")) message else "Error: $message"
@@ -560,7 +561,7 @@ private fun CliktCommand.confirm(question: String): Boolean {
 }
 
 /** "Soprano: measures 3-5 (p against Bass f); Alto: ..." for the voices that may be drowned out. */
-private fun describeConflicts(planner: PracticePlanner, score: Score, voices: List<repetitor.core.Part>): String =
+private fun describeConflicts(planner: PracticePlanner, score: Score, voices: List<Part>): String =
     voices.flatMap { planner.conflicts(score, it) }.joinToString("\n                ")
 
 /** "sopranos 12 (Soprano -0.6 dB, Mezzo-soprano -0.6 dB), altos 8 (Alto -2.0 dB)". */

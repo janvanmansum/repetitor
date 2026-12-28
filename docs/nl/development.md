@@ -60,8 +60,16 @@ Voor dezelfde opmaak in de IDE importeer je het bestand daar. Beide staan in de 
 
 ## Structuur
 
-- `core`: partituur lezen (`Score`), met de muziek (`ScoreXml`) en de mixerinstellingen (`AudioSettings`) daarin, bepalen welke bestanden met welke mix (`PracticePlanner`), instellingen
-  (`Config`), beatspoor en meespelende piano maken (`BeatTrack`, `PlayAlongPianoTrack`, met `ScoreEdit`), fragmenten (`Fragment`), dynamiek (`Dynamics`), MuseScore zoeken en aanroepen (`MuseScore`, `Renderer`). Hierop kan later een GUI worden gebouwd.
+- `core`: alles behalve de commando's, zodat er later een GUI op gebouwd kan worden. De packages, onder `repetitor.core`:
+  - `config`: de instellingen voor een partituur (`Config`) en voor het programma (`Settings`), en het lezen ervan.
+  - `score`: de partituur lezen (`Score`), met daarin de muziek (`ScoreXml`) en de mixerinstellingen (`AudioSettings`).
+  - `edit`: een kopie van de partituur wijzigen: het beatspoor en de meespelende piano (`BeatTrack`, `PlayAlongPianoTrack`),
+    extra maten (`LeadMeasures`), `Tempo`, `Dynamics` en `Fragment`.
+  - `musescore`: MuseScore vinden en aanroepen (`MuseScoreFinder`, `MuseScore`, `Renderer`), de instellingen en de SoundFonts
+    ervan.
+  - `planning`: bepalen welke bestanden welke mix krijgen (`PracticePlanner`), en het instellingenbestand dat `init` schrijft
+    (`ScoreConfigFile`).
+  - `render`: de gebruikte instellingen bewaren (`RenderRecord`).
 - `cli`: de commando's (Clikt).
 
 ## Documentatie
