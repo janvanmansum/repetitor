@@ -57,32 +57,33 @@ dependencies {
     "integrationTestImplementation"(kotlin("test-junit5"))
 }
 
-tasks.check { dependsOn("integrationTestClasses", "diagramsClasses") }
+tasks.check { dependsOn("integrationTestClasses") }
 
-// --- A class diagram of each package, in the documentation that Dokka makes ---
-
-val diagrams: SourceSet by sourceSets.creating {
-    compileClasspath += sourceSets.main.get().output
-    runtimeClasspath += sourceSets.main.get().output
-}
-
-dependencies {
-    "diagramsImplementation"(kotlin("reflect"))
-}
-
-configurations.named("diagramsRuntimeOnly") { extendsFrom(configurations.implementation.get()) }
-
-val classDiagrams by tasks.registering(JavaExec::class) {
-    description = "Writes a class diagram of each package, from the compiled classes."
-    val classes = tasks.compileKotlin.flatMap { it.destinationDirectory }
-    val target = layout.buildDirectory.file("class-diagrams/packages.md")
-    inputs.dir(classes)
-    outputs.file(target)
-    classpath = diagrams.runtimeClasspath
-    mainClass = "repetitor.diagrams.ClassDiagramsKt"
-    argumentProviders.add { listOf(classes.get().asFile.path, target.get().asFile.path) }
-}
-
+// The descriptions of the packages, in the documentation that Dokka makes.
 dokka {
-    dokkaSourceSets.main { includes.from(classDiagrams) }
+    dokkaSourceSets.main { includes.from("packages.md") }
 }
+
+val checkPackageDescriptions by tasks.registering {
+    group = "verification"
+    description = "Fails if a package has no description in packages.md, or a description there is not of a package."
+    val sources = sourceSets.main.get().kotlin.asFileTree.matching { include("**/*.kt") }
+    val descriptions = file("packages.md")
+    val stamp = layout.buildDirectory.file("package-descriptions/checked.txt")
+    inputs.files(sources).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(descriptions)
+    outputs.file(stamp)
+    doLast {
+        val packages = sources.mapNotNull { file -> file.useLines { lines -> lines.firstOrNull { it.startsWith("package ") } } }
+            .map { it.removePrefix("package ").trim() }.toSet()
+        // The name of each package in the file, with the text below it.
+        val described = descriptions.readText().split(Regex("^# ", RegexOption.MULTILINE)).filter { it.startsWith("Package ") }
+            .associate { it.lineSequence().first().removePrefix("Package ").trim() to it.substringAfter("\n", "").trim() }
+        val problems = (packages - described.filterValues { it.isNotEmpty() }.keys).sorted().map { "Package $it has no description" } +
+                (described.keys - packages).sorted().map { "There is no package $it" }
+        if (problems.isNotEmpty()) throw GradleException("Wrong in $descriptions:\n" + problems.joinToString("\n") { "  $it" })
+        stamp.get().asFile.writeText("")
+    }
+}
+
+tasks.check { dependsOn(checkPackageDescriptions) }

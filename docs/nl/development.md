@@ -74,17 +74,15 @@ Voor dezelfde opmaak in de IDE importeer je het bestand daar. Beide staan in de 
 
 ### Documentatie van de code
 
-[Dokka]({{ dokka_url }}){:target=_blank} maakt webpagina's van het commentaar in de code, met een klassendiagram van elke
-package in `core`:
+[Dokka]({{ dokka_url }}){:target=_blank} maakt webpagina's van het commentaar in de code:
 
 ```bash
 # In build/dokka/html/index.html
 ./gradlew dokkaGenerate
 ```
 
-De diagrammen worden door `core/src/diagrams` gemaakt van de gecompileerde klassen, en zijn dus altijd actueel. Ze tonen de
-klassen die niet private zijn, met hun properties. Een pijl gaat van een klasse naar de klasse van een van haar properties;
-een open pijlpunt wijst naar de klasse of interface waarvan een klasse is afgeleid.
+De beschrijvingen van de packages in `core` staan in `core/packages.md`. `./gradlew build` stopt als er bij een package een
+ontbreekt, of als er een is voor een package die niet bestaat.
 
 ## Documentatie
 
