@@ -19,7 +19,7 @@ import repetitor.core.config.Config
 import repetitor.core.config.Lead
 import repetitor.core.config.sizeText
 import repetitor.core.config.FillMeasures
-import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.PracticeFilePlanner
 import repetitor.core.planning.Section
 import repetitor.core.score.Part
 import repetitor.core.score.Score
@@ -30,7 +30,7 @@ internal fun describeSections(sections: List<Section>): String = sections.joinTo
 }
 
 /** "Soprano: measures 3-5 (p against Bass f); Alto: ..." for the voices that may be drowned out. */
-internal fun describeConflicts(planner: PracticePlanner, score: Score, voices: List<Part>): String =
+internal fun describeConflicts(planner: PracticeFilePlanner, score: Score, voices: List<Part>): String =
     voices.flatMap { planner.conflicts(score, it) }.joinToString("\n                ")
 
 /** "the part files", "the tutti file" or "the part files and the tutti file". */

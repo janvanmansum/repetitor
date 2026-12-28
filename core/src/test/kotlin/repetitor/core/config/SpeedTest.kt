@@ -32,7 +32,7 @@ import repetitor.core.RepetitorException
 import repetitor.core.edit.Tempo
 import repetitor.core.edit.length
 import repetitor.core.edit.scoreWithMeasures
-import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.PracticeFilePlanner
 import repetitor.core.render.Renderer
 import repetitor.core.score.Score
 
@@ -106,7 +106,7 @@ class SpeedTest {
         e.message shouldContain "Stuk.repetitor.yml"
         e.message!!.lines()[1] shouldEndWith "did you mean 70%?"
         shouldThrow<RepetitorException> {
-            PracticePlanner(
+            PracticeFilePlanner(
                 ConfigFiles.DEFAULTS.overriddenBy(
                     load(
                         """
@@ -218,11 +218,11 @@ class SpeedTest {
                 tutti = TuttiFileConfig(speeds = speeds("50%")),
             )
         )
-        val variants = PracticePlanner(config).plan(score)
+        val variants = PracticeFilePlanner(config).plan(score)
         variants.map { Renderer.outputFile(score, it, dir).name } shouldBe
                 listOf("Measures-S1.mp3", "Measures-S1_75pc.mp3", "Measures-P.mp3", "Measures-P_75pc.mp3", "Measures-TUTTI_50pc.mp3")
         variants.map { tags(it.score ?: score, "tempo").single() } shouldBe listOf("2", "1.5", "2", "1.5", "1")
         variants[1].mix shouldBe variants[0].mix
-        PracticePlanner(config).plan(score, only = listOf("P"), tutti = false).map { it.fileLabel } shouldBe listOf("P", "P_75pc")
+        PracticeFilePlanner(config).plan(score, only = listOf("P"), tutti = false).map { it.fileLabel } shouldBe listOf("P", "P_75pc")
     }
 }

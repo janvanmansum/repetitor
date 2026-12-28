@@ -33,7 +33,7 @@ import repetitor.core.config.PartFileConfig
 import repetitor.core.config.SectionConfig
 import repetitor.core.config.TuttiFileConfig
 import repetitor.core.config.TuttiMixConfig
-import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.PracticeFilePlanner
 import repetitor.core.score.Role
 import repetitor.core.score.Score
 import repetitor.core.score.TrackSetting
@@ -115,13 +115,13 @@ class BeatTrackTest {
     @Test
     fun `planner adds the beat only when enabled and there are no own wood blocks`() {
         val score = Score.open(scoreWithMeasures(dir))
-        PracticePlanner(ConfigFiles.DEFAULTS).beatSkipReason(score) shouldBe "off"
+        PracticeFilePlanner(ConfigFiles.DEFAULTS).beatSkipReason(score) shouldBe "off"
         val on = ConfigFiles.DEFAULTS.overriddenBy(Config(part = PartFileConfig(beat = true)))
-        val prepared = PracticePlanner(on).prepare(score)
-        PracticePlanner(on).role(prepared.parts.last()) shouldBe Role.BEAT
-        withClue("not added twice") { PracticePlanner(on).prepare(prepared) shouldBe prepared }
+        val prepared = PracticeFilePlanner(on).prepare(score)
+        PracticeFilePlanner(on).role(prepared.parts.last()) shouldBe Role.BEAT
+        withClue("not added twice") { PracticeFilePlanner(on).prepare(prepared) shouldBe prepared }
 
-        val variant = PracticePlanner(on).plan(prepared, tutti = false).first()
+        val variant = PracticeFilePlanner(on).plan(prepared, tutti = false).first()
         variant.mix.getValue("3") shouldBe TrackSetting(ConfigFiles.DEFAULT_MIX.beatDb!!)
     }
 
@@ -137,7 +137,7 @@ class BeatTrackTest {
                     tutti = TuttiFileConfig(beat = tutti, mix = TuttiMixConfig(beatDb = -10.0)),
                 )
             )
-            val planner = PracticePlanner(config)
+            val planner = PracticeFilePlanner(config)
             val prepared = planner.prepare(score)
             val beat = prepared.parts.single { planner.role(it) == Role.BEAT }
             return planner.plan(prepared).map { it.mix.getValue(beat.id) } // S1, P, TUTTI

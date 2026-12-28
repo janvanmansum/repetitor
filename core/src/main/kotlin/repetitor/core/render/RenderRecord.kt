@@ -46,7 +46,7 @@ import repetitor.core.config.SoundConfig
 import repetitor.core.config.TuttiDynamicsConfig
 import repetitor.core.config.TuttiFileConfig
 import repetitor.core.edit.BeatTrack
-import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.PracticeFilePlanner
 import repetitor.core.score.Role
 import repetitor.core.score.Score
 import repetitor.core.score.Sound
@@ -86,7 +86,7 @@ object RenderRecord {
      * limited to its parts, so that it gives the same files when used as the score's settings file.
      */
     fun settingsUsed(config: Config, score: Score): Config {
-        val planner = PracticePlanner(config)
+        val planner = PracticeFilePlanner(config)
         val voices = planner.voices(score)
         val names = score.parts.map { it.name }.toSet()
         val withSound = score.parts.filter { planner.role(it) == Role.VOICE || planner.role(it) == Role.ACCOMPANIMENT }

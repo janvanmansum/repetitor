@@ -26,7 +26,7 @@ import repetitor.core.config.ConfigFiles
 import repetitor.core.config.namingFragmentsFile
 import repetitor.core.edit.BeatTrack
 import repetitor.core.musescore.SoundFonts
-import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.PracticeFilePlanner
 import repetitor.core.planning.Section
 import repetitor.core.score.MixerTrack
 import repetitor.core.score.Part
@@ -40,7 +40,7 @@ class InfoCommand : CliktCommand(name = "info") {
     override fun run() {
         val score = Score.open(scorePath)
         val config = ConfigFiles.forScore(scorePath)
-        val planner = PracticePlanner(config)
+        val planner = PracticeFilePlanner(config)
         val sections = runCatching { planner.sections(score) }
 
         showFiles(config)
@@ -63,7 +63,7 @@ class InfoCommand : CliktCommand(name = "info") {
     }
 
     /** A table with a line for each part. */
-    private fun showParts(score: Score, planner: PracticePlanner, sections: List<Section>) {
+    private fun showParts(score: Score, planner: PracticeFilePlanner, sections: List<Section>) {
         val tracks = score.mixerTracks.groupBy { it.partId }
         val sectionOf = sections.flatMap { s -> s.voices.map { it to s } }.toMap()
         echo(
@@ -85,7 +85,7 @@ class InfoCommand : CliktCommand(name = "info") {
     }
 
     /** The sound a part gets, and the one in the score when that is another. */
-    private fun describeSound(part: Part, track: MixerTrack?, planner: PracticePlanner): String {
+    private fun describeSound(part: Part, track: MixerTrack?, planner: PracticeFilePlanner): String {
         if (track == null) return ""
         val inScore = track.sound?.name ?: "default"
         val wanted = planner.sound(part)?.takeIf { planner.role(part) in setOf(Role.VOICE, Role.ACCOMPANIMENT) }
@@ -98,20 +98,20 @@ class InfoCommand : CliktCommand(name = "info") {
         "NO MIXER CHANNEL".takeIf { track == null },
     ).joinToString(", ")
 
-    private fun showPiano(score: Score, planner: PracticePlanner) {
+    private fun showPiano(score: Score, planner: PracticeFilePlanner) {
         val skipReason = planner.pianoSkipReason(score)
         val voices = planner.voices(score).joinToString { it.name }
         echo("Piano:          ${if (skipReason == null) "added for $voices" else "not added: $skipReason"}")
     }
 
-    private fun showConflicts(score: Score, planner: PracticePlanner) {
+    private fun showConflicts(score: Score, planner: PracticeFilePlanner) {
         val conflicts = describeConflicts(planner, score, planner.voices(score))
         echo("Dynamics:       ${conflicts.ifEmpty { "no voice is 2 or more levels softer than another" }}")
     }
 
     /** The fragments, each with what is wrong with it, if anything. */
-    private fun showFragments(score: Score, config: Config, planner: PracticePlanner) {
-        val everything = PracticePlanner.Selection(emptyList(), parts = true, tutti = true)
+    private fun showFragments(score: Score, config: Config, planner: PracticeFilePlanner) {
+        val everything = PracticeFilePlanner.Selection(emptyList(), parts = true, tutti = true)
         for (fragment in namingFragmentsFile(scorePath) { config.checkedFragments() }) {
             val problem = runCatching {
                 planner.select(score, fragment, everything)
@@ -121,7 +121,7 @@ class InfoCommand : CliktCommand(name = "info") {
         }
     }
 
-    private fun showBeatTrack(score: Score, config: Config, planner: PracticePlanner) {
+    private fun showBeatTrack(score: Score, config: Config, planner: PracticeFilePlanner) {
         val skipReason = planner.beatSkipReason(score)
         if (skipReason != null) {
             echo("Beat track:     not added: $skipReason")

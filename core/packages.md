@@ -55,8 +55,10 @@ runs it, with a [JobFile][repetitor.core.musescore.JobFile] that lists what to e
 
 Deciding which files to make for a score, and what goes into each of them.
 
-[PracticePlanner][repetitor.core.planning.PracticePlanner] gives every part a role, and makes a
-[Variant][repetitor.core.planning.Variant] for each file: its label, its mix, and its own version of the score.
+[PracticeFilePlanner][repetitor.core.planning.PracticeFilePlanner] makes a [Variant][repetitor.core.planning.Variant] for each
+file: its label, its mix, and its own version of the score. The sections of the choir and the voices that a fragment treats
+differently are worked out by classes of their own.
+
 [ScoreConfigFile][repetitor.core.planning.ScoreConfigFile] writes the settings file that `repetitor init` puts next to a score.
 
 # Package repetitor.core.render

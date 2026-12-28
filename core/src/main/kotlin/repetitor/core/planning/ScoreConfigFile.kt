@@ -47,7 +47,7 @@ object ScoreConfigFile {
      * hold for every score are comments, so that a later change of the defaults still counts.
      */
     fun text(score: Score, config: Config): String {
-        val planner = PracticePlanner(config)
+        val planner = PracticeFilePlanner(config)
         val voices = planner.voices(score)
         val others = score.parts.filter { planner.role(it) != Role.VOICE }
         val withSound = score.parts.filter { planner.role(it) == Role.VOICE || planner.role(it) == Role.ACCOMPANIMENT }

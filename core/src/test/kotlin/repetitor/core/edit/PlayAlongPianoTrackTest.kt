@@ -28,7 +28,7 @@ import repetitor.core.config.ConfigFiles
 import repetitor.core.config.MixConfig
 import repetitor.core.config.PartFileConfig
 import repetitor.core.config.SectionConfig
-import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.PracticeFilePlanner
 import repetitor.core.score.Role
 import repetitor.core.score.Score
 import repetitor.core.score.TrackSetting
@@ -76,7 +76,7 @@ class PlayAlongPianoTrackTest {
                 sections = ConfigFiles.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
             )
         )
-        val planner = PracticePlanner(config)
+        val planner = PracticeFilePlanner(config)
         val score = planner.prepare(Score.open(scoreWithMeasures(dir)))
         val pianos = score.parts.filter { planner.role(it) == Role.PIANO }
         pianos.map { it.name } shouldBe listOf("Piano: Soprano", "Piano: Piano")

@@ -32,7 +32,7 @@ import repetitor.core.config.PartFileConfig
 import repetitor.core.config.SectionConfig
 import repetitor.core.config.Speed
 import repetitor.core.config.TuttiFileConfig
-import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.PracticeFilePlanner
 import repetitor.core.score.Score
 import repetitor.core.score.ScoreXml
 import repetitor.core.score.childText
@@ -152,14 +152,14 @@ class LeadMeasuresTest {
                 tutti = TuttiFileConfig(leadOutMeasures = 2),
             )
         )
-        val variants = PracticePlanner(config).plan(score)
+        val variants = PracticeFilePlanner(config).plan(score)
         variants.map { staves(it.score!!).first().size } shouldBe listOf(5, 5, 5)
         lengths(staves(variants.first().score!!).first()) shouldBe listOf("", "1/2", "1/4", "", "")
         lengths(staves(variants.last().score!!).first()) shouldBe listOf("1/4", "", "", "", "")
-        PracticePlanner(ConfigFiles.DEFAULTS).lead shouldBe Lead(0, 0)
+        PracticeFilePlanner(ConfigFiles.DEFAULTS).lead shouldBe Lead(0, 0)
         val negative = config.overriddenBy(Config(part = PartFileConfig(leadInMeasures = -1)))
-        shouldThrow<RepetitorException> { PracticePlanner(negative) }
-        PracticePlanner(config.overriddenBy(Config(part = PartFileConfig(fillIncompleteMeasures = "always")))).lead.fill shouldBe FillMeasures.ALWAYS
-        shouldThrow<RepetitorException> { PracticePlanner(config.overriddenBy(Config(part = PartFileConfig(fillIncompleteMeasures = "no")))) }
+        shouldThrow<RepetitorException> { PracticeFilePlanner(negative) }
+        PracticeFilePlanner(config.overriddenBy(Config(part = PartFileConfig(fillIncompleteMeasures = "always")))).lead.fill shouldBe FillMeasures.ALWAYS
+        shouldThrow<RepetitorException> { PracticeFilePlanner(config.overriddenBy(Config(part = PartFileConfig(fillIncompleteMeasures = "no")))) }
     }
 }

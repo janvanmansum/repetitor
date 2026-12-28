@@ -41,7 +41,7 @@ import repetitor.core.config.namingFragmentsFile
 import repetitor.core.musescore.ExportListener
 import repetitor.core.musescore.MuseScore
 import repetitor.core.musescore.SoundFonts
-import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.PracticeFilePlanner
 import repetitor.core.planning.Variant
 import repetitor.core.render.RenderRecord
 import repetitor.core.render.Renderer
@@ -159,7 +159,7 @@ class RenderCommand : CliktCommand(name = "render") {
         }
         SoundFonts.check(config.soundFontName)
         val original = Score.open(scorePath)
-        if (all && tuttiOnly && PracticePlanner(config).voices(original).size == 1) {
+        if (all && tuttiOnly && PracticeFilePlanner(config).voices(original).size == 1) {
             return skip("one voice, so there is no tutti file")
         }
         val chosen = chooseFiles(config, original, whole, fragments)
@@ -168,7 +168,7 @@ class RenderCommand : CliktCommand(name = "render") {
             val why = "$where has the files asked for (see 'onlyFor' and 'overrides')"
             return skip(why, "Nothing to make: $why")
         }
-        val score = PracticePlanner(config).prepare(original)
+        val score = PracticeFilePlanner(config).prepare(original)
         val variants = planAll(config, original, score, chosen, out)
         if (!dryRun) {
             val museScore = findMuseScore(settings)
@@ -212,13 +212,16 @@ class RenderCommand : CliktCommand(name = "render") {
     }
 
     /** The files to make of the whole score and of each fragment; null where there are none. */
-    private class ChosenFiles(val ofWhole: PracticePlanner.Selection?, val ofFragments: List<Pair<FragmentConfig, PracticePlanner.Selection?>>) {
+    private class ChosenFiles(
+        val ofWhole: PracticeFilePlanner.Selection?,
+        val ofFragments: List<Pair<FragmentConfig, PracticeFilePlanner.Selection?>>
+    ) {
         val isEmpty: Boolean get() = ofWhole == null && ofFragments.all { (_, selection) -> selection == null }
     }
 
     private fun chooseFiles(config: Config, original: Score, whole: Boolean, fragments: List<FragmentConfig>): ChosenFiles {
-        val planner = PracticePlanner(config)
-        val asked = PracticePlanner.Selection(parts, parts = !tuttiOnly, tutti = !partsOnly && parts.isEmpty())
+        val planner = PracticeFilePlanner(config)
+        val asked = PracticeFilePlanner.Selection(parts, parts = !tuttiOnly, tutti = !partsOnly && parts.isEmpty())
         val ofFragments = fragments.map { it to planner.select(original, it, asked) }
         return ChosenFiles(if (whole) planner.select(original, null, asked) else null, ofFragments)
     }
@@ -238,14 +241,14 @@ class RenderCommand : CliktCommand(name = "render") {
             if (selection == null) continue
             val own = config.forFragment(fragment)
             (describeSettings(own, original) - settingsOfWhole.toSet()).forEach(::echo)
-            variants += plan(own, PracticePlanner(own).prepare(original), fragment, selection, out)
+            variants += plan(own, PracticeFilePlanner(own).prepare(original), fragment, selection, out)
         }
         return variants
     }
 
     /** Plans the files in [selection] of [score], or of a [fragment] of it, and shows them. */
-    private fun plan(config: Config, score: Score, fragment: FragmentConfig?, selection: PracticePlanner.Selection, out: Path): List<Variant> {
-        val planner = PracticePlanner(config)
+    private fun plan(config: Config, score: Score, fragment: FragmentConfig?, selection: PracticeFilePlanner.Selection, out: Path): List<Variant> {
+        val planner = PracticeFilePlanner(config)
         val variants = planner.plan(score, only = selection.only, parts = selection.parts, tutti = selection.tutti, fragment = fragment)
         variants.flatMap { it.warnings }.distinct().forEach { echo("  Warning: $it") }
         val checked = mutableSetOf<String>() // the conflicts of a voice are the same at every speed
@@ -259,7 +262,7 @@ class RenderCommand : CliktCommand(name = "render") {
 
     /** The settings for the files, a line for each subject. */
     private fun describeSettings(config: Config, original: Score): List<String> {
-        val planner = PracticePlanner(config)
+        val planner = PracticeFilePlanner(config)
         val levels = config.levels
         val tuttiLevels = config.tuttiLevels
         val pianoSkipReason = planner.pianoSkipReason(original)

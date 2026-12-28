@@ -67,7 +67,7 @@ Voor dezelfde opmaak in de IDE importeer je het bestand daar. Beide staan in de 
     extra maten (`LeadMeasures`), `Tempo`, `Dynamics` en `Fragment`.
   - `musescore`: MuseScore vinden en aanroepen (`MuseScoreFinder`, `MuseScore`), de instellingen en de SoundFonts
     ervan.
-  - `planning`: bepalen welke bestanden welke mix krijgen (`PracticePlanner`), en het instellingenbestand dat `init` schrijft
+  - `planning`: bepalen welke bestanden welke mix krijgen (`PracticeFilePlanner`), en het instellingenbestand dat `init` schrijft
     (`ScoreConfigFile`).
   - `render`: de bestanden maken (`Renderer`) en de gebruikte instellingen bewaren (`RenderRecord`).
 - `cli`: de commando's (Clikt), elk in een eigen bestand.

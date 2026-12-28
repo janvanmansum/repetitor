@@ -20,7 +20,7 @@ import java.math.BigDecimal
 import repetitor.core.FragmentException
 import repetitor.core.RepetitorException
 import repetitor.core.edit.Fragment
-import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.PracticeFilePlanner
 
 /** Voices that sing the same in a fragment and get one part file there; see [FragmentOverride.togetherAs]. */
 data class TogetherConfig(
@@ -32,7 +32,7 @@ data class TogetherConfig(
 
 /** What is different for some of the voices in a fragment; see [FragmentConfig.forVoices]. */
 data class FragmentOverride(
-    /** Labels or names of parts, or names of sections; see [PracticePlanner.overrides]. */
+    /** Labels or names of parts, or names of sections; see [PracticeFilePlanner.overrides]. */
     val voices: List<String> = emptyList(),
     /** These are as in [FragmentConfig]. */
     val startMeasure: Int? = null,
@@ -63,7 +63,7 @@ data class FragmentConfig(
     val endBeforeBeat: BigDecimal? = null,
     /** "omit" or "play" (strike again): notes that began before the start and still sound there (see [HeldNotes]). */
     val heldNotesAtStart: String? = null,
-    /** The files to make: labels or names of voices, and "TUTTI" for the tutti file; all files when not set. See [PracticePlanner.select]. */
+    /** The files to make: labels or names of voices, and "TUTTI" for the tutti file; all files when not set. See [PracticeFilePlanner.select]. */
     val onlyFor: List<String>? = null,
     /** These four are for the part files and the tutti file; what is in [part] and [tutti] goes before them. */
     val speeds: List<Speed>? = null,

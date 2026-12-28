@@ -44,7 +44,7 @@ import repetitor.core.config.PartFileConfig
 import repetitor.core.config.PianoDynamics
 import repetitor.core.config.TuttiDynamicsConfig
 import repetitor.core.config.TuttiFileConfig
-import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.PracticeFilePlanner
 import repetitor.core.score.Frac
 import repetitor.core.score.Level
 import repetitor.core.score.Role
@@ -136,7 +136,7 @@ class DynamicsTest {
         return Score.open(path)
     }
 
-    private val planner = PracticePlanner(ConfigFiles.DEFAULTS)
+    private val planner = PracticeFilePlanner(ConfigFiles.DEFAULTS)
     private fun soprano(score: Score) = score.parts.first { it.name == "Soprano" }
 
     /** (measure from 1, offset, subtype or "<" / ">|" for hairpin start / end) per staff, as the code reads it. */
@@ -189,10 +189,10 @@ class DynamicsTest {
     fun `the tutti file has its own range, and nothing of the part files`() {
         val score = score()
         val partOnly = ConfigFiles.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(range = "mp-mf", others = "follow"))))
-        withClue("the tutti file is as written") { PracticePlanner(partOnly).plan(score).single { it.voices.isEmpty() }.score.shouldBeNull() }
+        withClue("the tutti file is as written") { PracticeFilePlanner(partOnly).plan(score).single { it.voices.isEmpty() }.score.shouldBeNull() }
 
         val tutti = ConfigFiles.DEFAULTS.overriddenBy(Config(tutti = TuttiFileConfig(dynamics = TuttiDynamicsConfig(range = "mp-mf"))))
-        val p = PracticePlanner(tutti)
+        val p = PracticeFilePlanner(tutti)
         val variants = p.plan(score)
         withClue("the part files are as written") { variants.filter { it.voices.isNotEmpty() }.forAll { it.score.shouldBeNull() } }
         val changed = variants.single { it.voices.isEmpty() }.score!!
@@ -324,7 +324,7 @@ class DynamicsTest {
     @Test
     fun `steady piano plays mf`() {
         val config = ConfigFiles.DEFAULTS.overriddenBy(Config(part = PartFileConfig(piano = true)))
-        val p = PracticePlanner(config)
+        val p = PracticeFilePlanner(config)
         val score = p.prepare(score())
         val changed = Dynamics.apply(score, DynamicsSettings(piano = PianoDynamics.STEADY), listOf(soprano(score)), p::role)
         val pianoStaves = score.parts.indices.filter { p.role(score.parts[it]) == Role.PIANO }
@@ -345,7 +345,7 @@ class DynamicsTest {
         val score = score()
         planner.plan(score).forAll { it.score.shouldBeNull() }
         val config = ConfigFiles.DEFAULTS.overriddenBy(Config(part = PartFileConfig(dynamics = DynamicsConfig(others = "cap"))))
-        val variants = PracticePlanner(config).plan(score)
+        val variants = PracticeFilePlanner(config).plan(score)
         variants.filter { it.voices.isNotEmpty() }.forAll { it.score.shouldNotBeNull() }
         variants.filter { it.voices.isEmpty() }.forAll { it.score.shouldBeNull() }
     }

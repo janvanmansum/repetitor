@@ -40,7 +40,7 @@ import repetitor.core.config.ConfigFiles
 import repetitor.core.config.FragmentConfig
 import repetitor.core.musescore.ExportJob
 import repetitor.core.musescore.MuseScore
-import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.PracticeFilePlanner
 import repetitor.core.planning.Variant
 import repetitor.core.score.Score
 
@@ -89,8 +89,8 @@ class ExportIntegrationTest {
         // Not ConfigFiles.forScore: that also reads the user's own defaults.
         val config = ConfigFiles.DEFAULTS.overriddenBy(ConfigFiles.load(ConfigFiles.scoreConfigPath(path)))
         val original = Score.open(path)
-        val score = PracticePlanner(config).prepare(original)
-        val variants = PracticePlanner(config).plan(score) + config.checkedFragments().flatMap { planFragment(config, original, it) }
+        val score = PracticeFilePlanner(config).prepare(original)
+        val variants = PracticeFilePlanner(config).plan(score) + config.checkedFragments().flatMap { planFragment(config, original, it) }
         val outputDir = dir.resolve("mp3")
 
         val files = Renderer(museScore).render(score, variants, outputDir)
@@ -102,8 +102,8 @@ class ExportIntegrationTest {
     }
 
     private fun planFragment(config: Config, original: Score, fragment: FragmentConfig): List<Variant> {
-        val planner = PracticePlanner(config.forFragment(fragment))
-        val all = PracticePlanner.Selection(emptyList(), parts = true, tutti = true)
+        val planner = PracticeFilePlanner(config.forFragment(fragment))
+        val all = PracticeFilePlanner.Selection(emptyList(), parts = true, tutti = true)
         val selection = planner.select(original, fragment, all) ?: return emptyList()
         return planner.plan(planner.prepare(original), selection.only, selection.parts, selection.tutti, fragment)
     }

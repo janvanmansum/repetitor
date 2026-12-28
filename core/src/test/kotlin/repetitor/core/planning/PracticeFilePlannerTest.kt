@@ -40,7 +40,7 @@ import repetitor.core.score.Sound
 import repetitor.core.score.TrackSetting
 import repetitor.core.score.testScore
 
-class PracticePlannerTest {
+class PracticeFilePlannerTest {
     private val dir = Files.createTempDirectory("repetitor-test")
     private val score = Score.open(testScore(dir))
 
@@ -54,14 +54,14 @@ class PracticePlannerTest {
 
     @Test
     fun `one file per voice plus tutti`() {
-        val variants = PracticePlanner(noSounds).plan(score)
+        val variants = PracticeFilePlanner(noSounds).plan(score)
         variants.map { it.label } shouldBe listOf("S1", "A", "TUTTI")
     }
 
     @Test
     fun `focus mix uses the configured levels and pan`() {
         val config = noSounds.overriddenBy(Config(part = PartFileConfig(mix = MixConfig(pan = 0.8))))
-        val soprano = PracticePlanner(config).plan(score).first()
+        val soprano = PracticeFilePlanner(config).plan(score).first()
         soprano.mix["1"] shouldBe TrackSetting(0.0, -0.8)
         soprano.mix["2"] shouldBe TrackSetting(-16.0, 0.8)
         soprano.mix["3"] shouldBe TrackSetting(-3.0, null)
@@ -69,13 +69,13 @@ class PracticePlannerTest {
 
     @Test
     fun `without pan the balance in the score is kept`() {
-        val soprano = PracticePlanner(noSounds).plan(score).first()
+        val soprano = PracticeFilePlanner(noSounds).plan(score).first()
         soprano.mix.getValue("2").balance.shouldBeNull()
     }
 
     @Test
     fun `only the part files, only the tutti file or only some voices`() {
-        val planner = PracticePlanner(noSounds)
+        val planner = PracticeFilePlanner(noSounds)
         planner.plan(score, parts = false).map { it.label } shouldBe listOf("TUTTI")
         planner.plan(score, tutti = false).map { it.label } shouldBe listOf("S1", "A")
         withClue("no tutti file with chosen voices") { planner.plan(score, only = listOf("S1")).map { it.label } shouldBe listOf("S1") }
@@ -86,12 +86,12 @@ class PracticePlannerTest {
     @Test
     fun `only the tutti file with one voice is refused`() {
         val config = noSounds.overriddenBy(Config(voices = listOf("Soprano")))
-        shouldThrow<RepetitorException> { PracticePlanner(config).plan(score, parts = false) }
+        shouldThrow<RepetitorException> { PracticeFilePlanner(config).plan(score, parts = false) }
     }
 
     @Test
     fun `the tutti file has the voices as in the score and its own accompaniment level`() {
-        val tutti = PracticePlanner(noSounds).plan(score, parts = false).single()
+        val tutti = PracticeFilePlanner(noSounds).plan(score, parts = false).single()
         withClue("accompaniment 0 dB by default") {
             tutti.mix shouldBe mapOf("1" to TrackSetting(), "2" to TrackSetting(), "3" to TrackSetting())
         }
@@ -101,14 +101,14 @@ class PracticePlannerTest {
                 tutti = TuttiFileConfig(mix = TuttiMixConfig(accompanimentDb = -12.0)),
             )
         )
-        PracticePlanner(softer).plan(score, parts = false).single().mix["3"] shouldBe TrackSetting(-12.0)
-        PracticePlanner(softer).plan(score, only = listOf("S1"), tutti = false).single().mix["3"] shouldBe TrackSetting(-20.0)
+        PracticeFilePlanner(softer).plan(score, parts = false).single().mix["3"] shouldBe TrackSetting(-12.0)
+        PracticeFilePlanner(softer).plan(score, only = listOf("S1"), tutti = false).single().mix["3"] shouldBe TrackSetting(-20.0)
     }
 
     @Test
     fun `skipped parts are muted everywhere and voices can be chosen explicitly`() {
         val config = noSounds.overriddenBy(Config(voices = listOf("Soprano"), skip = listOf("Piano")))
-        val variants = PracticePlanner(config).plan(score)
+        val variants = PracticeFilePlanner(config).plan(score)
         withClue("a single voice gets no tutti file") { variants.map { it.label } shouldBe listOf("S1") }
         variants[0].mix["3"] shouldBe TrackSetting(mute = true)
         withClue("Alto is now accompaniment") { variants[0].mix["2"] shouldBe TrackSetting(-3.0) }
@@ -123,12 +123,12 @@ class PracticePlannerTest {
                 listOf("Soprano 1" to "voice.soprano", "Soprano 2" to "voice.soprano", "Sopranino 2" to "voice.soprano")
             )
         )
-        shouldThrow<RepetitorException> { PracticePlanner(noSounds).plan(s) }
+        shouldThrow<RepetitorException> { PracticeFilePlanner(noSounds).plan(s) }
     }
 
     @Test
     fun `unknown voice is refused`() {
-        shouldThrow<RepetitorException> { PracticePlanner(noSounds).plan(score, only = listOf("Tenor")) }
+        shouldThrow<RepetitorException> { PracticeFilePlanner(noSounds).plan(score, only = listOf("Tenor")) }
     }
 
     private val splitScore by lazy {
@@ -145,7 +145,7 @@ class PracticePlannerTest {
 
     @Test
     fun `a split section is shared out, but the practiced voice keeps its level`() {
-        val variants = PracticePlanner(noSounds).plan(splitScore)
+        val variants = PracticeFilePlanner(noSounds).plan(splitScore)
         variants.map { it.label } shouldBe listOf("S1", "S2", "A", "TUTTI")
         val (soprano, mezzo, _, tutti) = variants
         gain(soprano, "1") shouldBe 0.0
@@ -165,11 +165,11 @@ class PracticePlannerTest {
                 "altos" to SectionConfig(4.0, listOf("Alto")),
             )
         )
-        val sections = PracticePlanner(config).sections(splitScore)
+        val sections = PracticeFilePlanner(config).sections(splitScore)
         sections.map { it.name } shouldBe listOf("sopranos", "altos")
         sections[0].gainDb shouldBe (10 * kotlin.math.log10(12.0 / 8) - 3.0103 plusOrMinus 0.001)
         sections[1].gainDb shouldBe (10 * kotlin.math.log10(4.0 / 8) plusOrMinus 0.001)
-        val tutti = PracticePlanner(config).plan(splitScore, parts = false).single()
+        val tutti = PracticeFilePlanner(config).plan(splitScore, parts = false).single()
         gain(tutti, "1") shouldBe (sections[0].gainDb plusOrMinus 0.001)
         gain(tutti, "3") shouldBe (sections[1].gainDb plusOrMinus 0.001)
     }
@@ -177,7 +177,7 @@ class PracticePlannerTest {
     @Test
     fun `sections are validated`() {
         fun fails(sections: Map<String, SectionConfig>, text: String) {
-            val e = shouldThrow<RepetitorException> { PracticePlanner(noSounds.copy(sections = sections)).plan(splitScore) }
+            val e = shouldThrow<RepetitorException> { PracticeFilePlanner(noSounds.copy(sections = sections)).plan(splitScore) }
             e.message shouldContain text
         }
         fails(mapOf("sopranos" to SectionConfig(1.0, listOf("Soprano", "Mezzo-soprano"))), "Not in a section: Alto")
@@ -208,14 +208,14 @@ class PracticePlannerTest {
 
     @Test
     fun abbreviations() {
-        PracticePlanner.abbreviate("Soprano 2") shouldBe "S2"
-        PracticePlanner.abbreviate("Mezzo-Soprano") shouldBe "MS"
+        PartSettings.abbreviate("Soprano 2") shouldBe "S2"
+        PartSettings.abbreviate("Mezzo-Soprano") shouldBe "MS"
     }
 
     @Test
     fun `a voice may not get the label of the tutti file`() {
         val config = noSounds.overriddenBy(Config(labels = mapOf("Soprano" to "Tutti")))
-        shouldThrow<RepetitorException> { PracticePlanner(config).plan(score) }
+        shouldThrow<RepetitorException> { PracticeFilePlanner(config).plan(score) }
     }
 
     @Test
@@ -235,7 +235,7 @@ class PracticePlannerTest {
                 )
             )
         )
-        val planner = PracticePlanner(config)
+        val planner = PracticeFilePlanner(config)
         withClue("built-in default for Soprano") { planner.sound(soprano) shouldBe Sound(53) }
         withClue("fromScore keeps the sound in the score") { planner.sound(alto).shouldBeNull() }
 
@@ -243,13 +243,13 @@ class PracticePlannerTest {
         mix.getValue("1").sound shouldBe Sound(53)
         withClue("accompaniment too") { mix.getValue("3").sound shouldBe Sound(19) }
 
-        val keep = PracticePlanner(config.overriddenBy(Config(sound = SoundConfig(instruments = Instruments.FROM_SCORE))))
+        val keep = PracticeFilePlanner(config.overriddenBy(Config(sound = SoundConfig(instruments = Instruments.FROM_SCORE))))
         keep.plan(score, tutti = false).first().mix.values.forAll { it.sound.shouldBeNull() }
     }
 
     @Test
     fun `an unknown sound is reported before rendering`() {
         val config = ConfigFiles.DEFAULTS.overriddenBy(Config(sound = SoundConfig(instruments = Instruments(mapOf("Piano" to "Grand Pianola")))))
-        shouldThrow<RepetitorException> { PracticePlanner(config).plan(Score.open(testScore(dir))) }
+        shouldThrow<RepetitorException> { PracticeFilePlanner(config).plan(Score.open(testScore(dir))) }
     }
 }

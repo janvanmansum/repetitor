@@ -20,7 +20,7 @@ import repetitor.core.FragmentException
 import repetitor.core.config.FragmentConfig
 import repetitor.core.config.FragmentOverride
 import repetitor.core.config.HeldNotes
-import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.PracticeFilePlanner
 import repetitor.core.score.Frac
 import repetitor.core.score.Level
 import repetitor.core.score.Score
@@ -52,7 +52,7 @@ object Fragment {
      * measures or changing the tempo. It goes from the earliest start to the latest end of any part; a part that starts
      * later or ends earlier has rests there.
      *
-     * @param overrides by the id of a part, what is different for it; see [PracticePlanner.overrides]
+     * @param overrides by the id of a part, what is different for it; see [PracticeFilePlanner.overrides]
      */
     fun cut(score: Score, fragment: FragmentConfig, overrides: Map<String, FragmentOverride> = emptyMap()): Cut {
         val edit = ScoreEdit(score)

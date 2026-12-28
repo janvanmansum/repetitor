@@ -41,7 +41,7 @@ import repetitor.core.config.PartFileConfig
 import repetitor.core.config.SectionConfig
 import repetitor.core.config.Speed
 import repetitor.core.config.TogetherConfig
-import repetitor.core.planning.PracticePlanner
+import repetitor.core.planning.PracticeFilePlanner
 import repetitor.core.planning.Variant
 import repetitor.core.render.RenderRecord
 import repetitor.core.score.Frac
@@ -303,7 +303,7 @@ class FragmentTest {
         val own = config.forFragment(fragment)
         own.partLead shouldBe Lead(2, 0)
         own.beatInParts.shouldBeTrue()
-        val variants = PracticePlanner(own).plan(plain, fragment = fragment)
+        val variants = PracticeFilePlanner(own).plan(plain, fragment = fragment)
         variants.map { it.fileLabel } shouldBe listOf("A_B-S1_75pc", "A_B-P_75pc", "A_B-TUTTI")
         measures(variants.first().score!!).map { it.getAttribute("len") } shouldBe listOf("", "", "3/4", "1/4", "", "")
 
@@ -337,10 +337,10 @@ class FragmentTest {
         """.trimIndent()
         )
         val config = ConfigFiles.DEFAULTS.overriddenBy(ConfigFiles.load(file))
-        val planner = PracticePlanner(config)
+        val planner = PracticeFilePlanner(config)
         val fragments = config.checkedFragments()
         fun files(only: List<String> = emptyList(), parts: Boolean = true, tutti: Boolean = only.isEmpty()) = fragments.dropLast(1).map { f ->
-            planner.select(plain, f, PracticePlanner.Selection(only, parts, tutti))
+            planner.select(plain, f, PracticeFilePlanner.Selection(only, parts, tutti))
                 ?.let { s -> planner.plan(plain, s.only, s.parts, s.tutti, f).map { it.label } }
         }
         files() shouldBe listOf(listOf("S1"), listOf("P", "TUTTI"), listOf("TUTTI"), listOf("S1", "P", "TUTTI"))
@@ -348,7 +348,7 @@ class FragmentTest {
         withClue("--parts-only") { files(tutti = false) shouldBe listOf(listOf("S1"), listOf("P"), null, listOf("S1", "P")) }
         withClue("--tutti-only") { files(parts = false) shouldBe listOf(null, listOf("TUTTI"), listOf("TUTTI"), listOf("TUTTI")) }
         shouldThrow<RepetitorException> { files(only = listOf("S9")) }
-        shouldThrow<RepetitorException> { planner.select(plain, fragments.last(), PracticePlanner.Selection(emptyList(), true, true)) }
+        shouldThrow<RepetitorException> { planner.select(plain, fragments.last(), PracticeFilePlanner.Selection(emptyList(), true, true)) }
 
         val faster = fragments.first().overriddenBy(Config(part = PartFileConfig(speeds = listOf(Speed.parse("50%")))))
         withClue("kept in the settings used") { faster.onlyFor shouldBe listOf("s1") }
@@ -483,7 +483,7 @@ class FragmentTest {
         """.trimIndent()
         )
         val config = ConfigFiles.DEFAULTS.overriddenBy(ConfigFiles.load(file))
-        val planner = PracticePlanner(config)
+        val planner = PracticeFilePlanner(config)
         val fragment = config.checkedFragments().single()
         fragment.describe() shouldBe "measure 2 to the end; DEEP: measure 3 beat 2 to the end; soprano: skipped"
 
@@ -497,9 +497,9 @@ class FragmentTest {
                 })
             }
         }
-        val all = PracticePlanner.Selection(emptyList(), parts = true, tutti = true)
-        planner.select(plain, fragment, all) shouldBe PracticePlanner.Selection(listOf("low"), parts = true, tutti = true)
-        planner.select(plain, fragment, PracticePlanner.Selection(listOf("S1"), parts = true, tutti = false)).shouldBeNull()
+        val all = PracticeFilePlanner.Selection(emptyList(), parts = true, tutti = true)
+        planner.select(plain, fragment, all) shouldBe PracticeFilePlanner.Selection(listOf("low"), parts = true, tutti = true)
+        planner.select(plain, fragment, PracticeFilePlanner.Selection(listOf("S1"), parts = true, tutti = false)).shouldBeNull()
         val variant = planner.plan(prepared, listOf("low"), fragment = fragment).single()
         withClue("from measure 3") { measures(variant.score!!).map { it.getAttribute("len") } shouldBe listOf("3/4", "") }
         withClue("the beats go on") {
@@ -562,8 +562,8 @@ class FragmentTest {
         config: Config, only: List<String> = emptyList(), tutti: Boolean = only.isEmpty(),
         fragment: FragmentConfig? = config.checkedFragments().single(),
     ): List<Variant> {
-        val planner = PracticePlanner(config)
-        val selection = planner.select(choir, fragment, PracticePlanner.Selection(only, true, tutti)) ?: return emptyList()
+        val planner = PracticeFilePlanner(config)
+        val selection = planner.select(choir, fragment, PracticeFilePlanner.Selection(only, true, tutti)) ?: return emptyList()
         return planner.plan(planner.prepare(choir), selection.only, selection.parts, selection.tutti, fragment)
     }
 
@@ -600,7 +600,7 @@ class FragmentTest {
             sopranos.gain(id) shouldBe (-3.0103 plusOrMinus 0.001)
             variants.last().gain(id) shouldBe (-3.0103 plusOrMinus 0.001)
         }
-        val prepared = PracticePlanner(config).prepare(choir)
+        val prepared = PracticeFilePlanner(config).prepare(choir)
         val pianos = prepared.parts.filter { PlayAlongPianoTrack.voiceOf(it) != null && !sopranos.mix.getValue(it.id).mute }
         pianos.map { PlayAlongPianoTrack.voiceOf(it) } shouldBe listOf("Soprano", "Mezzo-soprano")
     }
