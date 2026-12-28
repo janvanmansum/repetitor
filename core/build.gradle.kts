@@ -57,4 +57,32 @@ dependencies {
     "integrationTestImplementation"(kotlin("test-junit5"))
 }
 
-tasks.check { dependsOn("integrationTestClasses") }
+tasks.check { dependsOn("integrationTestClasses", "diagramsClasses") }
+
+// --- A class diagram of each package, in the documentation that Dokka makes ---
+
+val diagrams: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+
+dependencies {
+    "diagramsImplementation"(kotlin("reflect"))
+}
+
+configurations.named("diagramsRuntimeOnly") { extendsFrom(configurations.implementation.get()) }
+
+val classDiagrams by tasks.registering(JavaExec::class) {
+    description = "Writes a class diagram of each package, from the compiled classes."
+    val classes = tasks.compileKotlin.flatMap { it.destinationDirectory }
+    val target = layout.buildDirectory.file("class-diagrams/packages.md")
+    inputs.dir(classes)
+    outputs.file(target)
+    classpath = diagrams.runtimeClasspath
+    mainClass = "repetitor.diagrams.ClassDiagramsKt"
+    argumentProviders.add { listOf(classes.get().asFile.path, target.get().asFile.path) }
+}
+
+dokka {
+    dokkaSourceSets.main { includes.from(classDiagrams) }
+}

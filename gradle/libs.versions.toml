@@ -4,6 +4,8 @@ jackson = "2.19.2"
 kotest = "6.3.0"
 clikt = "5.0.3"
 spotless = "8.12.0"
+dokka = "2.3.1"
+dokka-mermaid = "0.6.0"
 snakeyaml = "2.4" # the version jackson-yaml uses
 
 [libraries]
@@ -11,8 +13,10 @@ jackson-kotlin = { module = "com.fasterxml.jackson.module:jackson-module-kotlin"
 jackson-yaml = { module = "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml", version.ref = "jackson" }
 kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
+dokka-mermaid = { module = "com.glureau:html-mermaid-dokka-plugin", version.ref = "dokka-mermaid" }
 snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }

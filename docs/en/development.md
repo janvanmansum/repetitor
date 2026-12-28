@@ -71,6 +71,20 @@ formatting in the IDE, import the file there. Both are in the settings, under *E
   - `render`: keeping the settings that were used (`RenderRecord`).
 - `cli`: the commands (Clikt).
 
+### Documentation of the code
+
+[Dokka]({{ dokka_url }}){:target=_blank} makes web pages of the comments in the code, with a class diagram of each package
+in `core`:
+
+```bash
+# In build/dokka/html/index.html
+./gradlew dokkaGenerate
+```
+
+The diagrams are made from the compiled classes by `core/src/diagrams`, so they are always up to date. They show the classes
+that are not private, with their properties. An arrow goes from a class to the class of one of its properties; an open
+arrowhead points to the class or interface that a class extends.
+
 ## Documentation
 
 This documentation is in `docs/nl` (Dutch) and `docs/en` (English) and is made with [MkDocs]({{ mkdocs_url }}){:target=_blank}. A

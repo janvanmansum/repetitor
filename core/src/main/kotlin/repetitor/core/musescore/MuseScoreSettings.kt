@@ -81,7 +81,7 @@ object MuseScoreSettings {
     internal fun metronomeEnabled(ini: String): Boolean =
         ini.lineSequence().any { it.trim().replace(" ", "") == "$METRONOME=true" }
 
-    /** [ini] with the metronome off: the setting changed if it is there, else added to the [application] section. */
+    /** [ini] with the metronome off: the setting changed if it is there, else added to the `[application]` section. */
     internal fun withMetronomeOff(ini: String): String {
         val lines = ini.lines()
         if (lines.any { it.trim().startsWith("$METRONOME=") }) {

@@ -16,6 +16,7 @@
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.spotless)
+    alias(libs.plugins.dokka)
 }
 
 allprojects {
@@ -27,6 +28,27 @@ subprojects {
     tasks.withType<Jar>().configureEach {
         from(rootProject.file("LICENSE")) { into("META-INF") }
     }
+}
+
+// The documentation of the code: 'dokkaGenerate' puts that of all subprojects in build/dokka/html.
+subprojects {
+    apply(plugin = "org.jetbrains.dokka")
+    dependencies { "dokkaPlugin"(rootProject.libs.dokka.mermaid) }
+    configure<org.jetbrains.dokka.gradle.DokkaExtension> {
+        dokkaSourceSets.configureEach {
+            // Not a library: what is internal is as interesting as what is public.
+            documentedVisibilities(
+                org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier.Public,
+                org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier.Internal,
+            )
+        }
+    }
+}
+
+dependencies {
+    dokka(project(":core"))
+    dokka(project(":cli"))
+    dokkaPlugin(libs.dokka.mermaid)
 }
 
 // License headers: 'build' fails if one is missing, 'spotlessApply' adds them. Spotless replaces everything above the

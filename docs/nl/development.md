@@ -72,6 +72,20 @@ Voor dezelfde opmaak in de IDE importeer je het bestand daar. Beide staan in de 
   - `render`: de gebruikte instellingen bewaren (`RenderRecord`).
 - `cli`: de commando's (Clikt).
 
+### Documentatie van de code
+
+[Dokka]({{ dokka_url }}){:target=_blank} maakt webpagina's van het commentaar in de code, met een klassendiagram van elke
+package in `core`:
+
+```bash
+# In build/dokka/html/index.html
+./gradlew dokkaGenerate
+```
+
+De diagrammen worden door `core/src/diagrams` gemaakt van de gecompileerde klassen, en zijn dus altijd actueel. Ze tonen de
+klassen die niet private zijn, met hun properties. Een pijl gaat van een klasse naar de klasse van een van haar properties;
+een open pijlpunt wijst naar de klasse of interface waarvan een klasse is afgeleid.
+
 ## Documentatie
 
 Deze documentatie staat in `docs/nl` (Nederlands) en `docs/en` (Engels) en wordt gemaakt met
