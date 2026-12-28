@@ -9,9 +9,19 @@
 # Run the tests
 ./gradlew test
 
+# Export tiny scores with the MuseScore on this computer
+./gradlew integrationTest
+
 # A bundle with its own Java for this operating system, in cli/build/packages/
 ./gradlew packageBundle
 ```
+
+### Integration test
+
+`./gradlew build` does not run `integrationTest`; it only checks that the test compiles. The test checks that MuseScore makes
+every MP3, not what the files sound like. It uses the MuseScore in the environment variable `MUSESCORE`, or else the
+one that `repetitor` finds by itself, and is skipped when there is none. The scores are in
+`core/src/integrationTest/resources/scores`, unzipped, so that changes in them can be read.
 
 ### License headers
 

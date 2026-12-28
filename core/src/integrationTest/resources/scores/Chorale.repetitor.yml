@@ -1,0 +1,38 @@
+# Uses many settings at once, so that a change in what is made for this score is noticed.
+part:
+  speeds: [100%, 75%]
+  leadInMeasures: 1
+  piano: yes
+  beat: yes
+  mix:
+    pan: 0.5
+  dynamics:
+    range: p-f
+    others: cap
+    highNotes:
+      from: B4
+tutti:
+  leadOutMeasures: 1
+beat:
+  groups: {"4/4": "4"}
+fragments:
+  - name: Middle            # starts and ends inside a measure, and in the middle of tied notes
+    startMeasure: 2
+    startBeat: 3
+    endMeasure: 5
+    endBeforeBeat: 3
+    overrides:
+      - voices: [B]
+        startMeasure: 4
+        heldNotesAtStart: play
+  - name: Ending
+    startMeasure: 4
+    onlyFor: [S, A, TUTTI]
+    speeds: [100%]
+    overrides:
+      - voices: [S1, S2]
+        togetherAs:
+          label: S
+          notesFrom: [S1]
+      - voices: [B]
+        skip: yes

@@ -9,9 +9,19 @@
 # De tests draaien
 ./gradlew test
 
+# Piepkleine partituren exporteren met de MuseScore op deze computer
+./gradlew integrationTest
+
 # Een bundel met een eigen Java voor dit systeem, in cli/build/packages/
 ./gradlew packageBundle
 ```
+
+### Integratietest
+
+`./gradlew build` draait `integrationTest` niet, maar controleert alleen of de test compileert. De test controleert of
+MuseScore elke MP3 maakt, niet hoe de bestanden klinken. Hij gebruikt de MuseScore in de omgevingsvariabele `MUSESCORE`, of
+anders die `repetitor` zelf vindt, en wordt overgeslagen als er geen is. De partituren staan uitgepakt in
+`core/src/integrationTest/resources/scores`, zodat wijzigingen erin leesbaar zijn.
 
 ### Licentiekoppen
 
