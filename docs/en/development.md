@@ -69,7 +69,7 @@ formatting in the IDE, import the file there. Both are in the settings, under *E
   - `planning`: deciding which files get which mix (`PracticePlanner`), and the settings file that `init` writes
     (`ScoreConfigFile`).
   - `render`: making the files (`Renderer`) and keeping the settings that were used (`RenderRecord`).
-- `cli`: the commands (Clikt).
+- `cli`: the commands (Clikt), each in a file of its own.
 
 ### Documentation of the code
 

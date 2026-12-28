@@ -70,7 +70,7 @@ Voor dezelfde opmaak in de IDE importeer je het bestand daar. Beide staan in de 
   - `planning`: bepalen welke bestanden welke mix krijgen (`PracticePlanner`), en het instellingenbestand dat `init` schrijft
     (`ScoreConfigFile`).
   - `render`: de bestanden maken (`Renderer`) en de gebruikte instellingen bewaren (`RenderRecord`).
-- `cli`: de commando's (Clikt).
+- `cli`: de commando's (Clikt), elk in een eigen bestand.
 
 ### Documentatie van de code
 
