@@ -89,10 +89,16 @@ object MuseScoreSettings {
         }
         val section = lines.indexOfFirst { it.trim() == "[application]" }
         return if (section >= 0) {
-            (lines.subList(0, section + 1) + "$METRONOME=false" + lines.subList(
-                section + 1,
-                lines.size
-            )).joinToString("\n")
+            buildList {
+                addAll(lines.subList(0, section + 1))
+                add("${this@MuseScoreSettings.METRONOME}=false")
+                addAll(
+                    lines.subList(
+                        section + 1,
+                        lines.size
+                    )
+                )
+            }.joinToString("\n")
         } else {
             // The empty line gives the text a line break at the end.
             ini.trimEnd() + (if (ini.isBlank()) "" else "\n\n") +

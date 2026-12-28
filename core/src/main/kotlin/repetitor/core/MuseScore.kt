@@ -15,15 +15,11 @@
  */
 package repetitor.core
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
-import kotlin.io.path.absolutePathString
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readLines
-
-data class ExportJob(val input: Path, val output: Path)
 
 /** Runs MuseScore Studio 4 from the command line. */
 class MuseScore(val executable: Path) {
@@ -40,36 +36,53 @@ class MuseScore(val executable: Path) {
         bitrate: Int? = null,
         listener: ExportListener = ExportListener.NONE,
     ) {
-        val jobFile = workDir.resolve("job.json")
-        jacksonObjectMapper().writeValue(
-            jobFile.toFile(),
-            jobs.map { mapOf("in" to it.input.absolutePathString(), "out" to it.output.absolutePathString()) },
-        )
-        jobs.forEach { Files.deleteIfExists(it.output) }
-
-        val command = buildList {
-            add(executable.toString())
-            addAll(listOf("-j", jobFile.toString()))
-            bitrate?.let { addAll(listOf("-b", it.toString())) }
-        }
+        val jobFile = JobFile(workDir.resolve("job.json"))
+        jobFile.write(jobs)
         val log = workDir.resolve("musescore.log")
-        val process = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile())
-        if (os == Os.LINUX) {
-            if (System.getenv("QT_QPA_PLATFORM") == null) {
-                // Lets MuseScore run without a window, also over ssh or without a desktop.
-                process.environment()["QT_QPA_PLATFORM"] = "offscreen"
-            }
-            // MuseScore's own metronome ends up in every export when it is on in MuseScore. Give this MuseScore a copy
-            // of the settings with the metronome off, so the MuseScore you use yourself keeps its settings.
-            process.environment()["XDG_CONFIG_HOME"] =
-                MuseScoreSettings.copyWithMetronomeOff(workDir.resolve("musescore-config")).toString()
-        }
-        val running = process.start()
-        val progress = ExportProgress(jobs.map { it.output }, listener)
-        while (!running.waitFor(200, TimeUnit.MILLISECONDS)) progress.update()
-        val exitCode = running.exitValue()
-        progress.finish(exitCode == 0)
+        removeOldExports(jobs)
 
+        val process = startProcess(exportCommand(jobFile, bitrate), workDir, log)
+        val exitCode = waitForExport(process, ExportProgress(jobs.map { it.output }, listener))
+        checkAllExported(jobs, exitCode, log)
+    }
+
+    private fun removeOldExports(jobs: List<ExportJob>) {
+        jobs.forEach { Files.deleteIfExists(it.output) }
+    }
+
+    private fun exportCommand(jobFile: JobFile, bitrate: Int?): List<String> = buildList {
+        add(executable.toString())
+        addAll(listOf("-j", jobFile.path.toString()))
+        bitrate?.let { addAll(listOf("-b", it.toString())) }
+    }
+
+    private fun startProcess(command: List<String>, workDir: Path, log: Path): Process {
+        val builder = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile())
+        if (os == Os.LINUX) configureLinuxEnvironment(builder.environment(), workDir)
+        return builder.start()
+    }
+
+    private fun configureLinuxEnvironment(environment: MutableMap<String, String>, workDir: Path) {
+        if (System.getenv("QT_QPA_PLATFORM") == null) {
+            // Lets MuseScore run without a window, also over ssh or without a desktop.
+            environment["QT_QPA_PLATFORM"] = "offscreen"
+        }
+        // MuseScore's own metronome ends up in every export when it is on in MuseScore. Give this MuseScore a copy
+        // of the settings with the metronome off, so the MuseScore you use yourself keeps its settings.
+        environment["XDG_CONFIG_HOME"] =
+            MuseScoreSettings.copyWithMetronomeOff(workDir.resolve("musescore-config")).toString()
+    }
+
+    /** Updates [progress] until MuseScore stops, and returns its exit code. */
+    private fun waitForExport(process: Process, progress: ExportProgress): Int {
+        while (!process.waitFor(200, TimeUnit.MILLISECONDS)) progress.update()
+        val exitCode = process.exitValue()
+        progress.finish(exitCode == 0)
+        return exitCode
+    }
+
+    /** Throws an exception with the end of the [log] if MuseScore failed or did not make every file. */
+    private fun checkAllExported(jobs: List<ExportJob>, exitCode: Int, log: Path) {
         val missing = jobs.filter { !it.output.isRegularFile() || Files.size(it.output) == 0L }
         if (exitCode != 0 || missing.isNotEmpty()) {
             val tail = log.readLines().takeLast(15).joinToString("\n") { "  $it" }
@@ -110,6 +123,7 @@ class MuseScore(val executable: Path) {
         fun candidates(): List<Path> = MuseScoreFinder().candidates()
     }
 }
+
 
 /** Writes a copy of the score for each variant and lets MuseScore export them to MP3. */
 class Renderer(private val museScore: MuseScore) {
