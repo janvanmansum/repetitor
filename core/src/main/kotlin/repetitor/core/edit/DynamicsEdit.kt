@@ -36,7 +36,7 @@ internal class DynamicsEdit(val edit: ScoreEdit) {
     }
 
     /** Measure numbers as MuseScore shows them. */
-    private val measureNumbers: List<Int> = Fragment.measureNumbers(edit.scoreElement, 4 * edit.division)
+    private val measureNumbers: List<Int> = measureNumbers(edit.scoreElement, 4 * edit.division)
 
     /** An element in a voice stream; [duration] is zero for everything but notes and rests. */
     class Event(val element: Element, val voice: Element, val measure: Int, val offset: Frac, val duration: Frac) {

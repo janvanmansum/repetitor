@@ -40,6 +40,9 @@ Two of them add a part: [BeatTrack][repetitor.core.edit.BeatTrack] and
 [LeadMeasures][repetitor.core.edit.LeadMeasures] and [Tempo][repetitor.core.edit.Tempo]. The order matters: parts are added
 and dynamics changed before a fragment is cut out, and extra measures and the tempo come after that.
 
+Cutting out a fragment is the most work. `Range` finds the measures and beats, `StartState` what holds at the start, and `Cutter`
+does the cutting, with a class each for the notes, the lines, the repeats, and the voices that start later or end earlier.
+
 [Conflicts][repetitor.core.edit.Conflicts] changes nothing: it finds where the dynamics let a voice be drowned out.
 
 # Package repetitor.core.musescore

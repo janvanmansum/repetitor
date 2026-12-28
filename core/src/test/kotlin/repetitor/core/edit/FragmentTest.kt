@@ -259,7 +259,7 @@ class FragmentTest {
     fun `measures have the numbers MuseScore shows`() {
         val pickup = """<Measure len="1/4"><irregular>1</irregular><voice>$sig${note("quarter", 1)}</voice></Measure>"""
         val numbered = score(pickup, quarters(10), "<Measure><noOffset>5</noOffset><voice>${quarters(20)}</voice></Measure>", quarters(30))
-        fun numbers(s: Score) = Fragment.measureNumbers(s.scoreXml.scoreElement(), 1920)
+        fun numbers(s: Score) = measureNumbers(s.scoreXml.scoreElement(), 1920)
         numbers(numbered) shouldBe listOf(1, 1, 7, 8)
         withClue("with the pickup") { measures(Fragment.cut(numbered, fragment(1)).score).size shouldBe 4 }
         measures(Fragment.cut(numbered, fragment(1, "4")).score).first().content() shouldBe listOf("1:quarter")
