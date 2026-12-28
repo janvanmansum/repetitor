@@ -38,6 +38,7 @@ nav:
   - Development:
       - Building and structure: development.md
       - Releasing a version: releasing.md
+      - Documentation of the code: /api/index.html # made by Dokka; see docs-theme/hooks.py
 
 # The addresses of other websites, for the pages: [text]({{ mkdocs_url }}){:target=_blank}
 # Addresses that differ per language are under 'languages' below.
@@ -53,17 +54,22 @@ extra:
 
 # With --strict these stop the build, also for a link to a heading that does not exist.
 validation:
-  omitted_files: warn
-  absolute_links: warn
-  unrecognized_links: warn
-  anchors: warn
+  nav:
+    omitted_files: warn
+    not_found: warn
+    absolute_links: ignore # the documentation of the code
+  links:
+    not_found: warn
+    absolute_links: warn
+    unrecognized_links: warn
+    anchors: warn
 
 # 'mkdocs serve' also rebuilds when these change.
 watch:
   - docs-theme
 
 hooks:
-  - docs-theme/hooks.py # a search page for each language
+  - docs-theme/hooks.py # a search page for each language, and the documentation of the code
 
 plugins:
   - markdownextradata
@@ -104,6 +110,7 @@ plugins:
             Development: Ontwikkeling
             Building and structure: Bouwen en structuur
             Releasing a version: Een versie uitbrengen
+            Documentation of the code: Documentatie van de code
 
 markdown_extensions:
   - attr_list

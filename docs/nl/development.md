@@ -81,6 +81,10 @@ Voor dezelfde opmaak in de IDE importeer je het bestand daar. Beide staan in de 
 ./gradlew dokkaGenerate
 ```
 
+`mkdocs build` en `mkdocs serve` (zie [Documentatie](#documentatie)) kopiëren deze pagina's naar de website, in `/api`, met een
+link in het menu. Heb je ze niet gemaakt, dan wordt de website zonder deze pagina's gebouwd. Ze zijn in het Engels en hebben een
+eigen zoekvak.
+
 De beschrijvingen van de packages in `core` staan in `core/packages.md`. `./gradlew build` stopt als er bij een package een
 ontbreekt, of als er een is voor een package die niet bestaat.
 
@@ -101,4 +105,4 @@ De adressen van andere websites staan als variabelen in `mkdocs.yml`, onder `ext
 staat het daar bij de taal. Zo'n link krijgt `{:target=_blank}` erachter, zodat hij in een nieuw tabblad opent.
 
 GitHub Actions (`.github/workflows/docs.yml`) controleert bij elke push of de documentatie zonder waarschuwingen
-gebouwd kan worden, dus ook of de links tussen de pagina's kloppen.
+gebouwd kan worden, dus ook of de links tussen de pagina's kloppen. Ook de documentatie van de code wordt dan gemaakt.

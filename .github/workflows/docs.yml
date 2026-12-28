@@ -29,6 +29,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew dokkaGenerate
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -36,6 +42,8 @@ jobs:
           cache-dependency-path: .github/workflows/mkdocs/requirements.txt
       - run: pip install -r .github/workflows/mkdocs/requirements.txt
       - run: mkdocs build --strict
+      - name: The documentation of the code is in it (mkdocs leaves it out when it is not there)
+        run: test -f site/api/index.html
       - name: No unknown variables (mkdocs leaves those in the text, also with --strict)
         run: |
           if grep -rnE '\{\{|%7B%7B' site --include='*.html'; then exit 1; fi

@@ -80,6 +80,9 @@ formatting in the IDE, import the file there. Both are in the settings, under *E
 ./gradlew dokkaGenerate
 ```
 
+`mkdocs build` and `mkdocs serve` (see [Documentation](#documentation)) copy these pages into the website, in `/api`, with a
+link in the menu. If you have not made them, the website is built without them. They have a search box of their own.
+
 The descriptions of the packages in `core` are in `core/packages.md`. `./gradlew build` stops if a package has none, or if there
 is one for a package that does not exist.
 
@@ -99,4 +102,4 @@ The addresses of other websites are variables in `mkdocs.yml`, under `extra:`. I
 listed there with the language. Such a link is followed by `{:target=_blank}`, so that it opens in a new tab.
 
 On every push, GitHub Actions (`.github/workflows/docs.yml`) checks that the documentation can be built without warnings,
-which includes the links between the pages.
+which includes the links between the pages. It also makes the documentation of the code.
