@@ -83,8 +83,8 @@ formatting in the IDE, import the file there. Both are in the settings, under *E
 `mkdocs build` and `mkdocs serve` (see [Documentation](#documentation)) copy these pages into the website, in `/api`, with a
 link in the menu. If you have not made them, the website is built without them. They have a search box of their own.
 
-The descriptions of the packages in `core` are in `core/packages.md`. `./gradlew build` stops if a package has none, or if there
-is one for a package that does not exist.
+The descriptions of the packages are in `core/packages.md` and `cli/packages.md`, each with a title.
+`./gradlew build` stops if a package has no description, or if there is one for a package that does not exist.
 
 ## Documentation
 

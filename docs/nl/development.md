@@ -85,8 +85,8 @@ Voor dezelfde opmaak in de IDE importeer je het bestand daar. Beide staan in de 
 link in het menu. Heb je ze niet gemaakt, dan wordt de website zonder deze pagina's gebouwd. Ze zijn in het Engels en hebben een
 eigen zoekvak.
 
-De beschrijvingen van de packages in `core` staan in `core/packages.md`. `./gradlew build` stopt als er bij een package een
-ontbreekt, of als er een is voor een package die niet bestaat.
+De beschrijvingen van de packages staan in `core/packages.md` en `cli/packages.md`, elk met een titel.
+`./gradlew build` stopt als er bij een package een beschrijving ontbreekt, of als er een is voor een package die niet bestaat.
 
 ## Documentatie
 

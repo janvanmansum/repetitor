@@ -5,10 +5,14 @@ score for them, and having MuseScore export those. The score of the user is neve
 
 # Package repetitor.core
 
+## Shared basics
+
 What the other packages share: the exceptions for errors that are shown to the user without a stack trace, and which operating
 system this is.
 
 # Package repetitor.core.config
+
+## Configuration file support
 
 The settings, and reading them from YAML files.
 
@@ -24,6 +28,8 @@ are reported with the place where they are.
 
 # Package repetitor.core.score
 
+## Score reading and copying
+
 A MuseScore score as it is in the file: reading it, and making a changed copy.
 
 [Score][repetitor.core.score.Score] is the whole file, with the parts and the music in
@@ -31,6 +37,8 @@ A MuseScore score as it is in the file: reading it, and making a changed copy.
 ever change: [ScoreEdit][repetitor.core.score.ScoreEdit] works on a copy of the XML, and makes a new score of it.
 
 # Package repetitor.core.edit
+
+## Changes to the music
 
 The changes to the music that a practice file can need. Each takes a score and returns a new one.
 
@@ -47,6 +55,8 @@ does the cutting, with a class each for the notes, the lines, the repeats, and t
 
 # Package repetitor.core.musescore
 
+## MuseScore support
+
 Everything that has to do with the MuseScore program on this computer.
 
 [MuseScoreFinder][repetitor.core.musescore.MuseScoreFinder] searches it, and [MuseScore][repetitor.core.musescore.MuseScore]
@@ -55,6 +65,8 @@ runs it, with a [JobFile][repetitor.core.musescore.JobFile] that lists what to e
 [SoundFonts][repetitor.core.musescore.SoundFonts] finds the SoundFonts it can use.
 
 # Package repetitor.core.planning
+
+## Practice file planning
 
 Deciding which files to make for a score, and what goes into each of them.
 
@@ -65,6 +77,8 @@ differently are worked out by classes of their own.
 [ScoreConfigFile][repetitor.core.planning.ScoreConfigFile] writes the settings file that `repetitor init` puts next to a score.
 
 # Package repetitor.core.render
+
+## Practice file rendering
 
 Making the files, and keeping a record of it.
 

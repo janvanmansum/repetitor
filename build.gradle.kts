@@ -35,6 +35,7 @@ subprojects {
     apply(plugin = "org.jetbrains.dokka")
     configure<org.jetbrains.dokka.gradle.DokkaExtension> {
         dokkaSourceSets.configureEach {
+            if (name == "main") includes.from(file("packages.md")) // the descriptions of the packages
             // Not a library: what is internal is as interesting as what is public.
             documentedVisibilities(
                 org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier.Public,
@@ -42,6 +43,32 @@ subprojects {
             )
         }
     }
+}
+
+subprojects {
+    val checkPackageDescriptions by tasks.registering {
+        group = "verification"
+        description = "Fails if a package has no description in packages.md, or a description there is not of a package."
+        val sources = fileTree("src/main/kotlin") { include("**/*.kt") }
+        val descriptions = file("packages.md")
+        val stamp = layout.buildDirectory.file("package-descriptions/checked.txt")
+        inputs.files(sources).withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.file(descriptions)
+        outputs.file(stamp)
+        doLast {
+            val packages = sources.mapNotNull { file -> file.useLines { lines -> lines.firstOrNull { it.startsWith("package ") } } }
+                .map { it.removePrefix("package ").trim() }.toSet()
+            // The name of each package in the file, with the text below it.
+            val described = descriptions.readText().split(Regex("^# ", RegexOption.MULTILINE)).filter { it.startsWith("Package ") }
+                .associate { it.lineSequence().first().removePrefix("Package ").trim() to it.substringAfter("\n", "").trim() }
+            val problems = (packages - described.filterValues { it.isNotEmpty() }.keys).sorted().map { "Package $it has no description" } +
+                    (described.keys - packages).sorted().map { "There is no package $it" }
+            if (problems.isNotEmpty()) throw GradleException("Wrong in $descriptions:\n" + problems.joinToString("\n") { "  $it" })
+            stamp.get().asFile.writeText("")
+        }
+    }
+
+    tasks.matching { it.name == "check" }.configureEach { dependsOn(checkPackageDescriptions) }
 }
 
 dependencies {
