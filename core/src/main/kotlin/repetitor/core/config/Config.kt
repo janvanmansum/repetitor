@@ -19,7 +19,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonPropertyOrder
 import repetitor.core.RepetitorException
 import repetitor.core.edit.BeatTrack
-import repetitor.core.edit.DynamicsSettings
 import repetitor.core.edit.LeadMeasures
 import repetitor.core.musescore.SoundFonts
 
@@ -122,7 +121,7 @@ data class Config(
         fun check(name: String, n: Int?) = (n ?: 0).also { if (it < 0) throw RepetitorException("$section $name must be 0 or more") }
         return Lead(
             check("leadInMeasures", leadIn), check("leadOutMeasures", leadOut),
-            DynamicsSettings.parseEnum("$section fillIncompleteMeasures", fill, FillMeasures.AUTO)
+            parseEnum("$section fillIncompleteMeasures", fill, FillMeasures.AUTO)
         )
     }
 

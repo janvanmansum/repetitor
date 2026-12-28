@@ -19,6 +19,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import org.w3c.dom.Element
 import repetitor.core.config.Speed
+import repetitor.core.score.Frac
 import repetitor.core.score.Score
 import repetitor.core.score.ScoreEdit
 import repetitor.core.score.childText

@@ -17,7 +17,6 @@ package repetitor.core.config
 
 import com.fasterxml.jackson.annotation.JsonPropertyOrder
 import repetitor.core.edit.BeatTrack
-import repetitor.core.edit.DynamicsSettings
 import repetitor.core.edit.LeadMeasures
 
 /** Levels in dB of the tutti file, relative to the mix saved in the score. The voices are as in the score. */

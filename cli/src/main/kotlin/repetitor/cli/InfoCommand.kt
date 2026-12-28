@@ -27,10 +27,10 @@ import repetitor.core.config.namingFragmentsFile
 import repetitor.core.edit.BeatTrack
 import repetitor.core.musescore.SoundFonts
 import repetitor.core.planning.PracticePlanner
-import repetitor.core.planning.Role
 import repetitor.core.planning.Section
 import repetitor.core.score.MixerTrack
 import repetitor.core.score.Part
+import repetitor.core.score.Role
 import repetitor.core.score.Score
 
 class InfoCommand : CliktCommand(name = "info") {

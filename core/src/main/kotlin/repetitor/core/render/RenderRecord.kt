@@ -47,7 +47,7 @@ import repetitor.core.config.TuttiDynamicsConfig
 import repetitor.core.config.TuttiFileConfig
 import repetitor.core.edit.BeatTrack
 import repetitor.core.planning.PracticePlanner
-import repetitor.core.planning.Role
+import repetitor.core.score.Role
 import repetitor.core.score.Score
 import repetitor.core.score.Sound
 

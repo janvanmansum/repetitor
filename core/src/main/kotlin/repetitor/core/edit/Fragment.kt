@@ -21,6 +21,8 @@ import repetitor.core.config.FragmentConfig
 import repetitor.core.config.FragmentOverride
 import repetitor.core.config.HeldNotes
 import repetitor.core.planning.PracticePlanner
+import repetitor.core.score.Frac
+import repetitor.core.score.Level
 import repetitor.core.score.Score
 import repetitor.core.score.ScoreEdit
 import repetitor.core.score.childText

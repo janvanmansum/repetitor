@@ -19,7 +19,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore
 import java.math.BigDecimal
 import repetitor.core.FragmentException
 import repetitor.core.RepetitorException
-import repetitor.core.edit.DynamicsSettings
 import repetitor.core.edit.Fragment
 import repetitor.core.planning.PracticePlanner
 
@@ -81,7 +80,7 @@ data class FragmentConfig(
     @get:JsonIgnore
     val heldNotes: HeldNotes
         get() = try {
-            DynamicsSettings.parseEnum("Fragment '$name': heldNotesAtStart", heldNotesAtStart, HeldNotes.OMIT)
+            parseEnum("Fragment '$name': heldNotesAtStart", heldNotesAtStart, HeldNotes.OMIT)
         } catch (e: RepetitorException) {
             throw FragmentException(e.message!!, e)
         }

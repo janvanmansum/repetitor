@@ -40,6 +40,8 @@ Two of them add a part: [BeatTrack][repetitor.core.edit.BeatTrack] and
 [LeadMeasures][repetitor.core.edit.LeadMeasures] and [Tempo][repetitor.core.edit.Tempo]. The order matters: parts are added
 and dynamics changed before a fragment is cut out, and extra measures and the tempo come after that.
 
+[Conflicts][repetitor.core.edit.Conflicts] changes nothing: it finds where the dynamics let a voice be drowned out.
+
 # Package repetitor.core.musescore
 
 Everything that has to do with the MuseScore program on this computer.

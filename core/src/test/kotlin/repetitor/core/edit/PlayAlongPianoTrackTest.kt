@@ -29,7 +29,7 @@ import repetitor.core.config.MixConfig
 import repetitor.core.config.PartFileConfig
 import repetitor.core.config.SectionConfig
 import repetitor.core.planning.PracticePlanner
-import repetitor.core.planning.Role
+import repetitor.core.score.Role
 import repetitor.core.score.Score
 import repetitor.core.score.TrackSetting
 import repetitor.core.score.children

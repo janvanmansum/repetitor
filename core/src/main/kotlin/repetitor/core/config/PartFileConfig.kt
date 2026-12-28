@@ -18,13 +18,9 @@ package repetitor.core.config
 import com.fasterxml.jackson.annotation.JsonPropertyOrder
 import repetitor.core.RepetitorException
 import repetitor.core.edit.BeatTrack
-import repetitor.core.edit.DynamicsSettings
-import repetitor.core.edit.HighNotes
 import repetitor.core.edit.LeadMeasures
-import repetitor.core.edit.Level
-import repetitor.core.edit.OthersDynamics
-import repetitor.core.edit.PianoDynamics
 import repetitor.core.edit.PlayAlongPianoTrack
+import repetitor.core.score.Level
 
 /** Levels in dB of the part files (one per voice), relative to the mix saved in the score. Null means "not set here". */
 data class MixConfig(
@@ -77,10 +73,10 @@ data class DynamicsConfig(
 
     fun settings(): DynamicsSettings = DynamicsSettings(
         range = DynamicsSettings.parseRange(range),
-        others = DynamicsSettings.parseEnum("part dynamics others", others, OthersDynamics.WRITTEN),
+        others = parseEnum("part dynamics others", others, OthersDynamics.WRITTEN),
         capLevels = (capLevels ?: 0).also { if (it < 0) throw RepetitorException("part dynamics capLevels must be 0 or more") },
         highNotes = highNotes?.settings(),
-        piano = DynamicsSettings.parseEnum("part dynamics piano", piano, PianoDynamics.WRITTEN),
+        piano = parseEnum("part dynamics piano", piano, PianoDynamics.WRITTEN),
     )
 }
 

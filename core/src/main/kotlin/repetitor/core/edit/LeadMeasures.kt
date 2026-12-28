@@ -17,6 +17,7 @@ package repetitor.core.edit
 
 import org.w3c.dom.Element
 import repetitor.core.config.FillMeasures
+import repetitor.core.score.Frac
 import repetitor.core.score.Score
 import repetitor.core.score.ScoreEdit
 import repetitor.core.score.childText

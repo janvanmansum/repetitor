@@ -36,12 +36,18 @@ import repetitor.core.RepetitorException
 import repetitor.core.config.Config
 import repetitor.core.config.ConfigFiles
 import repetitor.core.config.DynamicsConfig
+import repetitor.core.config.DynamicsSettings
+import repetitor.core.config.HighNotes
 import repetitor.core.config.HighNotesConfig
+import repetitor.core.config.OthersDynamics
 import repetitor.core.config.PartFileConfig
+import repetitor.core.config.PianoDynamics
 import repetitor.core.config.TuttiDynamicsConfig
 import repetitor.core.config.TuttiFileConfig
 import repetitor.core.planning.PracticePlanner
-import repetitor.core.planning.Role
+import repetitor.core.score.Frac
+import repetitor.core.score.Level
+import repetitor.core.score.Role
 import repetitor.core.score.Score
 import repetitor.core.score.ScoreEdit
 import repetitor.core.score.childText
@@ -329,7 +335,7 @@ class DynamicsTest {
     @Test
     fun `conflicts show where a voice is two or more levels softer`() {
         val score = score()
-        val conflicts = Dynamics.conflicts(score, soprano(score), listOf(score.parts.first { it.name == "Alto" }))
+        val conflicts = Conflicts.find(score, soprano(score), listOf(score.parts.first { it.name == "Alto" }))
         conflicts shouldBe listOf(Conflict("Soprano", 1, 2, Level.P, Level.F, "Alto"))
         conflicts.single().toString() shouldBe "measures 1-2: Soprano p against Alto f"
     }

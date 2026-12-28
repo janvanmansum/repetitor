@@ -22,6 +22,7 @@ import repetitor.core.RepetitorException
 import repetitor.core.config.Config
 import repetitor.core.config.ConfigFiles
 import repetitor.core.config.DynamicsConfig
+import repetitor.core.config.DynamicsSettings
 import repetitor.core.config.FragmentConfig
 import repetitor.core.config.FragmentOverride
 import repetitor.core.config.Lead
@@ -31,15 +32,16 @@ import repetitor.core.config.TuttiDynamicsConfig
 import repetitor.core.config.TuttiFileConfig
 import repetitor.core.edit.BeatTrack
 import repetitor.core.edit.Conflict
+import repetitor.core.edit.Conflicts
 import repetitor.core.edit.Cut
 import repetitor.core.edit.Dynamics
-import repetitor.core.edit.DynamicsSettings
 import repetitor.core.edit.Fragment
 import repetitor.core.edit.LeadMeasures
 import repetitor.core.edit.PlayAlongPianoTrack
 import repetitor.core.edit.Tempo
 import repetitor.core.score.Mix
 import repetitor.core.score.Part
+import repetitor.core.score.Role
 import repetitor.core.score.Score
 import repetitor.core.score.Sound
 import repetitor.core.score.TrackSetting
@@ -66,8 +68,6 @@ data class Variant(
     /** What comes after the name of the score in the file name: "S1", "S1_75pc" at another speed, "Name-S1" for a fragment. */
     val fileLabel: String get() = listOfNotNull(fragment, label).joinToString("-") + speed.suffix
 }
-
-enum class Role { VOICE, ACCOMPANIMENT, BEAT, PIANO, SKIPPED }
 
 /**
  * A section as found in a score: its voices, and the gain each of them gets so that the sections relate as their
@@ -137,7 +137,7 @@ class PracticePlanner(private val config: Config) {
     /** Where a voice may be drowned out by a louder voice in [score] (as given, so with the dynamics of one file of [fragment]). */
     fun conflicts(score: Score, voice: Part, fragment: FragmentConfig? = null): List<Conflict> {
         val others = partFiles(score, fragment).filter { voice !in it.voices }.flatMap { it.sounding }
-        return Dynamics.conflicts(score, voice, others)
+        return Conflicts.find(score, voice, others)
     }
 
     /**

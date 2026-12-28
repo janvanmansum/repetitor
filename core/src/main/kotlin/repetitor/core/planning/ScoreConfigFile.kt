@@ -33,6 +33,7 @@ import repetitor.core.config.YamlDocument.Companion.plain
 import repetitor.core.config.YamlDocument.Companion.quoted
 import repetitor.core.config.YamlDocument.Companion.sequence
 import repetitor.core.config.sizeText
+import repetitor.core.score.Role
 import repetitor.core.score.Score
 import repetitor.core.score.Sound
 
