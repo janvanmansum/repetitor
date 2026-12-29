@@ -147,6 +147,7 @@ class LeadMeasuresTest {
         val config = ConfigFiles.DEFAULTS.overriddenBy(
             Config(
                 voices = listOf("Soprano", "Piano"),
+                labels = mapOf("Piano" to "P"),
                 sections = ConfigFiles.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
                 part = PartFileConfig(leadInMeasures = 1),
                 tutti = TuttiFileConfig(leadOutMeasures = 2),

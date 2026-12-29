@@ -70,8 +70,8 @@ class PracticeFilePlanner(private val config: Config) {
 
     fun voices(score: Score): List<Part> = settings.voices(score)
 
-    /** The label of the file for the voice [part]: the one in the settings, or else an abbreviation of its name. */
-    fun label(part: Part): String = settings.label(part)
+    /** The label of the file for the voice [part], or null when the settings have none; [plan] refuses such a voice. */
+    fun label(part: Part): String? = settings.label(part)
 
     /** The sound the settings choose for [part], or null to keep the one in the score. */
     fun sound(part: Part): Sound? = settings.sound(part)
@@ -126,6 +126,7 @@ class PracticeFilePlanner(private val config: Config) {
      * @return null when there are none
      */
     fun select(score: Score, fragment: FragmentConfig?, asked: Selection): Selection? {
+        checkLabels(score, voices(score))
         partFiles.checkNames(score, asked.only, config.fragments.orEmpty() + listOfNotNull(fragment))
         val files = partFiles.of(score, fragment)
         val onlyFor = fragment?.onlyFor
@@ -204,9 +205,16 @@ class PracticeFilePlanner(private val config: Config) {
         }
     }
 
-    /** An error when several files would get the same label. */
+    /** An error when one of [voices] has no label, or when several files would get the same label. */
     private fun checkLabels(score: Score, voices: List<Part>) {
-        val labels = voices.associateWith(::label)
+        val missing = voices.filter { label(it) == null }
+        if (missing.isNotEmpty()) {
+            throw RepetitorException(
+                "No label for: ${missing.joinToString { it.name }}. Add to 'labels' in " +
+                        "${ConfigFiles.scoreConfigPath(score.path)} or ${ConfigFiles.defaultsPath()} (see 'repetitor init')."
+            )
+        }
+        val labels = voices.associateWith(settings::labelOrName)
         val duplicates = labels.values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys +
                 labels.values.filter { it.equals(TuttiFileConfig.LABEL, true) } // the tutti file has that label
         if (duplicates.isNotEmpty()) {

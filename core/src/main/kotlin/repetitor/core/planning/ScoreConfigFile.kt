@@ -51,14 +51,19 @@ object ScoreConfigFile {
         val voices = planner.voices(score)
         val others = score.parts.filter { planner.role(it) != Role.VOICE }
         val withSound = score.parts.filter { planner.role(it) == Role.VOICE || planner.role(it) == Role.ACCOMPANIMENT }
+        val withoutLabel = voices.filter { planner.label(it) == null }
         val (sections, complete) = planner.sectionsForInit(score)
 
         return YamlDocument().apply {
             comment("repetitor settings for ${score.path.fileName}. These override ${ConfigFiles.defaultsPath()}.")
             entry("voices", sequence(voices.map { quoted(it.name) }), "Parts that get their own practice file.")
             entry(
-                "labels", quoted(voices.associate { it.name to planner.label(it) }),
-                "Label per voice, used in the file names. Labels must be unique."
+                "labels", quoted(voices.associate { it.name to (planner.label(it) ?: it.name) }),
+                listOfNotNull(
+                    "Label per voice, used in the file names. Labels must be unique.",
+                    "Not in the settings yet, so the name is used; choose a label: ${withoutLabel.joinToString { it.name }}"
+                        .takeIf { withoutLabel.isNotEmpty() }
+                ).joinToString("\n")
             )
             entry(
                 "sections", sections(sections), """

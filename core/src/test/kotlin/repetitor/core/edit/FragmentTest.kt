@@ -287,6 +287,7 @@ class FragmentTest {
         Files.writeString(
             file, """
             voices: [Soprano, Piano]
+            labels: {Piano: P}
             sections: {all: {size: 1, voices: [Soprano, Piano]}}
             part: {leadInMeasures: 2, beat: yes}
             wholeScore: no
@@ -327,6 +328,7 @@ class FragmentTest {
         Files.writeString(
             file, """
             voices: [Soprano, Piano]
+            labels: {Piano: P}
             sections: {all: {size: 1, voices: [Soprano, Piano]}}
             fragments:
               - {name: voice, startMeasure: 2, onlyFor: [s1]}
@@ -546,7 +548,7 @@ class FragmentTest {
 
     private fun choirConfig(vararg overrides: FragmentOverride, onlyFor: List<String>? = null) = ConfigFiles.DEFAULTS.copy(
         sound = null,
-        labels = mapOf("Soprano" to "S1", "Mezzo-soprano" to "S2", "Baritone" to "Bar"),
+        labels = mapOf("Soprano" to "S1", "Mezzo-soprano" to "S2", "Alto" to "A", "Baritone" to "Bar", "Bass" to "B"),
         sections = mapOf(
             "sopranos" to SectionConfig(1.0, listOf("Soprano", "Mezzo-soprano")),
             "altos" to SectionConfig(1.0, listOf("Alto")),

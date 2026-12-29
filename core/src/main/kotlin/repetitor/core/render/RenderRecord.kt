@@ -93,7 +93,7 @@ object RenderRecord {
         val groups = config.beatGroups
         return Config(
             bitrate = config.bitrate,
-            labels = voices.associate { it.name to planner.label(it) },
+            labels = voices.associate { it.name to (planner.label(it) ?: it.name) },
             voices = voices.map { it.name },
             skip = config.skip.filter { it in names },
             part = PartFileConfig(

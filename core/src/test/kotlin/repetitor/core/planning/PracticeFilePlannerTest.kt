@@ -123,7 +123,8 @@ class PracticeFilePlannerTest {
                 listOf("Soprano 1" to "voice.soprano", "Soprano 2" to "voice.soprano", "Sopranino 2" to "voice.soprano")
             )
         )
-        shouldThrow<RepetitorException> { PracticeFilePlanner(noSounds).plan(s) }
+        val config = noSounds.overriddenBy(Config(labels = mapOf("Soprano 1" to "S1", "Soprano 2" to "S2", "Sopranino 2" to "S2")))
+        shouldThrow<RepetitorException> { PracticeFilePlanner(config).plan(s) }.message shouldContain "Several voices get the label S2"
     }
 
     @Test
@@ -207,9 +208,24 @@ class PracticeFilePlannerTest {
     }
 
     @Test
-    fun abbreviations() {
-        PartSettings.abbreviate("Soprano 2") shouldBe "S2"
-        PartSettings.abbreviate("Mezzo-Soprano") shouldBe "MS"
+    fun `a voice without a label is refused`() {
+        val s = Score.open(testScore(dir, "NoLabel.mscz", listOf("Alto" to "voice.alto", "Boy Soprano 2" to "voice.soprano")))
+        val config = noSounds.copy(sections = mapOf("all" to SectionConfig(1.0, listOf("Alto", "Boy Soprano 2"))))
+        val planner = PracticeFilePlanner(config)
+        val all = PracticeFilePlanner.Selection(emptyList(), parts = true, tutti = true)
+        shouldThrow<RepetitorException> { planner.plan(s) }.message shouldContain "No label for: Boy Soprano 2."
+        shouldThrow<RepetitorException> { planner.select(s, null, all) }.message shouldContain "No label for: Boy Soprano 2."
+        val labeled = config.overriddenBy(Config(labels = mapOf("Boy Soprano 2" to "BS2")))
+        PracticeFilePlanner(labeled).plan(s).map { it.label } shouldBe listOf("A", "BS2", "TUTTI")
+        withClue("accompaniment needs no label") {
+            PracticeFilePlanner(config.overriddenBy(Config(voices = listOf("Alto")))).plan(s).map { it.label } shouldBe listOf("A")
+        }
+    }
+
+    @Test
+    fun `every voice in the default sections has a default label`() {
+        val names = ConfigFiles.DEFAULTS.sections!!.values.flatMap { it.voices }
+        (names - ConfigFiles.DEFAULTS.labels.keys) shouldBe emptyList()
     }
 
     @Test

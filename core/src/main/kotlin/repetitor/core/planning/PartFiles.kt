@@ -39,7 +39,7 @@ internal class PartFiles(private val config: Config, private val settings: PartS
         val files = settings.voices(score).groupBy { overrides[it.id]?.togetherAs ?: it.id }.values.mapNotNull { voices ->
             val together = overrides[voices.first().id]?.togetherAs
             val sounding = voices.filter(::sounds)
-            if (sounding.isEmpty()) null else PartFile(together?.label ?: settings.label(voices.first()), voices, sounding)
+            if (sounding.isEmpty()) null else PartFile(together?.label ?: settings.labelOrName(voices.first()), voices, sounding)
         }
         for (together in fragment?.overrides.orEmpty().mapNotNull { it.togetherAs }) {
             if (files.count { it.label.equals(together.label, true) } > 1) {
@@ -59,7 +59,7 @@ internal class PartFiles(private val config: Config, private val settings: PartS
         val together = fragments.flatMap { it.overrides.orEmpty() }.mapNotNull { it.togetherAs?.label }
         val unknown = names.filter { wanted -> voices.none { settings.isCalled(it, wanted) } && together.none { it.equals(wanted, true) } }
         if (unknown.isNotEmpty()) {
-            val known = (voices.map(settings::label) + together).distinct()
+            val known = (voices.map(settings::labelOrName) + together).distinct()
             val message = "${where}Unknown voice(s): ${unknown.joinToString()}. Known: ${known.joinToString()}$alsoKnown"
             throw if (where.isEmpty()) RepetitorException(message) else FragmentException(message) // without where: from the command line
         }

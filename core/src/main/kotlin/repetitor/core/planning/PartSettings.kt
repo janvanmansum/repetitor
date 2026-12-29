@@ -34,19 +34,15 @@ internal class PartSettings(private val config: Config) {
 
     fun voices(score: Score): List<Part> = score.parts.filter { role(it) == Role.VOICE }
 
-    fun label(part: Part): String = config.labels[part.name] ?: abbreviate(part.name)
+    /** The label of [part] in the settings, or null when it has none. */
+    fun label(part: Part): String? = config.labels[part.name]
+
+    /** The label of [part], or its name when it has none: for messages, and for what is made before the labels are checked. */
+    fun labelOrName(part: Part): String = label(part) ?: part.name
 
     /** Whether [wanted] is the name or the label of [part], in upper or lower case. */
     fun isCalled(part: Part, wanted: String): Boolean = part.name.equals(wanted, true) || label(part).equals(wanted, true)
 
     /** The sound the settings choose for [part], or null to keep the one in the score. */
     fun sound(part: Part): Sound? = config.sound?.instruments?.sound(part.name)
-
-    companion object {
-        /** "Soprano 2" -> "S2", "Mezzo Soprano" -> "MS". */
-        fun abbreviate(name: String): String =
-            name.split(' ', '-', '_').filter { it.isNotEmpty() }.joinToString("") { word ->
-                if (word.all { it.isDigit() }) word else word.first().uppercase()
-            }
-    }
 }

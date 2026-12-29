@@ -17,6 +17,7 @@ package repetitor.core.planning
 
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -56,6 +57,14 @@ class ScoreConfigFileTest {
         val config = ConfigFiles.DEFAULTS
         val reread = config.overriddenBy(load(ScoreConfigFile.text(score, config)))
         RenderRecord.settingsUsed(reread, score) shouldBe RenderRecord.settingsUsed(config, score)
+    }
+
+    @Test
+    fun `a voice without a label gets its name as the label, with a comment`() {
+        val config = ConfigFiles.DEFAULTS.copy(labels = mapOf("Soprano" to "S1"))
+        val text = ScoreConfigFile.text(score, config)
+        text shouldContain "choose a label: Alto\n"
+        load(text).labels shouldBe mapOf("Soprano" to "S1", "Alto" to "Alto")
     }
 
     @Test
