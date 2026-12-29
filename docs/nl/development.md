@@ -112,5 +112,6 @@ staat het daar bij de taal. Zo'n link krijgt `{:target=_blank}` erachter, zodat 
 Afbeeldingen en andere bestanden die in beide talen hetzelfde zijn, staan in `docs/resources`; op een pagina is de link
 `../resources/Naam.png`. `docs-theme/hooks.py` zorgt dat dat ook in de vertalingen werkt.
 
-GitHub Actions (`.github/workflows/docs.yml`) controleert bij elke push of de documentatie zonder waarschuwingen
-gebouwd kan worden, dus ook of de links tussen de pagina's kloppen. Ook de documentatie van de code wordt dan gemaakt.
+GitHub Actions (`.github/workflows/docs.yml`) controleert bij elke pull request of de documentatie zonder waarschuwingen
+gebouwd kan worden, dus ook of de links tussen de pagina's kloppen. Ook de documentatie van de code wordt dan gemaakt. Na elke
+push naar `master` wordt de website gepubliceerd op <{{ site_url }}>{:target=_blank}.
