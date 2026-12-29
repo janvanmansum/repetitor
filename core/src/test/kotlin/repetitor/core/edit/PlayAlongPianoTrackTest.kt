@@ -73,6 +73,7 @@ class PlayAlongPianoTrackTest {
             Config(
                 part = PartFileConfig(piano = true, mix = MixConfig(pan = 0.5)),
                 voices = listOf("Soprano", "Piano"), // two voices, so there is a file with all voices
+                labels = mapOf("Piano" to "P"),
                 sections = ConfigFiles.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
             )
         )

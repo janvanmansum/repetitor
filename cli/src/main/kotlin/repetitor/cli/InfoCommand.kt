@@ -76,7 +76,7 @@ class InfoCommand : CliktCommand(name = "info") {
             echo(
                 "%-4s  %-20s  %-13s  %-6s  %-18s  %5.1f dB  %7.2f  %-36s  %s".format(
                     part.id, part.name, role.name.lowercase(),
-                    if (role == Role.VOICE) planner.label(part) else "",
+                    if (role == Role.VOICE) planner.label(part) ?: "NONE" else "",
                     sectionOf[part]?.let { "%s %+.1f dB".format(it.name, it.gainDb) } ?: "",
                     track?.volumeDb ?: 0.0, track?.balance ?: 0.0, describeSound(part, track, planner), describeMixer(track),
                 )

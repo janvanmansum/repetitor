@@ -83,7 +83,7 @@ internal class OverrideMatcher(config: Config, private val settings: PartSetting
         parts.filter { it.name.equals(wanted, true) || it in voices && settings.label(it).equals(wanted, true) }
             .ifEmpty { sections.filterKeys { it.equals(wanted, true) }.values.flatten() }
             .ifEmpty {
-                val known = voices.map(settings::label) + (parts - voices.toSet()).map { it.name } + sections.keys
+                val known = voices.map(settings::labelOrName) + (parts - voices.toSet()).map { it.name } + sections.keys
                 fail("unknown voice: $wanted. Known: ${known.joinToString()}")
             }
 
