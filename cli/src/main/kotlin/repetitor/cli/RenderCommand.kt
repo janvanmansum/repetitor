@@ -21,11 +21,11 @@ import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.optional
 import com.github.ajalt.clikt.parameters.groups.provideDelegate
-import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.split
+import com.github.ajalt.clikt.parameters.options.transformAll
 import com.github.ajalt.clikt.parameters.types.path
 import java.nio.file.Files
 import java.nio.file.Path
@@ -68,8 +68,11 @@ class RenderCommand : CliktCommand(name = "render") {
     private val scorePath by argument("SCORE", help = "The score; leave out with --all").path(mustExist = true, canBeDir = false).optional()
     private val outputDir by option("-o", "--output", help = "Output directory; default: 'outputDir' in settings.yml").path()
     private val all by option("--all", help = "Render every score (*.mscz) in the scores directory").flag()
-    private val parts by option("-p", "--parts", help = "Only these voices (labels or names), e.g. -p S1,A; no tutti file").split(",")
-        .default(emptyList())
+    private val parts by option(
+        "-p",
+        "--parts",
+        help = "Only these voices (labels or names), e.g. -p S1,A; no tutti file; can be repeated"
+    ).split(",").transformAll { it.flatten() }
     private val partsOnly by option("--parts-only", help = "Make only the part files, not the tutti file").flag()
     private val tuttiOnly by option("--tutti-only", help = "Make only the tutti file, not the part files").flag()
     private val fragmentNames by option(

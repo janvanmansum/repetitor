@@ -37,6 +37,9 @@ repetitor render Stuk.mscz -p S1,A --pan 0.6 -b 192
 # Alleen deze partijen, zonder tutti-bestand
 repetitor render Stuk.mscz -p S1,A
 
+# Hetzelfde, met -p herhaald
+repetitor render Stuk.mscz -p S1 -p A
+
 # Alle partijen, zonder tutti-bestand
 repetitor render Stuk.mscz --parts-only
 

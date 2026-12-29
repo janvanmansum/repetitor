@@ -120,6 +120,19 @@ class TutorialIntegrationTest {
         }
     }
 
+    /** Not in the tutorial, but it needs the same score and settings. */
+    @Test
+    fun `voices can be chosen with commas and by repeating the option`() {
+        assumeMuseScore()
+        repetitor("config", "--init")
+        scoresDir.createDirectories()
+        docs.resolve("resources/Greensleeves.mscz").copyTo(scoresDir.resolve("Greensleeves.mscz"))
+        for (options in listOf("-p S1,A,B", "-p S1 -p A -p B", "-p S1,A --parts B")) withClue(options) {
+            planned(run("$DRY_RUN $options")) shouldBe files("", "S1", "A", "B")
+        }
+        planned(run(DRY_RUN)) shouldBe files("", "S1", "A", "T", "B", "TUTTI")
+    }
+
     @Test
     fun `the translations have the same commands and settings`() {
         val translations = docs.listDirectoryEntries().filter { it.name != "en" && it.resolve("tutorial.md").exists() }

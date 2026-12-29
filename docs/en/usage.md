@@ -37,6 +37,9 @@ repetitor render Piece.mscz -p S1,A --pan 0.6 -b 192
 # Only these parts, without a tutti file
 repetitor render Piece.mscz -p S1,A
 
+# The same, with -p repeated
+repetitor render Piece.mscz -p S1 -p A
+
 # All parts, without a tutti file
 repetitor render Piece.mscz --parts-only
 
