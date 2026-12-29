@@ -84,7 +84,7 @@ val packagesDir = layout.buildDirectory.dir("packages")
 val bundleName = "repetitor-$version-$platform"
 
 /** repetitor/bin/repetitor on Linux, repetitor\repetitor.exe on Windows, repetitor.app/Contents/MacOS/repetitor on macOS. */
-val jpackageImage by tasks.registering(Exec::class) {
+val jpackageImage = tasks.register<Exec>("jpackageImage") {
     val lib = tasks.installDist.map { it.destinationDir.resolve("lib") }
     dependsOn(tasks.installDist)
     inputs.dir(lib)
@@ -102,14 +102,14 @@ val jpackageImage by tasks.registering(Exec::class) {
     if (os.isWindows) args("--win-console")
 }
 
-val zipBundle by tasks.registering(Zip::class) {
+val zipBundle = tasks.register<Zip>("zipBundle") {
     from(jpackageImage)
     destinationDirectory.set(packagesDir)
     archiveFileName.set("$bundleName.zip")
 }
 
 /** With tar itself, as Gradle's Tar follows symbolic links instead of keeping them. */
-val tarBundle by tasks.registering(Exec::class) {
+val tarBundle = tasks.register<Exec>("tarBundle") {
     dependsOn(jpackageImage)
     val archive = packagesDir.get().file("$bundleName.tar.gz").asFile
     inputs.dir(imageDir)

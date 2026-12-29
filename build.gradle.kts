@@ -52,7 +52,7 @@ subprojects {
 }
 
 subprojects {
-    val checkPackageDescriptions by tasks.registering {
+    val checkPackageDescriptions = tasks.register("checkPackageDescriptions") {
         group = "verification"
         description = "Fails if a package has no description in packages.md, or a description there is not of a package."
         val sources = fileTree("src/main/kotlin") { include("**/*.kt") }
