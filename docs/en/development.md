@@ -9,19 +9,24 @@
 # Run the tests
 ./gradlew test
 
-# Export tiny scores with the MuseScore on this computer
+# Export scores with the MuseScore on this computer, and follow the tutorial
 ./gradlew integrationTest
 
 # A bundle with its own Java for this operating system, in cli/build/packages/
 ./gradlew packageBundle
 ```
 
-### Integration test
+### Integration tests
 
-`./gradlew build` does not run `integrationTest`; it only checks that the test compiles. The test checks that MuseScore makes
-every MP3, not what the files sound like. It uses the MuseScore in the environment variable `MUSESCORE`, or else the
-one that `repetitor` finds by itself, and is skipped when there is none. The scores are in
-`core/src/integrationTest/resources/scores`, unzipped, so that changes in them can be read.
+`./gradlew build` does not run `integrationTest`; it only checks that the tests compile. The tests check that MuseScore makes
+every MP3, not what the files sound like. They use the MuseScore in the environment variable `MUSESCORE`, or else the
+one that `repetitor` finds by itself, and are skipped when there is none.
+
+- The test in `core` exports tiny scores. They are in `core/src/integrationTest/resources/scores`, unzipped, so that changes
+  in them can be read.
+- The test in `cli` follows the [tutorial](tutorial.md): it reads the commands, the settings and the output from the page,
+  and checks that they are still correct. It also checks that the translations have the same ones. After a change in the
+  tutorial, run only this test with `./gradlew :cli:integrationTest`.
 
 ### License headers
 
@@ -100,6 +105,9 @@ python3 -m venv .venv
 
 The addresses of other websites are variables in `mkdocs.yml`, under `extra:`. If an address differs per language, it is
 listed there with the language. Such a link is followed by `{:target=_blank}`, so that it opens in a new tab.
+
+Images and other files that are the same in both languages are in `docs/resources`; on a page the link is
+`../resources/Name.png`. `docs-theme/hooks.py` makes sure that this also works in the translations.
 
 On every push, GitHub Actions (`.github/workflows/docs.yml`) checks that the documentation can be built without warnings,
 which includes the links between the pages. It also makes the documentation of the code.

@@ -26,6 +26,7 @@ nav:
   - Manual:
       - Description: index.md
       - Installation: installation.md
+      - Tutorial: tutorial.md
       - Usage: usage.md
       - Settings: settings.md
       - Part files and tutti file: part-and-tutti.md
@@ -38,7 +39,7 @@ nav:
   - Development:
       - Building and structure: development.md
       - Releasing a version: releasing.md
-      - Documentation of the code: /api/index.html # made by Dokka; see docs-theme/hooks.py
+      - Javadocs: /api/index.html # made by Dokka; see docs-theme/hooks.py
 
 # The addresses of other websites, for the pages: [text]({{ mkdocs_url }}){:target=_blank}
 # Addresses that differ per language are under 'languages' below.
@@ -50,6 +51,7 @@ extra:
   mkdocs_url: https://www.mkdocs.org/
   dokka_url: https://kotlinlang.org/docs/dokka-introduction.html
   general_midi_url: https://en.wikipedia.org/wiki/General_MIDI#Program_change_events
+  greensleeves_url: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1247
   docs_preview_url: http://127.0.0.1:8000
 
 # With --strict these stop the build, also for a link to a heading that does not exist.
@@ -98,6 +100,7 @@ plugins:
             Manual: Handleiding
             Description: Beschrijving
             Installation: Installatie
+            Tutorial: Een voorbeeld, stap voor stap
             Usage: Gebruik
             Settings: Instellingen
             Part files and tutti file: Partijbestanden en tutti-bestand
@@ -110,7 +113,6 @@ plugins:
             Development: Ontwikkeling
             Building and structure: Bouwen en structuur
             Releasing a version: Een versie uitbrengen
-            Documentation of the code: Documentatie van de code
 
 markdown_extensions:
   - attr_list

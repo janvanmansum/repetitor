@@ -17,7 +17,8 @@ De partituur zelf verandert daarbij niet. Je legt de instellingen één keer vas
 partituur, dan maak je met één opdracht alle bestanden opnieuw.
 
 `repetitor` is een programma voor de commandoregel, voor Linux, Windows en macOS. MuseScore verzorgt het geluid en moet dus
-geïnstalleerd zijn. Begin bij [Installatie](installation.md) en [Gebruik](usage.md).
+geïnstalleerd zijn. Begin bij [Installatie](installation.md) en [Stap voor stap](tutorial.md); de opdrachten staan bij
+[Gebruik](usage.md).
 
 ## Hoe het werkt
 

@@ -5,6 +5,10 @@ Search: MkDocs makes one search page and one 404 page, in the root of the site, 
 overwrite them. These hooks give every translation a search page of its own (/nl/search.html), and keep the 404 page in
 the main language. js/search-language.js then limits the results to the language of the search page.
 
+Resources: docs/resources has the files that are the same in every language, such as the score of the tutorial. A page links to
+../resources/Name. The i18n plugin knows them only in the main language; a hook adds them to the others, so that those can link to
+the same files.
+
 Documentation of the code: Gradle makes it (./gradlew dokkaGenerate), and it is copied into the website, in /api. When it has
 not been made, the website is built without it, and without its item in the menu.
 """
@@ -14,11 +18,15 @@ import os
 import shutil
 from pathlib import Path
 
+from mkdocs.plugins import event_priority
+from mkdocs.structure.files import File
+
 log = logging.getLogger("mkdocs.hooks")
 
 CODE_DOCS = Path(__file__).parent.parent / "build" / "dokka" / "html"
 CODE_DOCS_URL = "/api/index.html"  # as in 'nav' in mkdocs.yml
 FOOTER = '<div class="footer--content">'  # in the pages of Dokka
+RESOURCES = "resources"  # in docs
 
 
 def _translation(config):
@@ -26,6 +34,17 @@ def _translation(config):
     main = next(language.locale for language in config.plugins["i18n"].config.languages if language.default)
     current = str(config.theme["locale"])
     return None if current == main else current
+
+
+@event_priority(-100)  # after the i18n plugin, which keeps only the files of the language that is being built
+def on_files(files, *, config):
+    """Lets the pages of a translation link to docs/resources; those of the main language already can."""
+    if _translation(config):
+        docs = Path(config["docs_dir"])
+        for path in sorted((docs / RESOURCES).rglob("*")):
+            if path.is_file():
+                files.append(File.generated(config, path.relative_to(docs).as_posix(), abs_src_path=str(path)))
+    return files
 
 
 def on_template_context(context, *, template_name, config):

@@ -13,6 +13,11 @@
 <link href="{{ 'css/extra.css'|url }}" rel="stylesheet">
 {% endblock %}
 
+{#- The Javadocs are the only link in the menu that is not a page of the manual, and so has no class. Opens in a new tab. -#}
+{% block site_nav %}
+{{- super()|replace('<a class="" href', '<a class="" target="_blank" href') -}}
+{% endblock %}
+
 {% block content %}
 {%- if page and page.file.alternates %}
   {%- for language, translation in page.file.alternates|dictsort if language != i18n_page_locale %}
@@ -34,4 +39,5 @@
 {% block scripts %}
 {{ super() }}
 <script src="{{ 'js/search-language.js'|url }}"></script>
+<script src="{{ 'js/copy-button.js'|url }}"></script>
 {% endblock %}

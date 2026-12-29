@@ -9,19 +9,24 @@
 # De tests draaien
 ./gradlew test
 
-# Piepkleine partituren exporteren met de MuseScore op deze computer
+# Partituren exporteren met de MuseScore op deze computer, en het voorbeeld volgen
 ./gradlew integrationTest
 
 # Een bundel met een eigen Java voor dit systeem, in cli/build/packages/
 ./gradlew packageBundle
 ```
 
-### Integratietest
+### Integratietests
 
-`./gradlew build` draait `integrationTest` niet, maar controleert alleen of de test compileert. De test controleert of
-MuseScore elke MP3 maakt, niet hoe de bestanden klinken. Hij gebruikt de MuseScore in de omgevingsvariabele `MUSESCORE`, of
-anders die `repetitor` zelf vindt, en wordt overgeslagen als er geen is. De partituren staan uitgepakt in
-`core/src/integrationTest/resources/scores`, zodat wijzigingen erin leesbaar zijn.
+`./gradlew build` draait `integrationTest` niet, maar controleert alleen of de tests compileren. De tests controleren of
+MuseScore elke MP3 maakt, niet hoe de bestanden klinken. Ze gebruiken de MuseScore in de omgevingsvariabele `MUSESCORE`, of
+anders die `repetitor` zelf vindt, en worden overgeslagen als er geen is.
+
+- De test in `core` exporteert piepkleine partituren. Die staan uitgepakt in `core/src/integrationTest/resources/scores`,
+  zodat wijzigingen erin leesbaar zijn.
+- De test in `cli` volgt het [voorbeeld, stap voor stap](tutorial.md): hij leest de opdrachten, de instellingen en de
+  uitvoer van de pagina, en controleert of die nog kloppen. Hij controleert ook of de vertalingen dezelfde hebben. Draai na
+  een wijziging in het voorbeeld alleen deze test met `./gradlew :cli:integrationTest`.
 
 ### Licentiekoppen
 
@@ -103,6 +108,9 @@ python3 -m venv .venv
 
 De adressen van andere websites staan als variabelen in `mkdocs.yml`, onder `extra:`. Verschilt een adres per taal, dan
 staat het daar bij de taal. Zo'n link krijgt `{:target=_blank}` erachter, zodat hij in een nieuw tabblad opent.
+
+Afbeeldingen en andere bestanden die in beide talen hetzelfde zijn, staan in `docs/resources`; op een pagina is de link
+`../resources/Naam.png`. `docs-theme/hooks.py` zorgt dat dat ook in de vertalingen werkt.
 
 GitHub Actions (`.github/workflows/docs.yml`) controleert bij elke push of de documentatie zonder waarschuwingen
 gebouwd kan worden, dus ook of de links tussen de pagina's kloppen. Ook de documentatie van de code wordt dan gemaakt.

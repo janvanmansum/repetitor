@@ -28,6 +28,7 @@ fun main(args: Array<String>) {
     commandLine = (listOf("repetitor") + args.map(::shellQuote)).joinToString(" ")
     val command = RepetitorCommand().subcommands(InfoCommand(), RenderCommand(), InitCommand(), ConfigCommand())
     try {
+        /* parse and run the command */
         command.parse(args)
     } catch (e: CliktError) {
         command.echoFormattedHelp(e)
