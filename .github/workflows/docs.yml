@@ -15,11 +15,12 @@
 #
 name: Documentation
 
-# Only checks the documentation; it is not published yet (that would be 'mkdocs gh-deploy').
+# Checks the documentation, and publishes it on GitHub Pages when it is on master.
 on:
   push:
     branches: [master]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -49,3 +50,23 @@ jobs:
       - name: No unknown variables (mkdocs leaves those in the text, also with --strict)
         run: |
           if grep -rnE '\{\{|%7B%7B' site --include='*.html'; then exit 1; fi
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        with:
+          path: site
+
+  publish:
+    needs: mkdocs
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

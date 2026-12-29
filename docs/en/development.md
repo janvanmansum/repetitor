@@ -109,5 +109,6 @@ listed there with the language. Such a link is followed by `{:target=_blank}`, s
 Images and other files that are the same in both languages are in `docs/resources`; on a page the link is
 `../resources/Name.png`. `docs-theme/hooks.py` makes sure that this also works in the translations.
 
-On every push, GitHub Actions (`.github/workflows/docs.yml`) checks that the documentation can be built without warnings,
-which includes the links between the pages. It also makes the documentation of the code.
+For every pull request, GitHub Actions (`.github/workflows/docs.yml`) checks that the documentation can be built without
+warnings, which includes the links between the pages. It also makes the documentation of the code. After every push to
+`master`, it publishes the website on <{{ site_url }}>{:target=_blank}.
