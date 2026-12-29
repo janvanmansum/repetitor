@@ -18,7 +18,7 @@ voices: [Soprano, Alto]
 ## Labels
 
 Onder `labels` staan de korte namen voor de bestandsnamen; je kunt ze ook gebruiken bij `-p`. De ingebouwde
-standaardwaarden hebben labels voor gangbare stemmen, zoals `S1` voor "Soprano" en `A` voor "Alto". Elke stem moet een
+standaardwaarden hebben labels voor gangbare stemmen, zoals `S` voor "Soprano" en `A` voor "Alto". Elke stem moet een
 label hebben, in `score-defaults.yml` of in het instellingenbestand van de partituur; anders stopt `repetitor` en meldt het
 welke stemmen er geen hebben. Twee stemmen kunnen niet hetzelfde label hebben, en `TUTTI` is gereserveerd voor het
 tutti-bestand.

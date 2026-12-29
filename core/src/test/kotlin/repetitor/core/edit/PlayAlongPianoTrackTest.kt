@@ -24,8 +24,8 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import repetitor.core.config.Config
-import repetitor.core.config.ConfigFiles
 import repetitor.core.config.MixConfig
+import repetitor.core.config.PLAIN_DEFAULTS
 import repetitor.core.config.PartFileConfig
 import repetitor.core.config.SectionConfig
 import repetitor.core.planning.PracticeFilePlanner
@@ -69,12 +69,12 @@ class PlayAlongPianoTrackTest {
 
     @Test
     fun `only the piano of the practiced voice plays`() {
-        val config = ConfigFiles.DEFAULTS.overriddenBy(
+        val config = PLAIN_DEFAULTS.overriddenBy(
             Config(
                 part = PartFileConfig(piano = true, mix = MixConfig(pan = 0.5)),
                 voices = listOf("Soprano", "Piano"), // two voices, so there is a file with all voices
                 labels = mapOf("Piano" to "P"),
-                sections = ConfigFiles.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
+                sections = PLAIN_DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
             )
         )
         val planner = PracticeFilePlanner(config)
@@ -85,7 +85,7 @@ class PlayAlongPianoTrackTest {
 
         val variants = planner.plan(score).associateBy { it.label }
         val s = variants.getValue("S1")
-        s.mix.getValue(pianos[0].id) shouldBe TrackSetting(ConfigFiles.DEFAULT_MIX.pianoDb!!, -0.5)
+        s.mix.getValue(pianos[0].id) shouldBe TrackSetting(-6.0, -0.5)
         s.mix.getValue(pianos[1].id).mute.shouldBeTrue()
         withClue("no piano in the tutti file") { pianos.forAll { variants.getValue("TUTTI").mix.getValue(it.id).mute.shouldBeTrue() } }
     }

@@ -74,18 +74,18 @@ Ja, met [`togetherAs`](fragments.md#stemmen-die-hetzelfde-zingen) in het fragmen
 
 ### Mijn eigen stem springt er niet genoeg uit. Wat kan ik doen?
 
-Maak de andere stemmen zachter. Standaard staan ze op −16 dB:
+Maak de andere stemmen zachter. Standaard staan ze op −6 dB:
 
 ```yaml
 part:
   mix:
-    otherVoicesDb: -22.0
+    otherVoicesDb: -12.0
 ```
 
 Gebeurt het maar op sommige plekken, dan ligt het waarschijnlijk aan de [dynamiek](sound-and-balance.md#dynamiek): jouw
-stem zingt p terwijl een andere f zingt. `others: cap` voorkomt dat. Zingt de
-andere stem daar hoog, dan maakt [`highNotes`](sound-and-balance.md#hoge-noten) haar zachter. Een
-[meespelende piano](piano-and-beat.md#meespelende-piano) kan ook helpen.
+stem zingt p terwijl een andere f zingt. Standaard voorkomt `others: cap` dat, en maakt
+[`highNotes`](sound-and-balance.md#hoge-noten) de andere stemmen zachter waar ze hoog zingen. Kijk of je instellingen dat niet
+uitzetten. De [meespelende piano](piano-and-beat.md#meespelende-piano) kan ook helpen.
 
 ### `repetitor` waarschuwt dat een stem "may be drowned out". Is dat erg?
 

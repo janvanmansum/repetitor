@@ -18,6 +18,7 @@ package repetitor.core.planning
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.KotlinModule
+import org.yaml.snakeyaml.DumperOptions
 import org.yaml.snakeyaml.nodes.MappingNode
 import org.yaml.snakeyaml.nodes.Node
 import org.yaml.snakeyaml.nodes.NodeTuple
@@ -160,7 +161,7 @@ object ScoreConfigFile {
         val old = entry.valueNode
         val value = parent.get(key.value)?.takeUnless { it.isNull || it.isEmpty && it.isContainerNode } ?: return entry
         if (old is MappingNode && old.value.isNotEmpty()) {
-            old.value = old.value.map { withValue(it, value) }
+            old.value = missing(old, value) + old.value.map { withValue(it, value) }
             return entry
         }
         if (old is SequenceNode && value.isArray) {
@@ -171,6 +172,17 @@ object ScoreConfigFile {
         key.inLineComments = comments.takeIf { value.isObject } // "groups: # comment", with the mapping below it
         new.inLineComments = comments.takeIf { !value.isObject }
         return NodeTuple(key, new)
+    }
+
+    /** What is set in [value] but is not in [node], such as speeds: that is not in the resource. */
+    private fun missing(node: MappingNode, value: JsonNode): List<NodeTuple> {
+        val present = node.value.map { (it.keyNode as ScalarNode).value }
+        return value.properties().filter { it.key !in present && !it.value.isNull }.map { (key, setting) ->
+            NodeTuple(
+                plain(key),
+                if (setting.isArray) SequenceNode(Tag.SEQ, setting.map(::scalar), DumperOptions.FlowStyle.FLOW) else scalar(setting)
+            )
+        }
     }
 
     private fun scalar(value: JsonNode): Node = when {

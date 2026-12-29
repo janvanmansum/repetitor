@@ -11,36 +11,36 @@ part:
   speeds: [100%]                # zie "Tempo en extra maten"
   leadInMeasures: 0             # zie "Tempo en extra maten"
   leadOutMeasures: 0            # zie "Tempo en extra maten"
-  fillIncompleteMeasures: auto  # auto | always; zie "Tempo en extra maten"
+  fillIncompleteMeasures: always # auto | always; zie "Tempo en extra maten"
   mix:
-    focusDb: 0.0                # de eigen stem
-    otherVoicesDb: -16.0        # de andere stemmen
-    accompanimentDb: -3.0       # de begeleiding uit de partituur (piano, wood blocks, ...)
+    focusDb: 6.0                # de eigen stem
+    otherVoicesDb: -6.0         # de andere stemmen
+    accompanimentDb: -12.0      # de begeleiding uit de partituur (piano, wood blocks, ...)
     pan: 0.0                    # 0..1: de eigen stem links, de andere rechts
     beatDb: -3.0                # het beatspoor
-    pianoDb: -6.0               # de meespelende piano
+    pianoDb: 6.0                # de meespelende piano
   dynamics:
     range: written              # of bijvoorbeeld p-f
-    others: written             # written | follow | cap
+    others: cap                 # written | follow | cap
     capLevels: 0                # bij cap: hoeveel niveaus harder de andere mogen zijn
     highNotes:                  # de andere stemmen zachter waar ze hoog zingen
-      from: none                # of bijvoorbeeld B4
+      from: B4                  # none zet het uit
       lowerBy: 2                # hoeveel niveaus zachter
       notBelow: mp              # maar niet zachter dan dit
-    piano: written              # written | steady
-  piano: no                     # meespelende piano
-  beat: no                      # beatspoor
+    piano: steady               # written | steady
+  piano: yes                    # meespelende piano
+  beat: yes                     # beatspoor
 tutti:
   speeds: [100%]                # zie part hierboven
   leadInMeasures: 0             # zie part hierboven
   leadOutMeasures: 0            # zie part hierboven
-  fillIncompleteMeasures: auto  # zie part hierboven
+  fillIncompleteMeasures: always # zie part hierboven
   mix:
     accompanimentDb: 0.0        # de begeleiding; standaard zoals in de partituur
-    beatDb: -3.0                # zie part hierboven
+    beatDb: -12.0               # zie part hierboven
   dynamics:
     range: written              # zie part hierboven
-  beat: no                      # zie part hierboven
+  beat: yes                     # zie part hierboven
 ```
 
 In het tutti-bestand staan de stemmen zoals in de mixer van de partituur, alleen gecorrigeerd voor de secties; er

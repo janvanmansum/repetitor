@@ -25,9 +25,9 @@ import kotlin.test.Test
 import org.w3c.dom.Element
 import repetitor.core.RepetitorException
 import repetitor.core.config.Config
-import repetitor.core.config.ConfigFiles
 import repetitor.core.config.FillMeasures
 import repetitor.core.config.Lead
+import repetitor.core.config.PLAIN_DEFAULTS
 import repetitor.core.config.PartFileConfig
 import repetitor.core.config.SectionConfig
 import repetitor.core.config.Speed
@@ -144,11 +144,11 @@ class LeadMeasuresTest {
 
     @Test
     fun `part and tutti files have their own measures`() {
-        val config = ConfigFiles.DEFAULTS.overriddenBy(
+        val config = PLAIN_DEFAULTS.overriddenBy(
             Config(
                 voices = listOf("Soprano", "Piano"),
                 labels = mapOf("Piano" to "P"),
-                sections = ConfigFiles.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
+                sections = PLAIN_DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
                 part = PartFileConfig(leadInMeasures = 1),
                 tutti = TuttiFileConfig(leadOutMeasures = 2),
             )
@@ -157,7 +157,7 @@ class LeadMeasuresTest {
         variants.map { staves(it.score!!).first().size } shouldBe listOf(5, 5, 5)
         lengths(staves(variants.first().score!!).first()) shouldBe listOf("", "1/2", "1/4", "", "")
         lengths(staves(variants.last().score!!).first()) shouldBe listOf("1/4", "", "", "", "")
-        PracticeFilePlanner(ConfigFiles.DEFAULTS).lead shouldBe Lead(0, 0)
+        PracticeFilePlanner(PLAIN_DEFAULTS).lead shouldBe Lead(0, 0)
         val negative = config.overriddenBy(Config(part = PartFileConfig(leadInMeasures = -1)))
         shouldThrow<RepetitorException> { PracticeFilePlanner(negative) }
         PracticeFilePlanner(config.overriddenBy(Config(part = PartFileConfig(fillIncompleteMeasures = "always")))).lead.fill shouldBe FillMeasures.ALWAYS

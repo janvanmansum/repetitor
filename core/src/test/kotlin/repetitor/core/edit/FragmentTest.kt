@@ -37,6 +37,7 @@ import repetitor.core.config.FragmentConfig
 import repetitor.core.config.FragmentOverride
 import repetitor.core.config.Lead
 import repetitor.core.config.OthersDynamics
+import repetitor.core.config.PLAIN_DEFAULTS
 import repetitor.core.config.PartFileConfig
 import repetitor.core.config.SectionConfig
 import repetitor.core.config.Speed
@@ -299,7 +300,7 @@ class FragmentTest {
                 tutti: {speeds: [100%], leadOutMeasures: 1}
         """.trimIndent()
         )
-        val config = ConfigFiles.DEFAULTS.overriddenBy(ConfigFiles.load(file))
+        val config = PLAIN_DEFAULTS.overriddenBy(ConfigFiles.load(file))
         val fragment = config.checkedFragments().single()
         val own = config.forFragment(fragment)
         own.partLead shouldBe Lead(2, 0)
@@ -338,7 +339,7 @@ class FragmentTest {
               - {name: wrong, startMeasure: 2, onlyFor: [S9]}
         """.trimIndent()
         )
-        val config = ConfigFiles.DEFAULTS.overriddenBy(ConfigFiles.load(file))
+        val config = PLAIN_DEFAULTS.overriddenBy(ConfigFiles.load(file))
         val planner = PracticeFilePlanner(config)
         val fragments = config.checkedFragments()
         fun files(only: List<String> = emptyList(), parts: Boolean = true, tutti: Boolean = only.isEmpty()) = fragments.dropLast(1).map { f ->
@@ -484,7 +485,7 @@ class FragmentTest {
                   - {voices: [soprano], skip: yes}
         """.trimIndent()
         )
-        val config = ConfigFiles.DEFAULTS.overriddenBy(ConfigFiles.load(file))
+        val config = PLAIN_DEFAULTS.overriddenBy(ConfigFiles.load(file))
         val planner = PracticeFilePlanner(config)
         val fragment = config.checkedFragments().single()
         fragment.describe() shouldBe "measure 2 to the end; DEEP: measure 3 beat 2 to the end; soprano: skipped"
@@ -546,7 +547,7 @@ class FragmentTest {
         score.with(ScoreXml(xml.replace("<Score>", "<Score><Division>480</Division>").replace("</Score>", "$staves</Score>").toByteArray()))
     }
 
-    private fun choirConfig(vararg overrides: FragmentOverride, onlyFor: List<String>? = null) = ConfigFiles.DEFAULTS.copy(
+    private fun choirConfig(vararg overrides: FragmentOverride, onlyFor: List<String>? = null) = PLAIN_DEFAULTS.copy(
         sound = null,
         labels = mapOf("Soprano" to "S1", "Mezzo-soprano" to "S2", "Alto" to "A", "Baritone" to "Bar", "Bass" to "B"),
         sections = mapOf(
@@ -683,7 +684,7 @@ class FragmentTest {
                       notesFrom: [Soprano]
         """.trimIndent()
         )
-        val config = ConfigFiles.DEFAULTS.overriddenBy(ConfigFiles.load(file))
+        val config = PLAIN_DEFAULTS.overriddenBy(ConfigFiles.load(file))
         config.fragments!!.single().overrides!!.single() shouldBe together("Soprano", "Mezzo-soprano", label = "S", notesFrom = listOf("Soprano"))
         val used = RenderRecord.settingsUsed(config.copy(sections = choirConfig().sections), choir)
         val copy = dir.resolve("copy.yml")

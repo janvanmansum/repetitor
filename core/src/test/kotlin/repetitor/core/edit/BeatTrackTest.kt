@@ -28,7 +28,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import repetitor.core.RepetitorException
 import repetitor.core.config.Config
-import repetitor.core.config.ConfigFiles
+import repetitor.core.config.PLAIN_DEFAULTS
 import repetitor.core.config.PartFileConfig
 import repetitor.core.config.SectionConfig
 import repetitor.core.config.TuttiFileConfig
@@ -115,25 +115,25 @@ class BeatTrackTest {
     @Test
     fun `planner adds the beat only when enabled and there are no own wood blocks`() {
         val score = Score.open(scoreWithMeasures(dir))
-        PracticeFilePlanner(ConfigFiles.DEFAULTS).beatSkipReason(score) shouldBe "off"
-        val on = ConfigFiles.DEFAULTS.overriddenBy(Config(part = PartFileConfig(beat = true)))
+        PracticeFilePlanner(PLAIN_DEFAULTS).beatSkipReason(score) shouldBe "off"
+        val on = PLAIN_DEFAULTS.overriddenBy(Config(part = PartFileConfig(beat = true)))
         val prepared = PracticeFilePlanner(on).prepare(score)
         PracticeFilePlanner(on).role(prepared.parts.last()) shouldBe Role.BEAT
         withClue("not added twice") { PracticeFilePlanner(on).prepare(prepared) shouldBe prepared }
 
         val variant = PracticeFilePlanner(on).plan(prepared, tutti = false).first()
-        variant.mix.getValue("3") shouldBe TrackSetting(ConfigFiles.DEFAULT_MIX.beatDb!!)
+        variant.mix.getValue("3") shouldBe TrackSetting(-3.0)
     }
 
     @Test
     fun `the beat can be in the part files, the tutti file or both`() {
         val score = Score.open(scoreWithMeasures(dir))
         fun beatOf(part: Boolean, tutti: Boolean): List<TrackSetting> {
-            val config = ConfigFiles.DEFAULTS.overriddenBy(
+            val config = PLAIN_DEFAULTS.overriddenBy(
                 Config(
                     voices = listOf("Soprano", "Piano"), // two voices, so there is a tutti file
                     labels = mapOf("Piano" to "P"),
-                    sections = ConfigFiles.DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
+                    sections = PLAIN_DEFAULTS.sections!! + ("piano" to SectionConfig(1.0, listOf("Piano"))),
                     part = PartFileConfig(beat = part),
                     tutti = TuttiFileConfig(beat = tutti, mix = TuttiMixConfig(beatDb = -10.0)),
                 )
@@ -145,7 +145,7 @@ class BeatTrackTest {
         }
 
         val muted = TrackSetting(mute = true)
-        val part = TrackSetting(ConfigFiles.DEFAULT_MIX.beatDb!!)
+        val part = TrackSetting(-3.0)
         beatOf(part = true, tutti = false) shouldBe listOf(part, part, muted)
         beatOf(part = false, tutti = true) shouldBe listOf(muted, muted, TrackSetting(-10.0))
         beatOf(part = true, tutti = true) shouldBe listOf(part, part, TrackSetting(-10.0))

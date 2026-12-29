@@ -61,11 +61,11 @@ repetitor render --whole-only Piece.mscz
 # Every file at two speeds
 repetitor render --speed 100% --speed 75% Piece.mscz
 
-# With a beat track (see "Piano and beat track")
-repetitor render --beat Piece.mscz
+# Without the beat track in the part files (see "Piano and beat track")
+repetitor render --no-beat Piece.mscz
 
-# With a piano that doubles your own voice
-repetitor render --piano Piece.mscz
+# Without the piano that doubles your own voice
+repetitor render --no-piano Piece.mscz
 
 # Sounds from the score, not from the settings
 repetitor render --score-sounds Piece.mscz

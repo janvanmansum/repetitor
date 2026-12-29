@@ -30,6 +30,7 @@ import repetitor.core.config.Config
 import repetitor.core.config.ConfigFiles
 import repetitor.core.config.Instruments
 import repetitor.core.config.MixConfig
+import repetitor.core.config.PLAIN_DEFAULTS
 import repetitor.core.config.PartFileConfig
 import repetitor.core.config.SectionConfig
 import repetitor.core.config.SoundConfig
@@ -45,7 +46,7 @@ class PracticeFilePlannerTest {
     private val score = Score.open(testScore(dir))
 
     /** The defaults without sounds, so the tests of levels and files can compare whole mixes. */
-    private val noSounds = ConfigFiles.DEFAULTS.copy(sound = null)
+    private val noSounds = PLAIN_DEFAULTS.copy(sound = null)
 
     @AfterTest
     fun cleanUp() {
@@ -203,7 +204,7 @@ class PracticeFilePlannerTest {
                   - "Alto"
         """.trimIndent()
         )
-        val config = ConfigFiles.DEFAULTS.overriddenBy(ConfigFiles.load(file))
+        val config = PLAIN_DEFAULTS.overriddenBy(ConfigFiles.load(file))
         config.sections shouldBe mapOf("women" to SectionConfig(60.0, listOf("Soprano", "Alto")))
     }
 
@@ -239,7 +240,7 @@ class PracticeFilePlannerTest {
         val score = Score.open(testScore(dir))
         val soprano = score.parts.first { it.name == "Soprano" }
         val alto = score.parts.first { it.name == "Alto" }
-        val config = ConfigFiles.DEFAULTS.overriddenBy(
+        val config = PLAIN_DEFAULTS.overriddenBy(
             Config(
                 sound = SoundConfig(
                     instruments = Instruments(
@@ -265,7 +266,7 @@ class PracticeFilePlannerTest {
 
     @Test
     fun `an unknown sound is reported before rendering`() {
-        val config = ConfigFiles.DEFAULTS.overriddenBy(Config(sound = SoundConfig(instruments = Instruments(mapOf("Piano" to "Grand Pianola")))))
+        val config = PLAIN_DEFAULTS.overriddenBy(Config(sound = SoundConfig(instruments = Instruments(mapOf("Piano" to "Grand Pianola")))))
         shouldThrow<RepetitorException> { PracticeFilePlanner(config).plan(Score.open(testScore(dir))) }
     }
 }

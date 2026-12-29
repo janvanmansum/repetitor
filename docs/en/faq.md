@@ -73,17 +73,18 @@ Yes, with [`togetherAs`](fragments.md#voices-that-sing-the-same) in the fragment
 
 ### My own voice does not stand out enough. What can I do?
 
-Make the other voices softer. They are at −16 dB by default:
+Make the other voices softer. They are at −6 dB by default:
 
 ```yaml
 part:
   mix:
-    otherVoicesDb: -22.0
+    otherVoicesDb: -12.0
 ```
 
 If it happens only in some places, the [dynamics](sound-and-balance.md#dynamics) are probably the cause: your voice sings
-p while another sings f. `others: cap` prevents that. If the other voice
-sings high there, [`highNotes`](sound-and-balance.md#high-notes) makes it softer. A [doubling piano](piano-and-beat.md#doubling-piano) can help too.
+p while another sings f. By default `others: cap` prevents that, and [`highNotes`](sound-and-balance.md#high-notes) makes
+the others softer where they sing high. Check that your settings do not switch these off. The
+[doubling piano](piano-and-beat.md#doubling-piano) can help too.
 
 ### `repetitor` warns that a voice "may be drowned out". Is that a problem?
 
