@@ -37,6 +37,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # with the tags, for the version
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -67,6 +69,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # with the tags, for the version
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -99,13 +103,15 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - name: The tag must be the version in build.gradle.kts
-        run: grep -qF "version = \"${GITHUB_REF_NAME#v}\"" build.gradle.kts
+        with:
+          fetch-depth: 0 # with the tags, for the version
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
+      - name: The version must be that of the tag
+        run: test "$(./gradlew -q currentVersion -Prelease.quiet)" = "${GITHUB_REF_NAME#v}"
       - run: ./gradlew distZip
       - uses: actions/download-artifact@v8
         with:

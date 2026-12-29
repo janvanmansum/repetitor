@@ -49,6 +49,7 @@ extra:
   releases_url: https://github.com/janvanmansum/repetitor/releases
   issues_url: https://github.com/janvanmansum/repetitor/issues
   mkdocs_url: https://www.mkdocs.org/
+  axion_release_url: https://axion-release-plugin.readthedocs.io/
   dokka_url: https://kotlinlang.org/docs/dokka-introduction.html
   general_midi_url: https://en.wikipedia.org/wiki/General_MIDI#Program_change_events
   greensleeves_url: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1247

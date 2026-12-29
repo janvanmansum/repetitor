@@ -17,10 +17,16 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.spotless)
     alias(libs.plugins.dokka)
+    alias(libs.plugins.axion.release)
+}
+
+// The version comes from the tags in git: 1.2.0 on a commit with the tag v1.2.0, and 1.2.1-SNAPSHOT on the commits after it.
+scmVersion {
+    versionCreator("simple") // without the name of the branch
 }
 
 allprojects {
-    version = "0.1.0"
+    version = rootProject.scmVersion.version
 }
 
 // The license goes along in every jar, and so also in the bundles.
