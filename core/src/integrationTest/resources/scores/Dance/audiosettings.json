@@ -1,0 +1,51 @@
+{
+  "activeSoundProfile": "MuseScore Basic",
+  "tracks": [
+    {
+      "partId": "1",
+      "instrumentId": "soprano",
+      "in": {
+        "resourceMeta": {
+          "id": "MS Basic",
+          "type": "fluid_soundfont",
+          "vendor": "Fluid",
+          "hasNativeEditorSupport": false,
+          "attributes": {
+            "soundFontName": "MS Basic"
+          }
+        }
+      },
+      "out": {
+        "volumeDb": 0.0,
+        "balance": 0.0
+      },
+      "soloMuteState": {
+        "mute": false,
+        "solo": false
+      }
+    },
+    {
+      "partId": "2",
+      "instrumentId": "alto",
+      "in": {
+        "resourceMeta": {
+          "id": "MS Basic",
+          "type": "fluid_soundfont",
+          "vendor": "Fluid",
+          "hasNativeEditorSupport": false,
+          "attributes": {
+            "soundFontName": "MS Basic"
+          }
+        }
+      },
+      "out": {
+        "volumeDb": 0.0,
+        "balance": 0.0
+      },
+      "soloMuteState": {
+        "mute": false,
+        "solo": false
+      }
+    }
+  ]
+}

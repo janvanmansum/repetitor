@@ -26,6 +26,7 @@ nav:
   - Manual:
       - Description: index.md
       - Installation: installation.md
+      - Tutorial: tutorial.md
       - Usage: usage.md
       - Settings: settings.md
       - Part files and tutti file: part-and-tutti.md
@@ -38,6 +39,7 @@ nav:
   - Development:
       - Building and structure: development.md
       - Releasing a version: releasing.md
+      - Javadocs: /api/index.html # made by Dokka; see docs-theme/hooks.py
 
 # The addresses of other websites, for the pages: [text]({{ mkdocs_url }}){:target=_blank}
 # Addresses that differ per language are under 'languages' below.
@@ -47,22 +49,29 @@ extra:
   releases_url: https://github.com/janvanmansum/repetitor/releases
   issues_url: https://github.com/janvanmansum/repetitor/issues
   mkdocs_url: https://www.mkdocs.org/
+  dokka_url: https://kotlinlang.org/docs/dokka-introduction.html
   general_midi_url: https://en.wikipedia.org/wiki/General_MIDI#Program_change_events
+  greensleeves_url: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1247
   docs_preview_url: http://127.0.0.1:8000
 
 # With --strict these stop the build, also for a link to a heading that does not exist.
 validation:
-  omitted_files: warn
-  absolute_links: warn
-  unrecognized_links: warn
-  anchors: warn
+  nav:
+    omitted_files: warn
+    not_found: warn
+    absolute_links: ignore # the documentation of the code
+  links:
+    not_found: warn
+    absolute_links: warn
+    unrecognized_links: warn
+    anchors: warn
 
 # 'mkdocs serve' also rebuilds when these change.
 watch:
   - docs-theme
 
 hooks:
-  - docs-theme/hooks.py # a search page for each language
+  - docs-theme/hooks.py # a search page for each language, and the documentation of the code
 
 plugins:
   - markdownextradata
@@ -91,6 +100,7 @@ plugins:
             Manual: Handleiding
             Description: Beschrijving
             Installation: Installatie
+            Tutorial: Een voorbeeld, stap voor stap
             Usage: Gebruik
             Settings: Instellingen
             Part files and tutti file: Partijbestanden en tutti-bestand

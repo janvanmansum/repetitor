@@ -17,7 +17,7 @@ The score itself is not changed. You write down the settings once, for all piece
 a single command makes all the files again.
 
 `repetitor` is a command-line program for Linux, Windows and macOS. MuseScore produces the sound, so it has to be
-installed. Start with [Installation](installation.md) and [Usage](usage.md).
+installed. Start with [Installation](installation.md) and the [Tutorial](tutorial.md); [Usage](usage.md) lists the commands.
 
 ## How it works
 

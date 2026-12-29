@@ -27,6 +27,33 @@ dependencies {
     implementation(libs.clikt)
 }
 
+// Follows the tutorial with the MuseScore on this computer. Not a part of 'build', which only checks that it compiles.
+testing.suites.register<JvmTestSuite>("integrationTest") {
+    useJUnitJupiter()
+    dependencies {
+        implementation(project())
+        implementation(project(":core"))
+        implementation(libs.kotest.assertions)
+    }
+    targets.all {
+        testTask.configure {
+            description = "Runs the commands of the tutorial; skipped when there is no MuseScore."
+            systemProperty("docs", rootProject.file("docs"))
+            outputs.upToDateWhen { false } // Gradle does not see it when another MuseScore is installed
+            testLogging {
+                events("passed", "skipped", "failed")
+                showStandardStreams = true
+            }
+        }
+    }
+}
+
+dependencies {
+    "integrationTestImplementation"(kotlin("test-junit5"))
+}
+
+tasks.check { dependsOn("integrationTestClasses") }
+
 application {
     mainClass.set("repetitor.cli.MainKt")
     applicationName = "repetitor"
