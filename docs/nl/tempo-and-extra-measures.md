@@ -38,7 +38,7 @@ part:
 | Maatsoort en tempo | Vooraan gelden die van het begin van het stuk, achteraan die van het einde. |
 | Opmaat | Die wordt eerst aangevuld tot een volledige maat; die aanvulling telt niet mee. Met `leadInMeasures: 1` en een opmaat van 1 tel in 4/4 hoor je dus 4 tellen, dan 3 tellen, en dan de opmaat. |
 | Onvolledige laatste maat | Die wordt bij `leadOutMeasures` net zo aangevuld. |
-| `fillIncompleteMeasures: auto` | De standaard: een maat wordt alleen aangevuld aan de kant waar extra maten komen. |
-| `fillIncompleteMeasures: always` | Maten worden altijd aangevuld, dus ook bij 0 extra maten: je hoort dan alleen 3 tellen en de opmaat. Begin en einde worden allebei aangevuld, zodat de telling bij herhaald afspelen doorloopt. |
+| `fillIncompleteMeasures: auto` | Een maat wordt alleen aangevuld aan de kant waar extra maten komen. |
+| `fillIncompleteMeasures: always` | De standaard: maten worden altijd aangevuld, dus ook bij 0 extra maten: je hoort dan alleen 3 tellen en de opmaat. Begin en einde worden allebei aangevuld, zodat de telling bij herhaald afspelen doorloopt. |
 | Herhalingen en sprongen | Herhalingen en D.C. gaan terug naar het echte begin, niet naar de extra maten. Na een *al Fine* klinken de maten achteraan ook. |
 | Opties bij `render` | `--part-lead-in-measures`, `--part-lead-out-measures`, `--tutti-lead-in-measures`, `--tutti-lead-out-measures`, `--part-fill-incomplete-measures` en `--tutti-fill-incomplete-measures`. |

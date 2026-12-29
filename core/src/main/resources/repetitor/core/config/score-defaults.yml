@@ -5,43 +5,38 @@
 # bitrate: 192
 
 part:                       # the part files: one for each voice, that voice louder than the others
-  speeds: [100%]            # e.g. [100%, 75%]: every file at both speeds; or fractions: [1.0, 0.75]
-  leadInMeasures: 0         # measures before the score, to get ready; with the beat, if added
-  leadOutMeasures: 0        # measures after the score, e.g. for playing on repeat
-  fillIncompleteMeasures: auto # auto | always: complete a pickup and a short last measure; auto: where measures are added
+  fillIncompleteMeasures: always # auto | always: complete a pickup and a short last measure; auto: where measures are added
   mix:                      # levels in dB, relative to the mixer settings saved in the score
-    focusDb: 0.0            # the voice the file is for
-    otherVoicesDb: -16.0    # the other voices
-    accompanimentDb: -3.0   # piano, wood blocks, ... of the score
+    focusDb: +6.0           # the voice the file is for
+    otherVoicesDb: -6.0     # the other voices
+    accompanimentDb: -12.0  # piano, wood blocks, ... of the score
     pan: 0.0                # 0..1: the voice to the left, the others to the right
     beatDb: -3.0            # the beat track, if added
-    pianoDb: -6.0           # the play-along piano, if added
+    pianoDb: +6.0           # the play-along piano, if added
   dynamics:                 # so that the voice is not drowned out; 'repetitor info' shows where it may be
     range: written          # or e.g. p-f: softer and louder markings become p and f
-    others: written         # written | follow | cap: the other voices
+    others: cap             # written | follow | cap: the other voices
     capLevels: 0            # with cap: how many levels the others may be louder than the voice
     highNotes:              # the other voices softer in measures where they sing high and at least as loud as the voice
-      from: none            # or e.g. B4: the note from which a measure counts as high (C4 is middle C)
+      from: B4              # the note from which a measure counts as high (C4 is middle C)
       lowerBy: 2            # how many levels softer; 2: ff becomes mf
       notBelow: mp          # but not softer than this; a voice at this level or a softer one stays as it is
-    piano: written          # written | steady: the play-along piano always mf
-  piano: no                 # a piano that plays along with the voice
-  beat: no                  # wood blocks on every beat
+    piano: steady           # written | steady: the play-along piano always mf
+  piano: yes                # a piano that plays along with the voice
+  beat: yes                 # wood blocks on every beat
 
 tutti:                      # the tutti file: all voices, as balanced in the score and by the sections
-  speeds: [100%]
-  leadInMeasures: 0
-  leadOutMeasures: 0
-  fillIncompleteMeasures: auto
+  fillIncompleteMeasures: always
   mix:
     accompanimentDb: 0.0    # piano, wood blocks, ... of the score
-    beatDb: -3.0            # the beat track, if added
+    beatDb: -12.0           # the beat track, if added
   dynamics:
     range: written          # or e.g. p-f
-  beat: no
+  beat: yes
 
-beat:                       # the beat track: accents from the time signature; not added to a score with its own wood blocks
-  groups: {}                # e.g. {"7/8": "3+2+2"}; defaults: 4/4 = 2+2, 6/8 = 3+3, 5/8 = 3+2, 7/8 = 2+2+3
+beat:                       # the beat track: high on 1, accents on the main beats, from the time
+  groups:                   # signatures; not added to a score that has its own wood blocks
+    # "7/8": "3+2+2"        # defaults: 4/4 = 2+2, 6/8 = 3+3, 5/8 = 3+2, 7/8 = 2+2+3
 
 # The sound. The numbers of the sounds start at 0. If you look one up in a list that starts at 1, subtract 1 (Cello: 43 -> 42).
 sound:
@@ -50,15 +45,35 @@ sound:
   # "instruments: fromScore" uses the sounds in the score for all parts; for one run: --score-sounds.
   instruments:
     "Soprano": "Voice Oohs"
+    "Soprano 1": "Voice Oohs"
+    "Soprano 2": "Voice Oohs"
+    "Soprano 3": "Voice Oohs"
+    "Soprano 4": "Voice Oohs"
+    "Boy Soprano": "Voice Oohs"
+    "Treble": "Voice Oohs"
     "Mezzo-soprano": "Voice Oohs"
+    "Mezzo-soprano 1": "Voice Oohs"
+    "Mezzo-soprano 2": "Voice Oohs"
     "Alto": "Voice Oohs"
     "Alto 1": "Voice Oohs"
     "Alto 2": "Voice Oohs"
+    "Alto 3": "Voice Oohs"
+    "Alto 4": "Voice Oohs"
+    "Contralto": "Voice Oohs"
+    "Countertenor": "Voice Oohs"
     "Tenor": "Choir Aahs"
     "Tenor 1": "Choir Aahs"
     "Tenor 2": "Choir Aahs"
+    "Tenor 3": "Choir Aahs"
+    "Tenor 4": "Choir Aahs"
     "Baritone": "Choir Aahs"
+    "Baritone 1": "Choir Aahs"
+    "Baritone 2": "Choir Aahs"
     "Bass": "Choir Aahs"
+    "Bass 1": "Choir Aahs"
+    "Bass 2": "Choir Aahs"
+    "Bass 3": "Choir Aahs"
+    "Bass 4": "Choir Aahs"
 
 # Sections of the choir: the voices that sing in each, and its size (number of singers or a percentage;
 # only the ratio counts). A section with several voices is shared out among them, so a split section is
@@ -72,44 +87,73 @@ sections:
       - "Soprano 2"
       - "Soprano 3"
       - "Soprano 4"
+      - "Boy Soprano"
+      - "Treble"
       - "Mezzo-soprano"
+      - "Mezzo-soprano 1"
+      - "Mezzo-soprano 2"
   altos:
     size: 1
     voices:
       - "Alto"
       - "Alto 1"
       - "Alto 2"
+      - "Alto 3"
+      - "Alto 4"
       - "Contralto"
+      - "Countertenor"
   tenors:
     size: 1
     voices:
       - "Tenor"
       - "Tenor 1"
       - "Tenor 2"
+      - "Tenor 3"
+      - "Tenor 4"
   basses:
     size: 1
     voices:
       - "Baritone"
+      - "Baritone 1"
+      - "Baritone 2"
       - "Bass"
       - "Bass 1"
       - "Bass 2"
+      - "Bass 3"
+      - "Bass 4"
 
 # Labels used in file names. Every voice in a score must have one, here or in the settings file of the score.
 labels:
-  "Soprano": "S1"
+  "Soprano": "S"
   "Soprano 1": "S1"
   "Soprano 2": "S2"
   "Soprano 3": "S3"
   "Soprano 4": "S4"
+  "Boy Soprano": "BS"
+  "Treble": "Tr"
   "Mezzo-soprano": "S2"
+  "Mezzo-soprano 1": "MS1"
+  "Mezzo-soprano 2": "MS2"
   "Alto": "A"
   "Alto 1": "A1"
   "Alto 2": "A2"
-  "Contralto": "C"
+  "Alto 3": "A3"
+  "Alto 4": "A4"
+  "Contralto": "CA"
+  "Countertenor": "CT"
   "Tenor": "T"
   "Tenor 1": "T1"
   "Tenor 2": "T2"
+  "Tenor 3": "T3"
+  "Tenor 4": "T4"
   "Baritone": "Bar"
+  "Baritone 1": "Bar1"
+  "Baritone 2": "Bar2"
   "Bass": "B"
   "Bass 1": "B1"
   "Bass 2": "B2"
+  "Bass 3": "B3"
+  "Bass 4": "B4"
+  "Women": "W"
+  "Men": "M"
+  "Voice": "V"

@@ -15,6 +15,8 @@
  */
 package repetitor.core.planning
 
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -92,10 +94,26 @@ class ScoreConfigFileTest {
         val lines = ScoreConfigFile.text(score, ConfigFiles.DEFAULTS).lines()
         val defaults = ConfigFiles.DEFAULTS_TEXT.lines()
         for (key in listOf("part:", "tutti:", "beat:")) {
-            val block = defaults.dropWhile { !it.startsWith(key) }.takeWhile { it.isNotBlank() }.map { "# $it" }
+            val block = lines.dropWhile { !it.startsWith("# $key") }.takeWhile { it.isNotBlank() }.map { it.removePrefix("# ") }
             block.size shouldBeGreaterThan 1
-            lines.dropWhile { !it.startsWith("# $key") }.takeWhile { it.isNotBlank() } shouldBe block
+            val expected = defaults.dropWhile { !it.startsWith(key) }.takeWhile { it.isNotBlank() }.filter { !it.trim().startsWith("#") }
+            block.map(::keyAndComment) shouldBe expected.map(::keyAndComment)
+            // Only a comment after a long setting is further to the right.
+            block.map { it.indexOf(" # ") }.filter { it >= 0 }.groupingBy { it }.eachCount().values.count { it > 1 } shouldBe 1
         }
+    }
+
+    private fun keyAndComment(line: String) = line.substringBefore(":").trim() to line.substringAfter(" # ", "")
+
+    @Test
+    fun `settings that are not in the defaults file are not lost`() {
+        ScoreConfigFile.text(score, ConfigFiles.DEFAULTS).lines().none { it.startsWith("#   speeds:") }.shouldBeTrue()
+        val config =
+            ConfigFiles.DEFAULTS.overriddenBy(Config(part = PartFileConfig(speeds = listOf("100%", "75%").map(Speed::parse), leadInMeasures = 1)))
+        val lines = ScoreConfigFile.text(score, config).lines()
+        lines shouldContain "#   speeds: [100%, 75%]"
+        lines shouldContain "#   leadInMeasures: 1"
+        lines.none { it.contains("leadOutMeasures: ") }.shouldBeTrue()
     }
 
     @Test

@@ -22,7 +22,7 @@ publieke domein behoort. Het tempo en de dynamiek zijn voor deze pagina toegevoe
 repetitor info Greensleeves.mscz
 ```
 
-Dit toont onder meer de gevonden stemmen en hun labels, de korte namen voor in de bestandsnamen: `S1`, `A`, `T` en `B`. Je
+Dit toont onder meer de gevonden stemmen en hun labels, de korte namen voor in de bestandsnamen: `S`, `A`, `T` en `B`. Je
 ziet ook waar een stem misschien slecht te horen is:
 
 ```text
@@ -31,7 +31,8 @@ Dynamics:       measures 1-8: Alto p against Soprano mf
                 measures 1-8: Bass p against Soprano mf
 ```
 
-De sopranen hebben daar de melodie, en de andere stemmen begeleiden ze zacht. In stap 5 doe je daar iets aan.
+De sopranen hebben daar de melodie, en de andere stemmen begeleiden ze zacht. `repetitor` doet daar al
+iets aan: zie stap 5.
 
 ## Stap 2: maak de eerste bestanden
 
@@ -40,8 +41,8 @@ repetitor render Greensleeves.mscz
 ```
 
 Je hebt nu vijf MP3's in de `outputDir` uit `settings.yml` (standaard `_mp3`, in de map met je partituren): één per stem, en
-`Greensleeves-TUTTI.mp3` met alle stemmen in balans. Luister naar `Greensleeves-A.mp3`: de alten springen eruit, en
-de anderen klinken op de achtergrond.
+`Greensleeves-TUTTI.mp3` met alle stemmen in balans. Luister naar `Greensleeves-A.mp3`: de alten springen eruit, met een
+piano die met ze meespeelt, en de anderen klinken op de achtergrond. In alle bestanden tikt een beat mee.
 
 ## Stap 3: maak een instellingenbestand
 
@@ -52,11 +53,11 @@ repetitor init Greensleeves.mscz
 Dit schrijft `Greensleeves.repetitor.yml` naast de partituur. Open het in een teksteditor. De gevonden stemmen en labels
 staan erin. De andere instellingen staan er ook in, maar als commentaar, met een `#` ervoor.
 
-Er is maar één sopraanpartij, dus `S` is een beter label dan `S1`. Verander het onder `labels`:
+Stel dat je in de bestandsnamen liever `Sop` hebt dan `S`. Verander het onder `labels`:
 
 ```yaml
 labels:
-  "Soprano": "S"
+  "Soprano": "Sop"
   "Alto": "A"
   "Tenor": "T"
   "Bass": "B"
@@ -68,56 +69,53 @@ Met `-n` zie je wat een verandering doet, zonder dat er bestanden worden gemaakt
 repetitor render -n Greensleeves.mscz
 ```
 
-Het eerste bestand heet nu `Greensleeves-S.mp3`. Het oude `Greensleeves-S1.mp3` wordt niet verwijderd; dat kun je
+Het eerste bestand heet nu `Greensleeves-Sop.mp3`. Het oude `Greensleeves-S.mp3` wordt niet verwijderd; dat kun je
 zelf doen.
 
 ## Stap 4: op tijd inzetten
 
-Het lied begint met een opmaat, zonder enige waarschuwing. Zet dit aan het eind van het instellingenbestand:
+Het lied begint met een opmaat. Die wordt aangevuld tot een hele maat, dus je hoort 5 tellen voordat je inzet. Is dat te kort
+om je voor te bereiden, zet dan dit aan het eind van het instellingenbestand:
 
 ```yaml
 part:
   leadInMeasures: 1
-  beat: yes
 ```
 
-Het inspringen is van belang: gebruik spaties, geen tabs. De partijbestanden hebben nu een tikkende beat, en één extra maat
-aan het begin. De opmaat wordt ook aangevuld tot een hele maat, dus je hoort 6 tellen, dan 5 tellen, en dan zet je in. Het
-tutti-bestand heeft eigen instellingen, onder `tutti:`, en blijft zoals het was.
+Het inspringen is van belang: gebruik spaties, geen tabs. De partijbestanden hebben nu één extra maat aan het begin: je hoort
+6 tellen, dan 5 tellen, en dan zet je in. Het tutti-bestand heeft eigen instellingen, onder `tutti:`, en blijft zoals het
+was.
 
 Meer hierover: [Tempo en extra maten](tempo-and-extra-measures.md) en [Piano en beatspoor](piano-and-beat.md).
 
-## Stap 5: hoor jezelf in zachte passages
+## Stap 5: hoor jezelf beter
 
-In stap 1 bleek dat de alten, tenoren en bassen *p* zingen terwijl de sopranen *mf* zingen. Met `others: cap` zijn de andere
-stemmen nooit luider dan die van jou. Breid `part:` daarmee uit:
+In stap 1 bleek dat de alten, tenoren en bassen *p* zingen terwijl de sopranen *mf* zingen. In de bestanden staan de
+andere stemmen nooit luider genoteerd dan die van jou: dat doet de standaardinstelling `others: cap`. Springt je stem er dan
+nog niet genoeg uit, maak de andere dan zachter. Breid `part:` hiermee uit:
 
 ```yaml
 part:
   leadInMeasures: 1
-  beat: yes
-  dynamics:
-    others: cap
+  mix:
+    otherVoicesDb: -12.0
 ```
 
-Voer de opdracht met `-n` uit stap 3 nog eens uit: de regels met "may be drowned out" zijn weg. Meer hierover:
+Standaard staan ze op −6 dB. Het bestand met alle stemmen verandert niet. Meer hierover:
 [Dynamiek](sound-and-balance.md#dynamiek).
 
 ## Stap 6: oefen één passage
 
-Stel dat het refrein, vanaf maat 9, extra oefening nodig heeft. Geef het eigen bestanden, op het gewone tempo en langzamer,
-met een piano die je partij meespeelt:
+Stel dat het refrein, vanaf maat 9, extra oefening nodig heeft. Geef het eigen bestanden, op het gewone tempo en langzamer:
 
 ```yaml
 fragments:
   - name: "Refrain"
     startMeasure: 9
     speeds: [100%, 75%]
-    part:
-      piano: yes
 ```
 
-Zonder `endMeasure` loopt het fragment tot het eind van het lied. Het heeft ook de beat en de extra maat uit `part:`. Dit
+Zonder `endMeasure` loopt het fragment tot het eind van het lied. Het heeft ook de extra maat en de zachtere stemmen uit `part:`. Dit
 geeft tien bestanden extra, zoals `Greensleeves-Refrain-A.mp3` en `Greensleeves-Refrain-A_75pc.mp3`.
 
 Je hoeft niet elke keer alles opnieuw te maken. Dit maakt alleen het fragment, alleen voor de alten:
@@ -169,23 +167,20 @@ voices:
   - "Bass"
 
 labels:
-  "Soprano": "S"
+  "Soprano": "Sop"
   "Alto": "A"
   "Tenor": "T"
   "Bass": "B"
 
 part:
   leadInMeasures: 1
-  beat: yes
-  dynamics:
-    others: cap
+  mix:
+    otherVoicesDb: -12.0
 
 fragments:
   - name: "Refrain"
     startMeasure: 9
     speeds: [100%, 75%]
-    part:
-      piano: yes
 
 sections:
   sopranos:
@@ -213,6 +208,6 @@ Als je de partituur later in MuseScore verandert, maakt dezelfde opdracht ze opn
 ## Verder
 
 - Doe hetzelfde met een eigen partituur.
-- Zet instellingen die je voor elk stuk wilt, zoals de beat en de secties, in `score-defaults.yml`: zie
+- Zet instellingen die je voor elk stuk wilt, zoals de niveaus en de secties, in `score-defaults.yml`: zie
   [Instellingen](settings.md).
 - Zie [Gebruik](usage.md) voor de andere opdrachten en opties.

@@ -17,7 +17,7 @@ voices: [Soprano, Alto]
 ## Labels
 
 `labels` gives the short names used in the file names; you can also use them with `-p`. The built-in defaults have labels
-for common voices, such as `S1` for "Soprano" and `A` for "Alto". Every voice must have a label, in `score-defaults.yml` or
+for common voices, such as `S` for "Soprano" and `A` for "Alto". Every voice must have a label, in `score-defaults.yml` or
 in the score settings file; otherwise `repetitor` stops and says which voices have none. Two voices cannot have the same
 label, and `TUTTI` is reserved for the tutti file.
 

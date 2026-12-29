@@ -61,11 +61,11 @@ repetitor render --whole-only Stuk.mscz
 # Elk bestand in twee tempo's
 repetitor render --speed 100% --speed 75% Stuk.mscz
 
-# Met een beatspoor (zie "Piano en beatspoor")
-repetitor render --beat Stuk.mscz
+# Zonder het beatspoor in de partijbestanden (zie "Piano en beatspoor")
+repetitor render --no-beat Stuk.mscz
 
-# Met een piano die de eigen stem meespeelt
-repetitor render --piano Stuk.mscz
+# Zonder de piano die de eigen stem meespeelt
+repetitor render --no-piano Stuk.mscz
 
 # Klanken uit de partituur, niet uit de instellingen
 repetitor render --score-sounds Stuk.mscz

@@ -78,12 +78,13 @@ sections:
 
 MuseScore speelt de dynamiek van de partituur (pp ... ff) gewoon mee, ook in de oefenbestanden. Gemeten met
 MuseScore Basic scheelt pp tegen ff ongeveer 25 dB: pp −18, p −10, mp −5, f +4, ff +7 dB ten opzichte van mf.
-Zonder dynamiekteken klinkt een stem als mp. De andere stemmen staan standaard 16 dB zachter, dus zingt de eigen stem
-p terwijl een andere f zingt, dan springt hij er nauwelijks meer uit. `repetitor info` en `repetitor render -n`
+Zonder dynamiekteken klinkt een stem als mp. De andere stemmen staan standaard 12 dB zachter, dus zingt de eigen stem
+p terwijl een andere f zingt, en klinkt dat zoals genoteerd, dan springt hij er nauwelijks meer uit. `repetitor info` en `repetitor render -n`
 laten zien waar dat gebeurt (twee niveaus of meer verschil).
 
 MuseScore 4 gebruikt alleen het teken zelf; de velocity die in een dynamiekteken staat, negeert het. `repetitor` werkt
-daarom met de tekens, in de tijdelijke kopie. Alles staat standaard uit; per stuk of per run aan te zetten:
+daarom met de tekens, in de tijdelijke kopie. Standaard staan `others: cap`, `highNotes` vanaf B4 en `piano: steady`
+aan; dat kun je per stuk of per run veranderen. Met `others: written`, `from: none` en `piano: written` zet je ze uit:
 
 | Instelling (`part: dynamics:`) | Optie bij `render` | Wat het doet |
 |---|---|---|
@@ -117,7 +118,7 @@ part:
 
 | Instelling of onderwerp | Uitleg |
 |---|---|
-| `from` | Een noot met het octaaf: `B4`, `C#5` of `Bb4`; C4 is de centrale C. `none`, de standaard, zet het uit, bijvoorbeeld voor één fragment. |
+| `from` | Een noot met het octaaf: `B4`, `C#5` of `Bb4`; C4 is de centrale C. `B4` is de standaard. `none` zet het uit, bijvoorbeeld voor één fragment. |
 | `lowerBy` | Hoeveel niveaus zachter; standaard 2. |
 | `notBelow` | Het zachtste niveau dat eruit kan komen; standaard `mp`. Dus f en mf worden mp, en een stem die mp of zachter zingt, blijft zoals ze is. |
 | Waar | In elke hele maat waarin een andere stem deze noot of een hogere zingt, als die minstens zo hard is als de eigen stem. Daarna krijgt die stem haar eigen niveau terug. |

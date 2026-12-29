@@ -22,7 +22,7 @@ the public domain. The tempo and the dynamics were added for this tutorial.
 repetitor info Greensleeves.mscz
 ```
 
-This shows, among other things, the voices that were found and their labels, the short names for the file names: `S1`,
+This shows, among other things, the voices that were found and their labels, the short names for the file names: `S`,
 `A`, `T` and `B`. It also says where a voice may be hard to hear:
 
 ```text
@@ -31,7 +31,7 @@ Dynamics:       measures 1-8: Alto p against Soprano mf
                 measures 1-8: Bass p against Soprano mf
 ```
 
-The sopranos have the melody there, and the other voices accompany them softly. Step 5 does something about that.
+The sopranos have the melody there, and the other voices accompany them softly. `repetitor` already does something about that: see step 5.
 
 ## Step 2: make the first files
 
@@ -41,7 +41,7 @@ repetitor render Greensleeves.mscz
 
 You now have five MP3s in the `outputDir` from `settings.yml` (by default `_mp3`, in the directory with your scores): one
 for each voice, and `Greensleeves-TUTTI.mp3` with all voices in balance. Listen to `Greensleeves-A.mp3`: the altos
-stand out, and the others sound in the background.
+stand out, with a piano that plays along with them, and the others sound in the background. A beat ticks along in all the files.
 
 ## Step 3: make a settings file
 
@@ -52,11 +52,11 @@ repetitor init Greensleeves.mscz
 This writes `Greensleeves.repetitor.yml` next to the score. Open it in a text editor. It has the voices and labels that
 were found. The other settings are there too, but as comments, with a `#` in front.
 
-There is only one soprano part, so `S` is a better label than `S1`. Change it under `labels`:
+Suppose you prefer `Sop` to `S` in the file names. Change it under `labels`:
 
 ```yaml
 labels:
-  "Soprano": "S"
+  "Soprano": "Sop"
   "Alto": "A"
   "Tenor": "T"
   "Bass": "B"
@@ -68,56 +68,52 @@ To see what a change does without making any files, use `-n`:
 repetitor render -n Greensleeves.mscz
 ```
 
-The first file is now called `Greensleeves-S.mp3`. The old `Greensleeves-S1.mp3` is not removed; you can delete it
+The first file is now called `Greensleeves-Sop.mp3`. The old `Greensleeves-S.mp3` is not removed; you can delete it
 yourself.
 
 ## Step 4: come in on time
 
-The song starts with a pickup, without any warning. Add this at the end of the settings file:
+The song starts with a pickup. That is filled up to a full measure, so you hear 5 beats before you come in. If that is too
+short to get ready, add this at the end of the settings file:
 
 ```yaml
 part:
   leadInMeasures: 1
-  beat: yes
 ```
 
-The indentation matters: use spaces, not tabs. The part files now have a ticking beat, and one extra measure at the start.
-The pickup is also filled up to a full measure, so you hear 6 beats, then 5 beats, and then you come in. The tutti file has
-its own settings, under `tutti:`, and stays as it was.
+The indentation matters: use spaces, not tabs. The part files now have one extra measure at the start: you hear 6 beats, then
+5 beats, and then you come in. The tutti file has its own settings, under `tutti:`, and stays as it was.
 
 More about this: [Tempo and extra measures](tempo-and-extra-measures.md) and [Piano and beat track](piano-and-beat.md).
 
-## Step 5: hear yourself in soft passages
+## Step 5: hear yourself better
 
-In step 1, the altos, tenors and basses turned out to sing *p* while the sopranos sing *mf*. With `others: cap`, the other
-voices are never louder than your own. Extend `part:` with it:
+In step 1, the altos, tenors and basses turned out to sing *p* while the sopranos sing *mf*. In the files the other voices
+are never marked louder than your own: that is what the default `others: cap` does. If your voice still does not stand out
+enough, make the others softer. Extend `part:` with this:
 
 ```yaml
 part:
   leadInMeasures: 1
-  beat: yes
-  dynamics:
-    others: cap
+  mix:
+    otherVoicesDb: -12.0
 ```
 
-Run the command with `-n` from step 3 again: the lines with "may be drowned out" are gone. More about this:
+By default they are at −6 dB. The file with all voices does not change. More about this:
 [Dynamics](sound-and-balance.md#dynamics).
 
 ## Step 6: practice one passage
 
-Suppose the refrain, from measure 9, needs extra practice. Give it files of its own, at the normal speed and slower, with a
-piano that plays your part along:
+Suppose the refrain, from measure 9, needs extra practice. Give it files of its own, at the normal speed and slower:
 
 ```yaml
 fragments:
   - name: "Refrain"
     startMeasure: 9
     speeds: [100%, 75%]
-    part:
-      piano: yes
 ```
 
-Without an `endMeasure` the fragment runs to the end of the song. It also has the beat and the extra measure from `part:`.
+Without an `endMeasure` the fragment runs to the end of the song. It also has the extra measure and the softer voices from `part:`.
 This adds ten files, such as `Greensleeves-Refrain-A.mp3` and `Greensleeves-Refrain-A_75pc.mp3`.
 
 You do not have to make everything again each time. This makes only the fragment, only for the altos:
@@ -169,23 +165,20 @@ voices:
   - "Bass"
 
 labels:
-  "Soprano": "S"
+  "Soprano": "Sop"
   "Alto": "A"
   "Tenor": "T"
   "Bass": "B"
 
 part:
   leadInMeasures: 1
-  beat: yes
-  dynamics:
-    others: cap
+  mix:
+    otherVoicesDb: -12.0
 
 fragments:
   - name: "Refrain"
     startMeasure: 9
     speeds: [100%, 75%]
-    part:
-      piano: yes
 
 sections:
   sopranos:
@@ -213,6 +206,6 @@ If you change the score in MuseScore later, the same command makes them again.
 ## Next
 
 - Do the same with a score of your own.
-- Put settings that you want for every piece, such as the beat and the sections, in `score-defaults.yml`: see
+- Put settings that you want for every piece, such as the levels and the sections, in `score-defaults.yml`: see
   [Settings](settings.md).
 - See [Usage](usage.md) for the other commands and options.

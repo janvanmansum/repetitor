@@ -34,16 +34,13 @@ object ConfigFiles {
     val DEFAULTS_TEXT: String = resourceText("score-defaults.yml")
 
     /**
-     * The built-in defaults, from the resource score-defaults.yml. The sounds are as in the old Python version:
-     * "oohs" for the women's voices, "aahs" for the men's. All sections have the same size, so by default only a
-     * split section is corrected.
+     * The built-in defaults, from the resource score-defaults.yml. What is not in there has its default in the code, such as
+     * the speeds. The sounds are "oohs" for the women's voices and "aahs" for the men's. All sections have the same size, so
+     * by default only a split section is corrected.
      */
     val DEFAULTS: Config = yaml.readValue(DEFAULTS_TEXT, Config::class.java)
 
-    /**
-     * The old Python version used MIDI volumes 127 / 50 / 110 (out of 127) for part / other voices / piano.
-     * As a MIDI volume of v sounds about 40*log10(v/127) dB, that is about 0 / -16 / -3 dB.
-     */
+    /** The part files: the voice above the others, and those above the accompaniment. */
     val DEFAULT_MIX: MixConfig = DEFAULTS.part!!.mix!!
 
     /** The tutti file: the accompaniment as in the score. */

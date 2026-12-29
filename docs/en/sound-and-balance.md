@@ -78,12 +78,13 @@ sections:
 
 MuseScore simply plays the dynamics in the score (pp ... ff), in the practice files too. Measured with MuseScore Basic,
 pp and ff differ by about 25 dB: pp −18, p −10, mp −5, f +4, ff +7 dB relative to mf.
-Without a dynamic marking a voice sounds like mp. The other voices are 16 dB softer by default, so if your own voice sings
-p while another sings f, it hardly stands out any more. `repetitor info` and `repetitor render -n` show where this
+Without a dynamic marking a voice sounds like mp. The other voices are 12 dB softer by default, so if your own voice sings
+p while another sings f, and that is played as written, it hardly stands out any more. `repetitor info` and `repetitor render -n` show where this
 happens (a difference of two levels or more).
 
 MuseScore 4 uses only the marking itself; it ignores the velocity stored in a dynamic marking. `repetitor` therefore works
-with the markings, in the temporary copy. Everything is off by default; you can switch it on per piece or per run:
+with the markings, in the temporary copy. By default `others: cap`, `highNotes` from B4 and `piano: steady` are
+on; you can change that per piece or per run. `others: written`, `from: none` and `piano: written` switch them off:
 
 | Setting (`part: dynamics:`) | Option of `render` | What it does |
 |---|---|---|
@@ -116,7 +117,7 @@ part:
 
 | Setting or subject | Explanation |
 |---|---|
-| `from` | A note with its octave: `B4`, `C#5` or `Bb4`; C4 is middle C. `none`, the default, switches it off, for example for one fragment. |
+| `from` | A note with its octave: `B4`, `C#5` or `Bb4`; C4 is middle C. `B4` is the default. `none` switches it off, for example for one fragment. |
 | `lowerBy` | How many levels softer; 2 by default. |
 | `notBelow` | The softest level it can lead to; `mp` by default. So f and mf become mp, and a voice that sings mp or softer stays as it is. |
 | Where | In every whole measure where another voice sings this note or a higher one, as long as it is at least as loud as your own voice. After that it returns to its own level. |

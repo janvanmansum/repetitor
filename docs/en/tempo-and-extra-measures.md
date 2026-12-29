@@ -38,7 +38,7 @@ part:
 | Time signature and tempo | The measures before the piece have those of its beginning, the measures after it those of its end. |
 | Pickup measure | It is first filled up to a full measure; this does not count as an extra measure. So with `leadInMeasures: 1` and a pickup of 1 beat in 4/4 you hear 4 beats, then 3 beats, and then the pickup. |
 | Incomplete last measure | It is filled up in the same way with `leadOutMeasures`. |
-| `fillIncompleteMeasures: auto` | The default: a measure is filled up only on the side where extra measures are added. |
-| `fillIncompleteMeasures: always` | Measures are always filled up, so also with 0 extra measures: you then hear only 3 beats and the pickup. Both the beginning and the end are filled up, so the count continues when you play the file on repeat. |
+| `fillIncompleteMeasures: auto` | A measure is filled up only on the side where extra measures are added. |
+| `fillIncompleteMeasures: always` | The default: measures are always filled up, so also with 0 extra measures: you then hear only 3 beats and the pickup. Both the beginning and the end are filled up, so the count continues when you play the file on repeat. |
 | Repeats and jumps | Repeats and D.C. go back to the real beginning, not to the extra measures. The measures at the end are also played after an *al Fine*. |
 | Options of `render` | `--part-lead-in-measures`, `--part-lead-out-measures`, `--tutti-lead-in-measures`, `--tutti-lead-out-measures`, `--part-fill-incomplete-measures` and `--tutti-fill-incomplete-measures`. |

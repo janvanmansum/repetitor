@@ -64,9 +64,9 @@ class TutorialIntegrationTest {
         step("Step 1: look at the score") {
             val info = runNext("repetitor info Greensleeves.mscz")
             info shouldContain next("text")
-            labels(info) shouldBe listOf("S1", "A", "T", "B")
+            labels(info) shouldBe listOf("S", "A", "T", "B")
         }
-        val firstFiles = files("", "S1", "A", "T", "B", "TUTTI")
+        val firstFiles = files("", "S", "A", "T", "B", "TUTTI")
         step("Step 2: make the first files") {
             runNext("repetitor render Greensleeves.mscz")
             made() shouldContainExactlyInAnyOrder firstFiles
@@ -75,22 +75,22 @@ class TutorialIntegrationTest {
             runNext("repetitor init Greensleeves.mscz")
             settingsFile.exists() shouldBe true
             change(next("yaml"))
-            planned(runNext(DRY_RUN)).first() shouldBe "Greensleeves-S.mp3"
+            planned(runNext(DRY_RUN)).first() shouldBe "Greensleeves-Sop.mp3"
             made() shouldContainExactlyInAnyOrder firstFiles
         }
         step("Step 4: come in on time") {
             change(next("yaml"))
             val plan = run(DRY_RUN)
-            plan shouldContain "part files 1 before, 0 after the score; tutti file none added"
-            plan shouldContain "Beat track:  part files"
-            plan shouldContain DROWNED_OUT
+            plan shouldContain "part files 1 before, 0 after the score, incomplete ones filled up; tutti file none added"
         }
-        step("Step 5: hear yourself in soft passages") {
+        step("Step 5: hear yourself better") {
+            val before = run(DRY_RUN)
+            before shouldNotContain DROWNED_OUT
             change(next("yaml"))
-            run(DRY_RUN) shouldNotContain DROWNED_OUT
+            (run(DRY_RUN) == before) shouldBe false
         }
-        val whole = files("", "S", "A", "T", "B", "TUTTI")
-        val refrain = files("Refrain-", "S", "A", "T", "B", "TUTTI").flatMap { listOf(it, it.replace(".mp3", "_75pc.mp3")) }
+        val whole = files("", "Sop", "A", "T", "B", "TUTTI")
+        val refrain = files("Refrain-", "Sop", "A", "T", "B", "TUTTI").flatMap { listOf(it, it.replace(".mp3", "_75pc.mp3")) }
         step("Step 6: practice one passage") {
             change(next("yaml"))
             planned(run(DRY_RUN)) shouldContainExactlyInAnyOrder whole + refrain
@@ -127,10 +127,10 @@ class TutorialIntegrationTest {
         repetitor("config", "--init")
         scoresDir.createDirectories()
         docs.resolve("resources/Greensleeves.mscz").copyTo(scoresDir.resolve("Greensleeves.mscz"))
-        for (options in listOf("-p S1,A,B", "-p S1 -p A -p B", "-p S1,A --parts B")) withClue(options) {
-            planned(run("$DRY_RUN $options")) shouldBe files("", "S1", "A", "B")
+        for (options in listOf("-p S,A,B", "-p S -p A -p B", "-p S,A --parts B")) withClue(options) {
+            planned(run("$DRY_RUN $options")) shouldBe files("", "S", "A", "B")
         }
-        planned(run(DRY_RUN)) shouldBe files("", "S1", "A", "T", "B", "TUTTI")
+        planned(run(DRY_RUN)) shouldBe files("", "S", "A", "T", "B", "TUTTI")
     }
 
     @Test

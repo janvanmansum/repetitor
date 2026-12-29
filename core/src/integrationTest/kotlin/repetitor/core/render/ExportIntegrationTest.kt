@@ -61,7 +61,7 @@ class ExportIntegrationTest {
 
     @Test
     fun `a score without settings gets a file for each voice and a tutti file`() {
-        export("Dance") shouldContainExactlyInAnyOrder listOf("Dance-S1.mp3", "Dance-A.mp3", "Dance-TUTTI.mp3")
+        export("Dance") shouldContainExactlyInAnyOrder listOf("Dance-S.mp3", "Dance-A.mp3", "Dance-TUTTI.mp3")
     }
 
     @Test

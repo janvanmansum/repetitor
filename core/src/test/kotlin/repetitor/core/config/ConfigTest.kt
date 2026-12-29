@@ -19,6 +19,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -27,6 +28,7 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import repetitor.core.RepetitorException
+import repetitor.core.score.Level
 import repetitor.core.score.Sound
 
 class ConfigTest {
@@ -66,16 +68,35 @@ class ConfigTest {
         config.beatInTutti.shouldBeTrue()
         config.levels.accompanimentDb shouldBe -32.0
         config.tuttiLevels.accompanimentDb shouldBe -20.0
-        withClue("the rest from the defaults") { config.levels.otherVoicesDb shouldBe -16.0 }
+        withClue("the rest from the defaults") { config.levels.otherVoicesDb shouldBe -6.0 }
         config.tutti?.dynamics?.range shouldBe "p-f"
         config.beatGroups shouldBe mapOf("7/8" to "3+2+2")
     }
 
     @Test
-    fun `defaults of the tutti file`() {
-        ConfigFiles.DEFAULTS.tuttiLevels shouldBe TuttiLevels(accompanimentDb = 0.0, beatDb = -3.0)
-        ConfigFiles.DEFAULTS.beatEnabled.shouldBeFalse()
-        ConfigFiles.DEFAULTS.playAlongPianoEnabled.shouldBeFalse()
+    fun `built-in defaults`() {
+        val defaults = ConfigFiles.DEFAULTS
+        defaults.levels shouldBe
+                Levels(focusDb = 6.0, otherVoicesDb = -6.0, accompanimentDb = -12.0, pan = 0.0, beatDb = -3.0, pianoDb = 6.0)
+        defaults.part!!.dynamics!!.settings() shouldBe DynamicsSettings(
+            others = OthersDynamics.CAP, highNotes = HighNotes(71, 2, "B4", Level.MP), piano = PianoDynamics.STEADY
+        )
+        defaults.playAlongPianoEnabled.shouldBeTrue()
+        defaults.beatInParts.shouldBeTrue()
+
+        defaults.tuttiLevels shouldBe TuttiLevels(accompanimentDb = 0.0, beatDb = -12.0)
+        defaults.beatInTutti.shouldBeTrue()
+
+        withClue("not in the file") {
+            for (speeds in listOf(defaults.partSpeeds, defaults.tuttiSpeeds)) speeds shouldBe listOf(Speed.NORMAL)
+            for (lead in listOf(defaults.partLead, defaults.tuttiLead)) lead shouldBe Lead(0, 0, FillMeasures.ALWAYS)
+        }
+    }
+
+    @Test
+    fun `every voice in the default sections has a default sound`() {
+        val instruments = ConfigFiles.DEFAULTS.sound!!.instruments!!
+        ConfigFiles.DEFAULTS.sections!!.values.flatMap { it.voices }.filter { instruments.sound(it) == null }.shouldBeEmpty()
     }
 
     @Test
