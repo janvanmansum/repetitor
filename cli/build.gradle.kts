@@ -90,8 +90,8 @@ val jpackageImage by tasks.registering(Exec::class) {
     inputs.dir(lib)
     inputs.property("jdk", jdk.map { it.toString() })
     outputs.dir(imageDir)
-    // jpackage on macOS does not accept a version that starts with 0. repetitor itself takes its version from the jar.
-    val appVersion = version.toString().let { if (os.isMacOsX && it.startsWith("0.")) "1.0.0" else it }
+    // jpackage accepts only numbers, and on macOS none that start with 0. repetitor itself takes its version from the jar.
+    val appVersion = version.toString().substringBefore('-').let { if (os.isMacOsX && it.startsWith("0.")) "1.0.0" else it }
     val image = imageDir.get().asFile
     doFirst { image.deleteRecursively() } // jpackage does not overwrite
     executable = jdk.get().file("bin/jpackage" + if (os.isWindows) ".exe" else "").toString()

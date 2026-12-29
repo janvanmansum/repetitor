@@ -8,7 +8,8 @@ Rules for AI agents that work on `repetitor`. How to build the project, and how 
 - Commit only when asked, and push only when asked. A request to commit is not a request to push.
 - Do not ask after every change whether it should be committed or pushed.
 - Write commit messages in English, with a first line that says what changes for the user or the developer.
-- Pushing a tag that starts with `v` makes a draft release. Never do that without being asked.
+- Pushing a tag that starts with `v` makes a draft release. Never do that without being asked, and so do not run
+  `./gradlew release` either: it makes the next tag and pushes it.
 
 ## Code
 
